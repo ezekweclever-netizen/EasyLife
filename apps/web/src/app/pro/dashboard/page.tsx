@@ -207,9 +207,9 @@ export default async function ProDashboardPage() {
                     </span>
                     <Link
                       href={`/pro/jobs/${job.id}`}
-                      className="px-3 py-1.5 rounded-lg bg-[#E8590C] text-white text-xs font-bold hover:bg-[#E8590C] transition shadow-xs"
+                      className="px-3 py-1.5 rounded-lg bg-[#E8590C] text-white text-xs font-bold hover:bg-[#C84A06] transition shadow-xs"
                     >
-                      Inspect &amp; Prepare Quote →
+                      View &amp; Send Quote →
                     </Link>
                   </div>
                 </div>

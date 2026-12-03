@@ -36,9 +36,14 @@ export async function updateCustomerProfileAction(
     return { status: "error", message: "Full name must be at least 2 characters." };
   }
 
-  let state = "Rivers State";
-  if (city === "Lagos") state = "Lagos State";
-  if (city === "Abuja") state = "Federal Capital Territory";
+  if (!city || city.length < 2 || city.length > 80) {
+    return { status: "error", message: "Please select or enter a valid city (2–80 characters)." };
+  }
+
+  let state = "Nigeria";
+  if (city === "Port Harcourt") state = "Rivers State";
+  else if (city === "Lagos") state = "Lagos State";
+  else if (city === "Abuja") state = "Federal Capital Territory";
 
   const res = await supabaseFetch(
     config,

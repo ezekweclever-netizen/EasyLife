@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { updateProJobStatusAction } from "@/app/actions/pro";
 
 interface JobStatusActionsProps {
@@ -16,6 +17,7 @@ export function JobStatusActions({
   isAssignedToPro,
   onStatusUpdated,
 }: JobStatusActionsProps) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [completionNotes, setCompletionNotes] = useState("");
@@ -38,6 +40,7 @@ export function JobStatusActions({
       if (res.ok) {
         setMessage({ type: "success", text: "Job started! Status marked as in-progress." });
         onStatusUpdated?.();
+        router.refresh();
       } else {
         setMessage({ type: "error", text: res.message });
       }
@@ -58,6 +61,7 @@ export function JobStatusActions({
         setShowCompletionModal(false);
         setMessage({ type: "success", text: "Completion request submitted! Waiting for customer inspection." });
         onStatusUpdated?.();
+        router.refresh();
       } else {
         setMessage({ type: "error", text: res.message });
       }

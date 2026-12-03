@@ -13,7 +13,7 @@ import type {
 export const DEFAULT_GENERAL_SETTINGS: GeneralPlatformSettings = {
   platform_name: "EasyLife",
   platform_description:
-    "Trusted home, facility, and business service marketplace connecting verified professionals with customers across Nigeria.",
+    "Trusted everyday services, trade jobs, and local business hub connecting verified professionals with customers across Nigeria.",
   platform_logo_url: "/brand/easylife-logo-charcoal-orange.png",
   contact_email: "support@easylife.ng",
   contact_phone: "",

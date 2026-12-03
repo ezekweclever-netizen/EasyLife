@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import type { HealthcareFacilityRow } from "@easylife/shared-types";
 import { ReportModal } from "@/components/directories/report-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface HealthcareDirectoryClientProps {
   initialFacilities: HealthcareFacilityRow[];
@@ -121,18 +122,23 @@ export function HealthcareDirectoryClient({
 
           <div className="flex items-center gap-4 text-xs">
             {/* LGA selector */}
-            <select
-              value={selectedLga}
-              onChange={(e) => handleLgaChange(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 font-medium"
-            >
-              <option value="">All LGAs</option>
-              <option value="Port Harcourt City">Port Harcourt City LGA</option>
-              <option value="Obio/Akpor">Obio/Akpor LGA</option>
-              <option value="Eleme">Eleme LGA</option>
-              <option value="Ikwerre">Ikwerre LGA</option>
-              <option value="Oyigbo">Oyigbo LGA</option>
-            </select>
+            <div className="min-w-[180px]">
+              <SelectableWithOther
+                options={[
+                  { value: "Port Harcourt City", label: "Port Harcourt City LGA" },
+                  { value: "Obio/Akpor", label: "Obio/Akpor LGA" },
+                  { value: "Eleme", label: "Eleme LGA" },
+                  { value: "Ikwerre", label: "Ikwerre LGA" },
+                  { value: "Oyigbo", label: "Oyigbo LGA" },
+                ]}
+                value={selectedLga}
+                onChange={handleLgaChange}
+                emptyOptionLabel="All LGAs"
+                otherLabel="Other (Enter LGA)"
+                customPlaceholder="Type LGA or area..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 font-medium"
+              />
+            </div>
 
             {/* 24/7 Emergency Filter */}
             <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">

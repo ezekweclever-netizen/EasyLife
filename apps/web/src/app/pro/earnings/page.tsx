@@ -47,7 +47,7 @@ export default async function ProEarningsPage() {
             Earnings &amp; Payouts
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            All customer payments are locked into EasyLife Escrow before you begin work, guaranteeing timely payouts.
+            Customer payments are held safely before you start work, so you get paid on time once the job is approved.
           </p>
         </div>
 
@@ -103,39 +103,32 @@ export default async function ProEarningsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Registered Nigerian Bank Account for Payouts
+              Bank Account for Payouts
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Escrow disbursements are automatically credited via NIBSS instant settlement within 2 hours of customer job sign-off.
+              Payouts are sent to your Nigerian bank account shortly after the customer approves the finished job.
             </p>
           </div>
-          <button
-            type="button"
-            className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328]"
+          <Link
+            href="/pro/profile"
+            className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
           >
-            Update Bank Details
-          </button>
+            Manage Bank Details
+          </Link>
         </div>
 
-        <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-[#1F2328] border border-slate-200 dark:border-[#2E343B] flex flex-wrap items-center gap-6 text-xs">
+        <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-[#15181C] border border-slate-200 dark:border-[#2E343B] flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
-            <span className="text-slate-400 block text-[11px]">Bank Name</span>
-            <span className="font-bold text-slate-900 dark:text-white">Access Bank Nigeria</span>
-          </div>
-          <div>
-            <span className="text-slate-400 block text-[11px]">Account Number</span>
-            <span className="font-bold text-slate-900 dark:text-white font-mono">•••• •••• 7821</span>
-          </div>
-          <div>
-            <span className="text-slate-400 block text-[11px]">Account Name</span>
+            <span className="text-slate-400 block text-[11px]">Account Holder</span>
             <span className="font-bold text-slate-900 dark:text-white">{profile.business_name}</span>
           </div>
-          <div>
-            <span className="text-slate-400 block text-[11px]">Verification Status</span>
-            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
-              ✓ NUBAN Verified
-            </span>
-          </div>
+          <p className="text-slate-600 dark:text-slate-300">
+            Update or verify your Nigerian bank account details in your{" "}
+            <Link href="/pro/profile" className="text-[#E8590C] font-semibold hover:underline">
+              Profile Settings
+            </Link>{" "}
+            to receive direct payouts.
+          </p>
         </div>
       </div>
 
@@ -144,10 +137,10 @@ export default async function ProEarningsPage() {
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Escrow Payouts &amp; Completed Jobs Ledger
+              Payouts &amp; Completed Jobs
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Transparent itemized deductions showing gross customer fee, 10% platform commission, and net payout.
+              Clear breakdown of each job&apos;s total amount, 10% EasyLife fee, and your take-home payout.
             </p>
           </div>
         </div>

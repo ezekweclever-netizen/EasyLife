@@ -40,16 +40,41 @@ export async function GET() {
   }
 
   const isAdmin = rolesList.includes("admin") || primaryRole === "admin";
-  const hasProRole = rolesList.includes("professional") || primaryRole === "professional" || isAdmin;
+
+  // Strict Admin-only role enforcement: Admin accounts hold ONLY the Admin role and Admin dashboard
+  if (isAdmin) {
+    return NextResponse.json(
+      {
+        authenticated: true,
+        email: auth.user.email,
+        fullName: profile?.full_name || null,
+        avatarUrl: profile?.avatar_url || null,
+        primaryRole: "admin",
+        roles: ["admin"],
+        hasProRole: false,
+        hasBusinessRole: false,
+        dashboardHref: "/admin",
+        availableDashboards: [
+          {
+            role: "admin",
+            label: "Admin Operations",
+            href: "/admin",
+            icon: "🛡️",
+            description: "Platform oversight & moderation",
+          },
+        ],
+      },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const hasProRole = rolesList.includes("professional") || primaryRole === "professional";
   const hasBusinessRole =
-    rolesList.includes("business") ||
-    rolesList.includes("property_manager") ||
-    rolesList.includes("facility_manager") ||
+    rolesList.includes("business") || primaryRole === "business";
+  const hasEmployerRole =
     rolesList.includes("employer") ||
-    primaryRole === "business" ||
-    primaryRole === "property_manager" ||
     primaryRole === "employer" ||
-    isAdmin;
+    hasBusinessRole;
 
   const availableDashboards: Array<{
     role: string;
@@ -80,27 +105,20 @@ export async function GET() {
   if (hasBusinessRole) {
     availableDashboards.push({
       role: "business",
-      label: "Business & Facilities",
+      label: "Business Hub Portal",
       href: "/business",
       icon: "🏢",
-      description: "Properties, equipment & maintenance",
+      description: "Business profile, promotions & repairs",
     });
+  }
+
+  if (hasEmployerRole) {
     availableDashboards.push({
       role: "employer",
       label: "Employer & Vacancies",
       href: "/business/jobs",
       icon: "💼",
-      description: "Post jobs & review applicants",
-    });
-  }
-
-  if (isAdmin) {
-    availableDashboards.push({
-      role: "admin",
-      label: "Admin Operations",
-      href: "/admin",
-      icon: "🛡️",
-      description: "Full platform oversight & moderation",
+      description: "Post jobs, view CVs & hire",
     });
   }
 
@@ -113,7 +131,7 @@ export async function GET() {
       primaryRole,
       roles: rolesList,
       hasProRole,
-      hasBusinessRole,
+      hasBusinessRole: hasBusinessRole || hasEmployerRole,
       dashboardHref,
       availableDashboards,
     },

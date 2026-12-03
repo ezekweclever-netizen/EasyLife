@@ -220,6 +220,28 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
           </div>
         )}
 
+        {/* Job Execution Timestamps if recorded */}
+        {(job.actual_start_at || job.actual_end_at) && (
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#1F2328] border border-slate-200 dark:border-[#2E343B] flex flex-wrap gap-6 text-xs">
+            {job.actual_start_at && (
+              <div>
+                <span className="block text-slate-500 dark:text-slate-400 font-medium">Job Started At</span>
+                <span className="block font-bold text-slate-900 dark:text-white mt-0.5">
+                  {new Date(job.actual_start_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}
+                </span>
+              </div>
+            )}
+            {job.actual_end_at && (
+              <div>
+                <span className="block text-slate-500 dark:text-slate-400 font-medium">Completion Submitted At</span>
+                <span className="block font-bold text-slate-900 dark:text-white mt-0.5">
+                  {new Date(job.actual_end_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Job Management Controls */}
         <div className="pt-6 border-t border-slate-200 dark:border-[#2E343B]">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-3">

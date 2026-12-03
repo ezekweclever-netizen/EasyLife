@@ -48,7 +48,6 @@ export const REQUIRED_DOCUMENT_TYPE_OPTIONS: Array<{
   { value: "drivers_license", label: "Driver's License" },
   { value: "voters_card", label: "Voter's Card" },
   { value: "international_passport", label: "International Passport" },
-  { value: "trade_certificate", label: "Trade / Technical Certificate" },
   { value: "cac_certificate", label: "CAC Business Registration" },
   { value: "utility_bill", label: "Utility Bill / Proof of Address" },
   { value: "other", label: "Other Supporting Credential" },

@@ -35,6 +35,7 @@ export function DocumentUploadCard({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [documentType, setDocumentType] = useState<DocumentType>("national_id_nin");
+  const [customDocumentType, setCustomDocumentType] = useState("");
   const [documentNumber, setDocumentNumber] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -43,11 +44,16 @@ export function DocumentUploadCard({
     voters_card: "INEC Voter's Card",
     drivers_license: "FRSC Driver's Licence",
     international_passport: "Nigerian International Passport",
-    trade_certificate: "Trade Test / NABTEB / Apprenticeship Certificate",
+    trade_certificate: "Supporting Document (Legacy)",
     cac_certificate: "CAC Business Registration (RC / BN Certificate)",
     utility_bill: "Proof of Address (Utility Bill / Tenancy)",
-    other: "Other Endorsement or Recommendation",
+    other: "Other Supporting Document",
   };
+
+  // Trade/apprenticeship certificates are not required and hidden from new uploads
+  const uploadableDocTypes = (Object.entries(docTypeLabels) as Array<[DocumentType, string]>).filter(
+    ([val]) => val !== "trade_certificate"
+  );
 
   const hasReviewableDocs = existingDocuments.some(
     (d) => d.verification_status === "pending" || d.verification_status === "approved" || d.verification_status === "verified"
@@ -57,6 +63,11 @@ export function DocumentUploadCard({
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    if (documentType === "other" && customDocumentType.trim().length < 2) {
+      setErrorMessage("Please specify the name or type of your supporting document.");
+      return;
+    }
 
     if (!documentNumber && documentType === "national_id_nin") {
       setErrorMessage("Please enter your 11-digit NIN or slip number.");
@@ -71,6 +82,9 @@ export function DocumentUploadCard({
     const formData = new FormData();
     formData.append("professionalId", professionalId);
     formData.append("documentType", documentType);
+    if (documentType === "other" && customDocumentType.trim()) {
+      formData.append("customDocumentType", customDocumentType.trim());
+    }
     formData.append("documentNumber", documentNumber);
     formData.append("fileName", selectedFile.name);
     formData.append("file", selectedFile);
@@ -85,6 +99,7 @@ export function DocumentUploadCard({
         setErrorMessage(res.message);
       } else {
         setSuccessMessage(res.message);
+        setCustomDocumentType("");
         setDocumentNumber("");
         setSelectedFile(null);
         router.refresh();
@@ -129,7 +144,7 @@ export function DocumentUploadCard({
             Professional Verification &amp; KYC
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Upload your required identity documents and trade credentials based on the services you offer.
+            Upload your government ID and proof of address to complete verification. Trade certificates and guarantors are not required.
           </p>
         </div>
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-950/60 text-[#E8590C] border border-teal-200 dark:border-teal-800 self-start">
@@ -211,12 +226,22 @@ export function DocumentUploadCard({
               onChange={(e) => setDocumentType(e.target.value as DocumentType)}
               className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white font-medium"
             >
-              {Object.entries(docTypeLabels).map(([val, label]) => (
+              {uploadableDocTypes.map(([val, label]) => (
                 <option key={val} value={val}>
                   {label}
                 </option>
               ))}
             </select>
+            {documentType === "other" && (
+              <input
+                type="text"
+                required
+                value={customDocumentType}
+                onChange={(e) => setCustomDocumentType(e.target.value)}
+                placeholder="Specify document name (e.g. Trade Guild ID, Work Permit)"
+                className="mt-2 w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
+              />
+            )}
           </div>
 
           <div>

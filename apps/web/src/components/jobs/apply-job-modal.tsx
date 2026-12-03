@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { submitJobApplicationAction } from "@/app/actions/jobs";
+import { uploadSingleAttachment } from "@/lib/media/compress-image";
 import type { JobVacancyRow } from "@easylife/shared-types";
 
 interface ApplyJobModalProps {
@@ -32,31 +33,107 @@ export function ApplyJobModal({
   const [coverLetter, setCoverLetter] = useState("");
   const [resumeUrl, setResumeUrl] = useState("");
   const [portfolioLinks, setPortfolioLinks] = useState("");
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvUploadProgress, setCvUploadProgress] = useState<number>(0);
+  const [uploadedCvMeta, setUploadedCvMeta] = useState<{
+    storage_bucket: string;
+    storage_path: string;
+    file_name: string;
+    mime_type: string;
+    file_size_bytes: number;
+  } | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState("");
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [successReference, setSuccessReference] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
+  const handleCvSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setSubmissionError(null);
+    const allowedMimes = new Set([
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ]);
+    const ext = file.name.toLowerCase().split(".").pop() || "";
+    const validExt = ["pdf", "doc", "docx"].includes(ext);
+    const maxBytes = 5 * 1024 * 1024;
+
+    if (!validExt || (file.type && !allowedMimes.has(file.type.toLowerCase()))) {
+      setSubmissionError("Please upload your CV as a PDF, DOC, or DOCX document.");
+      return;
+    }
+    if (file.size <= 0 || file.size > maxBytes) {
+      setSubmissionError("CV document must be between 1 KB and 5 MB.");
+      return;
+    }
+
+    setCvFile(file);
+    setUploadedCvMeta(null);
+    setCvUploadProgress(0);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmissionError(null);
     setFieldErrors({});
 
-    const formData = new FormData();
-    formData.append("vacancyId", vacancy.id);
-    formData.append("applicantName", applicantName.trim());
-    formData.append("applicantEmail", applicantEmail.trim());
-    formData.append("applicantPhone", applicantPhone.trim());
-    formData.append("coverLetter", coverLetter.trim());
-    if (resumeUrl.trim()) formData.append("resumeUrl", resumeUrl.trim());
-    if (portfolioLinks.trim())
-      formData.append("portfolioLinks", portfolioLinks.trim());
-
     try {
+      let cvMeta = uploadedCvMeta;
+      if (cvFile && !cvMeta) {
+        if (!currentUser) {
+          setSubmissionError("Please sign in before uploading your CV and submitting your application.");
+          return;
+        }
+        setSubmissionStage("Uploading CV document...");
+        const ext = cvFile.name.toLowerCase().split(".").pop() || "";
+        const inferredMime =
+          cvFile.type ||
+          (ext === "pdf"
+            ? "application/pdf"
+            : ext === "doc"
+            ? "application/msword"
+            : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        const normalizedFile =
+          cvFile.type === inferredMime
+            ? cvFile
+            : new File([cvFile], cvFile.name, { type: inferredMime });
+
+        cvMeta = await uploadSingleAttachment({
+          bucketId: "applicant-cvs",
+          file: normalizedFile,
+          onProgress: (pct) => setCvUploadProgress(pct),
+        });
+        setUploadedCvMeta(cvMeta);
+      }
+
+      setSubmissionStage("Submitting application...");
+      const formData = new FormData();
+      formData.append("vacancyId", vacancy.id);
+      formData.append("applicantName", applicantName.trim());
+      formData.append("applicantEmail", applicantEmail.trim());
+      formData.append("applicantPhone", applicantPhone.trim());
+      formData.append("coverLetter", coverLetter.trim());
+      if (resumeUrl.trim()) formData.append("resumeUrl", resumeUrl.trim());
+      if (portfolioLinks.trim())
+        formData.append("portfolioLinks", portfolioLinks.trim());
+      if (cvMeta) {
+        formData.append("cvStorageBucket", cvMeta.storage_bucket);
+        formData.append("cvStoragePath", cvMeta.storage_path);
+        formData.append("cvFileName", cvMeta.file_name);
+        formData.append("cvMimeType", cvMeta.mime_type);
+        formData.append("cvFileSizeBytes", String(cvMeta.file_size_bytes));
+      }
+
       const result = await submitJobApplicationAction(
         { status: "idle", message: "" },
         formData
@@ -74,6 +151,7 @@ export function ApplyJobModal({
       );
     } finally {
       setIsSubmitting(false);
+      setSubmissionStage("");
     }
   };
 
@@ -267,16 +345,75 @@ export function ApplyJobModal({
                 )}
               </div>
 
-              {/* Resume / Portfolio Link */}
+              {/* CV Document Upload */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  Upload CV / Resume Document (PDF, DOC, DOCX — Max 5 MB)
+                </label>
+                <div className="p-3.5 rounded-xl border border-dashed border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3]/70 dark:bg-[#15181C]/60 space-y-2">
+                  {cvFile ? (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span>📄</span>
+                        <span className="font-semibold text-[#1F2328] dark:text-[#FAF7F3] truncate">
+                          {cvFile.name}
+                        </span>
+                        <span className="text-slate-400 shrink-0">
+                          ({cvFile.size < 1024 * 1024
+                            ? `${Math.max(1, Math.round(cvFile.size / 1024))} KB`
+                            : `${(cvFile.size / 1024 / 1024).toFixed(2)} MB`})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          setCvFile(null);
+                          setUploadedCvMeta(null);
+                          setCvUploadProgress(0);
+                        }}
+                        className="text-red-600 hover:underline font-semibold shrink-0 disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#4A525C] dark:text-[#C3C8CF]">
+                        Stored privately — only the hiring employer and you can view it.
+                      </span>
+                      <label className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg bg-[#E8590C] text-white text-xs font-bold hover:bg-[#C84A06] cursor-pointer shrink-0">
+                        <span>Choose CV File</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          onChange={handleCvSelect}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {isSubmitting && cvFile && cvUploadProgress > 0 && cvUploadProgress < 100 && (
+                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-[#E8590C] transition-all duration-150"
+                        style={{ width: `${cvUploadProgress}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional Portfolio / LinkedIn Link */}
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Resume or LinkedIn / Portfolio Link (Optional)
+                  LinkedIn / Portfolio Link (Optional)
                 </label>
                 <input
                   type="url"
                   value={resumeUrl}
                   onChange={(e) => setResumeUrl(e.target.value)}
-                  placeholder="https://drive.google.com/... or LinkedIn profile"
+                  placeholder="https://linkedin.com/in/... or portfolio URL"
                   className="w-full px-3.5 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs sm:text-sm text-[#1F2328] dark:text-[#FAF7F3] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
                 />
               </div>
@@ -304,7 +441,7 @@ export function ApplyJobModal({
                   {isSubmitting ? (
                     <>
                       <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Submitting Application...</span>
+                      <span>{submissionStage || "Submitting Application..."}</span>
                     </>
                   ) : (
                     <span>Submit Application &rarr;</span>

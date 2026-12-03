@@ -1082,6 +1082,11 @@ export interface JobApplicationRow {
   applicant_email: string;
   applicant_phone: string;
   resume_url: string | null;
+  cv_storage_bucket?: string | null;
+  cv_storage_path?: string | null;
+  cv_file_name?: string | null;
+  cv_mime_type?: string | null;
+  cv_file_size_bytes?: number | null;
   cover_letter: string | null;
   portfolio_links: string[];
   status: JobApplicationStatus;

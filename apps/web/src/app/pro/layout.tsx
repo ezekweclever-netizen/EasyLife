@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { getProfessionalProfile } from "@/lib/supabase/pro";
 import { ProHeader } from "@/components/pro/pro-header";
 
@@ -18,6 +19,12 @@ export default async function ProLayout({
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/pro/dashboard");
+  }
+
+  // Enforce Admin-only role restriction: Admin accounts cannot use the Professional portal
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    redirect("/admin");
   }
 
   const profile = await getProfessionalProfile(auth.user.id, auth.accessToken);

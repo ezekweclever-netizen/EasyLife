@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { PublicShell } from "@/components/site/public-shell";
 import { PageHero, Section, SectionHeading } from "@/components/site/sections";
 import { ContactForm } from "@/components/forms/contact-form";
+import { SocialLinks } from "@/components/site/social-links";
 
 export const metadata: Metadata = {
   title: "Contact Us — EasyLife Nigeria",
   description:
-    "Get in touch with EasyLife's customer support and operations desks in Port Harcourt, Lagos, and Abuja. We're here to help with bookings, verification, and business solutions.",
+    "Get in touch with EasyLife's local support teams in Port Harcourt, Lagos, and Abuja for help with bookings, jobs, or Business Hub listings.",
 };
 
 interface ContactPageProps {
@@ -108,6 +109,18 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                   </a>
                 </div>
               </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <h4 className="text-sm font-bold uppercase tracking-wider text-[#E8590C]">
+                  Follow EasyLife
+                </h4>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                  Connect with us on our official social media channels.
+                </p>
+              </div>
+              <SocialLinks variant="contact" />
             </div>
           </div>
 

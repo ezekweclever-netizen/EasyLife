@@ -45,43 +45,52 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
       <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 sm:p-10 shadow-xl space-y-8">
         {/* Top Header */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] uppercase tracking-wider">
-                {business.business_category || business.industry || "Local Enterprise"}
-              </span>
-
-              {business.verification_status === "approved" && (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                  ✓ Verified EasyLife Business
+          <div className="flex items-start gap-4">
+            {business.logo_url && (
+              <img
+                src={business.logo_url}
+                alt={`${business.name} logo`}
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-[#E6E0D8] dark:border-[#2E343B] bg-white shrink-0"
+              />
+            )}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] uppercase tracking-wider">
+                  {business.business_category || business.industry || "Local Enterprise"}
                 </span>
-              )}
 
-              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                {business.city}
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {business.name}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Icon name="map-pin" className="w-4 h-4 text-[#E8590C]" />
-                <span>
-                  {business.address ? `${business.address}, ` : ""}
-                  {business.city}, {business.state}
-                </span>
-              </span>
-              {business.contact_phone && (
-                <>
-                  <span>•</span>
-                  <span className="flex items-center gap-1 font-medium">
-                    <span>📞 {business.contact_phone}</span>
+                {business.verification_status === "approved" && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    ✓ Verified EasyLife Business
                   </span>
-                </>
-              )}
+                )}
+
+                <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {business.city}
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                {business.name}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Icon name="map-pin" className="w-4 h-4 text-[#E8590C]" />
+                  <span>
+                    {business.address ? `${business.address}, ` : ""}
+                    {business.city}, {business.state}
+                  </span>
+                </span>
+                {business.contact_phone && (
+                  <>
+                    <span>•</span>
+                    <span className="flex items-center gap-1 font-medium">
+                      <span>📞 {business.contact_phone}</span>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -129,6 +138,32 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
                 {business.description || "Established local business serving the community with quality services."}
               </p>
             </div>
+
+            {/* Business Photos Gallery */}
+            {Array.isArray(business.photos) && business.photos.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Business Photos
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {business.photos.map((photoUrl, idx) => (
+                    <a
+                      key={`${photoUrl}-${idx}`}
+                      href={photoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#E6E0D8] dark:border-[#2E343B] block group"
+                    >
+                      <img
+                        src={photoUrl}
+                        alt={`${business.name} photo ${idx + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Services & Capabilities */}
             {business.services_offered && business.services_offered.length > 0 && (
@@ -264,23 +299,31 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
               </p>
             </div>
 
-            {/* Commercial Maintenance Connect */}
+            {/* Need a Repair Pro / Promote Your Business */}
             <div className="p-5 rounded-2xl bg-[#1F2328] border border-[#2E343B] text-white space-y-2.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8590C]">
-                Corporate Maintenance
+                EasyLife Business Hub
               </span>
               <h4 className="text-xs font-bold leading-snug">
-                Own or manage commercial properties?
+                Own a business or need a verified repair pro?
               </h4>
               <p className="text-[11px] text-slate-300 leading-relaxed">
-                Track facility assets, log equipment faults, and schedule preventive servicing across your locations.
+                Promote your business, share seasonal deals, or book vetted technicians for your shop or office anytime.
               </p>
-              <Link
-                href="/business"
-                className="inline-block px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#E8590C] hover:bg-[#C84A06] text-white transition shadow-xs"
-              >
-                Open Maintenance Portal &rarr;
-              </Link>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Link
+                  href="/post-a-need"
+                  className="inline-block px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#E8590C] hover:bg-[#C84A06] text-white transition shadow-xs"
+                >
+                  Book a Repair Pro &rarr;
+                </Link>
+                <Link
+                  href="/business"
+                  className="inline-block px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-white/25 hover:bg-white/10 text-white transition"
+                >
+                  List Your Business
+                </Link>
+              </div>
             </div>
 
             {/* Flag / Report */}

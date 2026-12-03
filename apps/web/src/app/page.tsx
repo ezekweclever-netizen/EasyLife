@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EASYLIFE_BRAND } from "@easylife/shared-config";
 import { PublicShell } from "@/components/site/public-shell";
+import { AuthHashCatcher } from "@/components/auth/auth-hash-catcher";
 import { ScrollHeroSection } from "@/components/site/scroll-hero-section";
 import { StackedCategoriesSection } from "@/components/site/stacked-categories-section";
 import {
@@ -21,7 +22,7 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const resolvedParams = await searchParams;
-  if (resolvedParams && (resolvedParams.code || resolvedParams.error)) {
+  if (resolvedParams && (resolvedParams.code || resolvedParams.error || resolvedParams.token_hash)) {
     const qs = new URLSearchParams();
     for (const [key, val] of Object.entries(resolvedParams)) {
       if (typeof val === "string") qs.set(key, val);
@@ -57,7 +58,7 @@ export default async function HomePage({
       icon: "shield" as const,
       title: "Verified Professionals",
       description:
-        "Every technician has a verified government ID, physical address, proven skills, and trusted guarantors.",
+        "Every technician has a verified government ID and checked workshop or operating address.",
     },
     {
       icon: "lock" as const,
@@ -115,7 +116,7 @@ export default async function HomePage({
     {
       question: "How are professionals verified?",
       answer:
-        "Every technician passes three checks: government ID verification, in-person workshop check, and a test of their skills with trusted guarantors.",
+        "Every technician completes government ID verification and a check of their physical workshop or operating address.",
     },
     {
       question: "How does the escrow payment protect me?",
@@ -123,9 +124,9 @@ export default async function HomePage({
         "Your money is held safely until the job is done. We only release funds after you inspect the work and confirm you are satisfied.",
     },
     {
-      question: "Can businesses manage multiple properties on EasyLife?",
+      question: "How does Business Hub help my business?",
       answer:
-        "Yes. Business accounts can register multiple properties, track equipment like generators and ACs, and schedule routine servicing.",
+        "Business accounts can list their business profile, showcase products and services, publish promotions and seasonal deals, post job openings, and book verified technicians whenever business repairs are needed.",
     },
     {
       question: "What happens if I'm not satisfied with a job?",
@@ -136,6 +137,7 @@ export default async function HomePage({
 
   return (
     <PublicShell>
+      <AuthHashCatcher />
       {/* 1. Full-Bleed Hero Section & Main Service Search */}
       <ScrollHeroSection />
 
@@ -405,120 +407,18 @@ export default async function HomePage({
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="text-[#E8590C] font-bold">✓</span>
-                <span>Trade certificate or formal apprenticeship credential</span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="text-[#E8590C] font-bold">✓</span>
                 <span>Verifiable workshop or operating address</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="text-[#E8590C] font-bold">✓</span>
-                <span>Two credible guarantors or trade association reference</span>
+                <span>Active phone number and clear list of services offered</span>
               </li>
             </ul>
-            <div className="mt-6 pt-5 border-t border-[#2E343B]">
-              <Link
-                href="/verification-policy"
-                className="text-sm font-semibold text-[#E8590C] hover:text-white underline underline-offset-4 transition-colors"
-              >
-                Read our complete Professional Verification Policy →
-              </Link>
-            </div>
           </div>
         </div>
       </Section>
 
-      {/* 7. Business Maintenance Solutions */}
-      <Section id="business-solutions" tone="white">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <SectionHeading
-              id="business-heading"
-              eyebrow="Commercial & Facility Management"
-              title="Keep Your Business Running Smoothly"
-              description="Manage your properties, track equipment, and schedule repairs from one simple dashboard."
-            />
-            <div className="mt-7 space-y-5">
-              <div className="flex items-start gap-4">
-                <div className="h-11 w-11 rounded-xl bg-[#FCEBDD] dark:bg-[#1F2328] border border-[#E8590C]/30 text-[#E8590C] flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon name="building" className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="text-base sm:text-lg font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                    Track Your Equipment
-                  </h4>
-                  <p className="text-sm sm:text-base text-[#4A525C] dark:text-[#C3C8CF] mt-1 leading-relaxed">
-                    Track generators, ACs, and water pumps across all your locations in one place.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="h-11 w-11 rounded-xl bg-[#FCEBDD] dark:bg-[#1F2328] border border-[#E8590C]/30 text-[#E8590C] flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon name="calendar" className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="text-base sm:text-lg font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                    Routine Maintenance
-                  </h4>
-                  <p className="text-sm sm:text-base text-[#4A525C] dark:text-[#C3C8CF] mt-1 leading-relaxed">
-                    Avoid costly breakdowns with automatic servicing reminders and regular checkups.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-4">
-                <div className="h-11 w-11 rounded-xl bg-[#FCEBDD] dark:bg-[#1F2328] border border-[#E8590C]/30 text-[#E8590C] flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon name="file-text" className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="text-base sm:text-lg font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                    One Monthly Invoice
-                  </h4>
-                  <p className="text-sm sm:text-base text-[#4A525C] dark:text-[#C3C8CF] mt-1 leading-relaxed">
-                    No more paper receipts. Get one clean, tax-ready statement each month.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/business-hub">
-                Explore Business Hub
-              </ButtonLink>
-              <ButtonLink href="/contact?topic=business_solutions" variant="outline">
-                Contact Facility Desk
-              </ButtonLink>
-            </div>
-          </div>
-
-          <div className="bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] rounded-3xl p-7 sm:p-9">
-            <h4 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] uppercase tracking-wider mb-4">
-              Typical Business Equipment Managed
-            </h4>
-            <div className="space-y-3.5">
-              {[
-                { name: "Heavy Duty Diesel Generators (20kVA - 500kVA)", cycle: "Every 250 runtime hours" },
-                { name: "Commercial Cassette & VRF Air Conditioners", cycle: "Monthly coil & filter checks" },
-                { name: "Solar Inverter Arrays & Industrial Batteries", cycle: "Quarterly cell balancing" },
-                { name: "Commercial Water Treatment & Borehole Rigging", cycle: "Bimonthly filtration service" },
-              ].map((item) => (
-                <div
-                  key={item.name}
-                  className="bg-white dark:bg-[#1F2328] rounded-xl p-4 sm:p-5 border border-[#E6E0D8] dark:border-[#2E343B] flex items-center justify-between gap-4 shadow-xs"
-                >
-                  <div>
-                    <p className="text-sm sm:text-base font-semibold text-[#1F2328] dark:text-[#FAF7F3]">{item.name}</p>
-                    <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">Routine schedule: {item.cycle}</p>
-                  </div>
-                  <span className="shrink-0 text-xs font-bold uppercase tracking-wider bg-[#FCEBDD] text-[#E8590C] px-3 py-1 rounded-full border border-[#E8590C]/30">
-                    Covered
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Section>
-
-      {/* 8. Trust and Verification Explanation */}
+      {/* 7. Trust and Verification Explanation */}
       <Section id="trust-and-safety" tone="cream">
         <SectionHeading
           id="trust-heading"
@@ -579,14 +479,7 @@ export default async function HomePage({
           <FaqList items={homepageFaqs} />
           <div className="mt-7 text-center">
             <p className="text-base text-[#4A525C] dark:text-[#C3C8CF]">
-              Have another question? Visit our{" "}
-              <Link
-                href="/help"
-                className="text-[#E8590C] font-semibold hover:underline"
-              >
-                Help Centre
-              </Link>{" "}
-              or{" "}
+              Have another question?{" "}
               <Link
                 href="/contact"
                 className="text-[#E8590C] font-semibold hover:underline"

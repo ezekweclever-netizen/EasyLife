@@ -46,7 +46,7 @@ export default function HowItWorksPage() {
     {
       title: "1. Get Verified",
       description:
-        "Submit your government ID, workshop address, trade credentials, and two guarantors.",
+        "Submit your government ID and workshop or operating address.",
     },
     {
       title: "2. Get Matched to Jobs",
@@ -67,24 +67,24 @@ export default function HowItWorksPage() {
 
   const businessSteps = [
     {
-      title: "1. Add Properties & Equipment",
+      title: "1. Register Your Business Profile",
       description:
-        "Add your business locations and register equipment like generators, ACs, and water pumps.",
+        "Create your Business Hub listing with your description, products and services, logo, photos, and contact details.",
     },
     {
-      title: "2. Set Routine Maintenance",
+      title: "2. Publish Promotions & Deals",
       description:
-        "Set regular service schedules with automated reminders before equipment breaks down.",
+        "Share discounts and seasonal offers directly in the EasyLife Business Hub to reach local customers.",
     },
     {
-      title: "3. Send Fast Service Requests",
+      title: "3. Post Job Openings",
       description:
-        "Send work orders to verified technicians with fast response times and photo updates.",
+        "Hire skilled trade workers and staff by posting job openings and reviewing applicants in your portal.",
     },
     {
-      title: "4. One Monthly Invoice",
+      title: "4. Book Verified Repair Pros",
       description:
-        "Review all completed maintenance and receive one clean, tax-ready monthly statement.",
+        "Whenever your shop or office needs electrical, AC, plumbing, or generator repairs, request quotes from vetted pros.",
     },
   ];
 
@@ -178,9 +178,9 @@ export default function HowItWorksPage() {
       <Section id="businesses" tone="white">
         <SectionHeading
           id="biz-heading"
-          eyebrow="Commercial &amp; Property Maintenance"
-          title="For Businesses: Property &amp; Equipment Maintenance"
-          description="Keep your facilities running with routine servicing and verified repair teams."
+          eyebrow="EasyLife Business Hub"
+          title="For Businesses: Promote Your Business &amp; Hire Talent"
+          description="List your business in our local directory, share deals, post job openings, and book verified repair pros."
         />
         <div className="mt-10">
           <StepList steps={businessSteps} />
@@ -189,17 +189,17 @@ export default function HowItWorksPage() {
         <div className="mt-12 rounded-2xl bg-[#1F2328] border border-[#2E343B] text-[#FAF7F3] p-6 sm:p-10">
           <div className="max-w-2xl">
             <h3 className="text-xl font-bold text-white">
-              Looking for a Corporate Service Agreement?
+              Ready to List Your Business on EasyLife?
             </h3>
             <p className="mt-2 text-sm text-[#C3C8CF] leading-relaxed">
-              We offer customised facility maintenance packages for multi-branch organizations in Port Harcourt, Lagos, and Abuja, with dedicated SLA response times and designated account managers.
+              Showcase your products, services, and seasonal promotions to customers across Port Harcourt, Lagos, and Abuja—and request verified technicians anytime your business needs repairs.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <ButtonLink href="/business-hub">
                 Explore Business Hub
               </ButtonLink>
-              <ButtonLink href="/contact?topic=business_solutions" variant="outline-inverse">
-                Contact Facility Desk
+              <ButtonLink href="/register?role=business" variant="outline-inverse">
+                Register Your Business
               </ButtonLink>
             </div>
           </div>

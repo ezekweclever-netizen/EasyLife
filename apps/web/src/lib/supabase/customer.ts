@@ -139,6 +139,11 @@ export interface CustomerBookingItem {
   rework_requested_at?: string | null;
   rework_count?: number;
   cancellation_reason: string | null;
+  is_custom_task?: boolean;
+  ai_categorization_meta?: {
+    custom_category?: string;
+    [key: string]: unknown;
+  } | null;
   created_at: string;
   updated_at: string;
   category?: {

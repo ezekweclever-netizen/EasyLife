@@ -14,7 +14,7 @@ import { Icon } from "@/components/site/icons";
 export const metadata: Metadata = {
   title: "Business Hub & Verified Local Directory — EasyLife Nigeria",
   description:
-    "Explore verified local businesses, trade workshops, corporate repair specialists, seasonal promotions, and commercial facility management across Port Harcourt, Lagos, and Abuja.",
+    "Explore verified local businesses, trade workshops, suppliers, job openings, and seasonal promotions across Port Harcourt, Lagos, and Abuja.",
 };
 
 interface BusinessHubPageProps {
@@ -24,45 +24,6 @@ interface BusinessHubPageProps {
     q?: string;
   }>;
 }
-
-const FALLBACK_PROMOTIONS = [
-  {
-    id: "promo-1",
-    title: "15% Off Solar Inverter Servicing & Power Calibration",
-    business_name: "Apex Solar & Industrial Power Systems Ltd.",
-    business_slug: "apex-solar-power-systems-abuja",
-    discount: "15% OFF",
-    code: "EASYPOWER15",
-    city: "Abuja",
-    valid_until: "End of Month",
-    description:
-      "Includes complete battery storage health diagnostics, charge controller calibration, and DC switchboard safety checks.",
-  },
-  {
-    id: "promo-2",
-    title: "Commercial Facility AC & Chiller Preventive Inspection",
-    business_name: "Benchmark Facilities & Commercial Maintenance Co.",
-    business_slug: "benchmark-facilities-maintenance-lagos",
-    discount: "FREE AUDIT",
-    code: "FACILITYFREE",
-    city: "Lagos",
-    valid_until: "Limited Time",
-    description:
-      "Complimentary scheduled quarterly diagnostic audit for corporate offices and commercial retail spaces in Victoria Island and Ikeja.",
-  },
-  {
-    id: "promo-3",
-    title: "Corporate Legal & CAC Verification Support Discount",
-    business_name: "Niger Delta Corporate & Legal Support Partners",
-    business_slug: "niger-delta-corporate-support-ph",
-    discount: "20% DISCOUNT",
-    code: "CORPAUDIT20",
-    city: "Port Harcourt",
-    valid_until: "Ongoing",
-    description:
-      "Discounted advisory, statutory company filings, and commercial facility tenancy compliance review for registered businesses.",
-  },
-];
 
 export default async function BusinessHubPage({
   searchParams,
@@ -82,24 +43,21 @@ export default async function BusinessHubPage({
     getActiveBusinessPromotions(6),
   ]);
 
-  const promotions =
-    dbPromos.length > 0
-      ? dbPromos.map((p) => ({
-          id: p.id,
-          title: p.title,
-          business_name: p.business?.name || "Verified Local Business",
-          business_slug: p.business?.slug || p.business_id,
-          discount: p.discount_percentage
-            ? `${p.discount_percentage}% OFF`
-            : "SPECIAL OFFER",
-          code: p.discount_code || "EASYLIFE",
-          city: p.business?.city || "Nigeria",
-          valid_until: p.end_date
-            ? new Date(p.end_date).toLocaleDateString()
-            : "Ongoing",
-          description: p.description,
-        }))
-      : FALLBACK_PROMOTIONS;
+  const promotions = dbPromos.map((p) => ({
+    id: p.id,
+    title: p.title,
+    business_name: p.business?.name || "Verified Local Business",
+    business_slug: p.business?.slug || p.business_id,
+    discount: p.discount_percentage
+      ? `${p.discount_percentage}% OFF`
+      : "SPECIAL OFFER",
+    code: p.discount_code || "",
+    city: p.business?.city || "Nigeria",
+    valid_until: p.end_date
+      ? new Date(p.end_date).toLocaleDateString()
+      : "Ongoing",
+    description: p.description,
+  }));
 
   return (
     <PublicShell>
@@ -169,17 +127,17 @@ export default async function BusinessHubPage({
           </a>
 
           <Link
-            href="/business"
+            href="/post-a-need"
             className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 shadow-sm space-y-2 hover:border-[#E8590C]/40 transition group"
           >
             <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Icon name="shield" className="w-5 h-5" />
             </div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">
-              Business Repairs &rarr;
+              Book a Repair Pro &rarr;
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Track equipment and schedule regular maintenance for your business.
+              Request verified electricians, plumbers, AC pros, and generator mechanics for your business.
             </p>
           </Link>
 
@@ -218,50 +176,72 @@ export default async function BusinessHubPage({
             </ButtonLink>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {promotions.map((promo) => (
-              <div
-                key={promo.id}
-                className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 shadow-sm flex flex-col justify-between space-y-4 relative overflow-hidden"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 uppercase tracking-wide">
-                      {promo.discount}
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      📍 {promo.city}
-                    </span>
-                  </div>
-
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                    {promo.title}
-                  </h3>
-                  <Link
-                    href={`/business-hub/${promo.business_slug}`}
-                    className="text-[11px] font-semibold text-[#E8590C] hover:underline block"
-                  >
-                    🏢 {promo.business_name}
-                  </Link>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {promo.description}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <div className="text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-slate-800 dark:text-slate-200">
-                    CODE: {promo.code}
-                  </div>
-                  <Link
-                    href={`/business-hub/${promo.business_slug}`}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8590C] hover:bg-[#C84A06] text-white transition shadow-xs"
-                  >
-                    View Offer &rarr;
-                  </Link>
-                </div>
+          {promotions.length === 0 ? (
+            <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-8 text-center space-y-3">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                No active promotions right now
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+                Own a local business in Port Harcourt, Lagos, or Abuja? List your business and publish seasonal deals here.
+              </p>
+              <div className="pt-1">
+                <ButtonLink href="/business" size="sm">
+                  Publish a Promotion &rarr;
+                </ButtonLink>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {promotions.map((promo) => (
+                <div
+                  key={promo.id}
+                  className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 shadow-sm flex flex-col justify-between space-y-4 relative overflow-hidden"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 uppercase tracking-wide">
+                        {promo.discount}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        📍 {promo.city}
+                      </span>
+                    </div>
+
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                      {promo.title}
+                    </h3>
+                    <Link
+                      href={`/business-hub/${promo.business_slug}`}
+                      className="text-[11px] font-semibold text-[#E8590C] hover:underline block"
+                    >
+                      🏢 {promo.business_name}
+                    </Link>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {promo.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    {promo.code ? (
+                      <div className="text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-slate-800 dark:text-slate-200">
+                        CODE: {promo.code}
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Valid: {promo.valid_until}
+                      </span>
+                    )}
+                    <Link
+                      href={`/business-hub/${promo.business_slug}`}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8590C] hover:bg-[#C84A06] text-white transition shadow-xs"
+                    >
+                      View Offer &rarr;
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Directory Search & Directory Client */}
@@ -291,34 +271,34 @@ export default async function BusinessHubPage({
           />
         </div>
 
-        {/* Commercial Maintenance Solutions Banner */}
+        {/* Promote Your Business / Book a Pro Banner */}
         <div className="rounded-3xl bg-[#1F2328] border border-[#2E343B] p-8 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
           <div className="space-y-2 text-center md:text-left">
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#E8590C]">
-              Corporate &amp; Facility Management
+              Grow Your Business on EasyLife
             </span>
             <h3 className="text-lg sm:text-xl font-bold text-white">
-              Manage multiple properties, assets and schedules effortlessly
+              List your business, publish seasonal deals, and hire verified talent
             </h3>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
-              EasyLife Business maintenance portal provides multi-tenant property logging, asset QR codes, scheduled servicing, and transparent corporate maintenance records.
+              Create your Business Hub profile with photos, products, and promotions—or request verified technicians whenever your business needs repairs.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 shrink-0">
             <ButtonLink
-              href="/business-solutions"
+              href="/post-a-need"
               variant="outline"
               size="md"
               className="bg-transparent border-white text-white hover:bg-white/10"
             >
-              Learn More
+              Book a Repair Pro
             </ButtonLink>
             <ButtonLink
               href="/business"
               size="md"
               className="bg-[#E8590C] hover:bg-[#C84A06] text-white"
             >
-              Open Maintenance Portal
+              Manage Business Profile
             </ButtonLink>
           </div>
         </div>

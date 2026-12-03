@@ -21,6 +21,7 @@ export function ReportModal({
   const [reason, setReason] = useState<
     "misrepresentation" | "suspicious_activity" | "unlicensed_practice" | "property_advertising_violation" | "inaccurate_contact_info" | "other"
   >("misrepresentation");
+  const [customReason, setCustomReason] = useState("");
   const [details, setDetails] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
@@ -37,12 +38,16 @@ export function ReportModal({
     setErrorMsg("");
 
     startTransition(async () => {
+      const combinedDetails =
+        reason === "other" && customReason.trim()
+          ? `[Custom Reason: ${customReason.trim()}]\n${details.trim()}`
+          : details.trim();
       const res = await submitDirectoryReportAction({
         entityType,
         entityId,
         entityName,
         reason,
-        details,
+        details: combinedDetails,
       });
 
       if (!res.success) {
@@ -107,8 +112,18 @@ export function ReportModal({
                 <option value="suspicious_activity">Suspicious or fraudulent behavior</option>
                 <option value="unlicensed_practice">Unlicensed practice or invalid claims</option>
                 <option value="inaccurate_contact_info">Inaccurate contact info or defunct location</option>
-                <option value="other">Other policy concern</option>
+                <option value="other">Other (Enter your own reason)</option>
               </select>
+              {reason === "other" && (
+                <input
+                  type="text"
+                  value={customReason}
+                  onChange={(e) => setCustomReason(e.target.value)}
+                  placeholder="Enter your custom reason for reporting..."
+                  maxLength={100}
+                  className="mt-2 w-full text-xs rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] p-2.5 bg-white dark:bg-[#1F2328] text-[#1F2328] dark:text-[#FAF7F3] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                />
+              )}
             </div>
 
             <div>

@@ -7,7 +7,7 @@ import { LoginForm } from "@/components/forms/login-form";
 export const metadata: Metadata = {
   title: "Sign In — EasyLife Nigeria",
   description:
-    "Log in to your EasyLife account. Access your customer bookings, professional jobs, or commercial maintenance dashboard.",
+    "Log in to your EasyLife account. Access your bookings, professional jobs, employer portal, or business hub profile.",
 };
 
 export default async function LoginPage({
@@ -29,7 +29,7 @@ export default async function LoginPage({
               Welcome Back to EasyLife
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Sign in to manage your bookings, quotes, or business facilities.
+              Sign in to manage your bookings, quotes, job postings, or business profile.
             </p>
           </div>
 
@@ -40,7 +40,7 @@ export default async function LoginPage({
           <div className="mt-4 sm:mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
             <p>
               Operating in Port Harcourt, Lagos, and Abuja. Need help accessing your account?{" "}
-              <Link href="/help" className="text-[#E8590C] font-semibold hover:underline">
+              <Link href="/contact" className="text-[#E8590C] font-semibold hover:underline">
                 Contact Customer Care
               </Link>
             </p>

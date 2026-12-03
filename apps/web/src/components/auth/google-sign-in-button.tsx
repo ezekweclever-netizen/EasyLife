@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 interface GoogleSignInButtonProps {
   label?: string;
   intendedRole?: string;
+  intent?: "login" | "register";
   nextPath?: string;
 }
 
@@ -19,6 +20,7 @@ function base64UrlEncode(bytes: Uint8Array): string {
 export function GoogleSignInButton({
   label = "Continue with Google",
   intendedRole = "customer",
+  intent = "login",
   nextPath,
 }: GoogleSignInButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
@@ -80,6 +82,7 @@ export function GoogleSignInButton({
       const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = `el_pkce_verifier=${encodeURIComponent(codeVerifier)}; path=/; max-age=600; SameSite=Lax${secureFlag}`;
       document.cookie = `el_oauth_role=${encodeURIComponent(intendedRole)}; path=/; max-age=600; SameSite=Lax${secureFlag}`;
+      document.cookie = `el_oauth_intent=${encodeURIComponent(intent)}; path=/; max-age=600; SameSite=Lax${secureFlag}`;
       if (
         nextPath &&
         nextPath.startsWith("/") &&

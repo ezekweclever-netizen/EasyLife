@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { storageService } from "@/lib/storage/storage-service";
 import type { DocumentType } from "@/lib/supabase/pro";
@@ -25,9 +26,11 @@ const VALID_PROVIDER_TYPES: ProviderType[] = [
 ];
 
 function resolvePilotCityState(city: string): string {
-  if (city === "Lagos") return "Lagos State";
-  if (city === "Abuja") return "Federal Capital Territory";
-  return "Rivers State";
+  const normalized = city.trim().toLowerCase();
+  if (normalized === "lagos") return "Lagos State";
+  if (normalized === "abuja" || normalized === "fct") return "Federal Capital Territory";
+  if (normalized === "port harcourt") return "Rivers State";
+  return "Nigeria";
 }
 
 function isValidTimeRange(startTime: string, endTime: string): boolean {
@@ -93,6 +96,16 @@ export async function registerProfessionalAction(
     };
   }
 
+  // Enforce Admin-only role restriction
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    return {
+      status: "error",
+      message:
+        "Administrator accounts must hold the Admin role only and cannot register as a Professional. Please create a separate non-admin account.",
+    };
+  }
+
   const config = getSupabasePublicConfig();
   if (!config) {
     return {
@@ -120,9 +133,10 @@ export async function registerProfessionalAction(
   const startTime = String(formData.get("startTime") || "08:00").trim();
   const endTime = String(formData.get("endTime") || "18:00").trim();
   const rawProviderType = String(formData.get("providerType") || "trade_technician").trim();
-  const providerType: ProviderType = VALID_PROVIDER_TYPES.includes(rawProviderType as ProviderType)
-    ? (rawProviderType as ProviderType)
-    : "trade_technician";
+  const providerType =
+    rawProviderType.length >= 2 && rawProviderType.length <= 80
+      ? rawProviderType
+      : "trade_technician";
   const agentDisclaimerAccepted =
     formData.get("agentDisclaimerAccepted") === "true" ||
     formData.get("agentDisclaimerAccepted") === "on";
@@ -166,8 +180,8 @@ export async function registerProfessionalAction(
     fieldErrors.yearsExperience = "Please enter valid years of experience (0–70).";
   }
 
-  if (!["Port Harcourt", "Lagos", "Abuja"].includes(city)) {
-    fieldErrors.city = "Please select one of our supported pilot cities.";
+  if (!city || city.length < 2 || city.length > 80) {
+    fieldErrors.city = "Please select or enter your city (2–80 characters).";
   }
 
   if (serviceIds.length === 0 && categoryIds.length === 0) {
@@ -514,8 +528,9 @@ export async function updateProfessionalProfileAction(input: {
   if (years < 0 || years > 70) {
     return { ok: false, message: "Years of experience must be between 0 and 70." };
   }
-  if (!["Port Harcourt", "Lagos", "Abuja"].includes(input.primaryCity)) {
-    return { ok: false, message: "Primary city must be Port Harcourt, Lagos, or Abuja." };
+  const cleanedPrimaryCity = (input.primaryCity || "").trim();
+  if (cleanedPrimaryCity.length < 2 || cleanedPrimaryCity.length > 80) {
+    return { ok: false, message: "Please select or enter a valid primary city (2–80 characters)." };
   }
 
   const patchBody: Record<string, unknown> = {
@@ -524,13 +539,13 @@ export async function updateProfessionalProfileAction(input: {
     bio,
     years_of_experience: years,
     base_callout_fee_kobo: calloutKobo,
-    primary_city: input.primaryCity,
-    primary_state: resolvePilotCityState(input.primaryCity),
+    primary_city: cleanedPrimaryCity,
+    primary_state: resolvePilotCityState(cleanedPrimaryCity),
     updated_at: new Date().toISOString(),
   };
 
-  if (input.providerType && VALID_PROVIDER_TYPES.includes(input.providerType)) {
-    patchBody.provider_type = input.providerType;
+  if (input.providerType && String(input.providerType).trim().length >= 2) {
+    patchBody.provider_type = String(input.providerType).trim().slice(0, 80);
   }
 
   const res = await supabaseFetch(
@@ -745,8 +760,8 @@ export async function addProfessionalServiceAreaAction(input: {
     longitude = nb.longitude;
   }
 
-  if (!["Port Harcourt", "Lagos", "Abuja"].includes(city)) {
-    return { ok: false, message: "EasyLife currently operates in Port Harcourt, Lagos, and Abuja." };
+  if (!city || city.trim().length < 2 || city.trim().length > 80) {
+    return { ok: false, message: "Please select or enter a valid city (2–80 characters)." };
   }
 
   if (input.isPrimary) {
@@ -953,14 +968,18 @@ export async function uploadVerificationDocumentAction(
     };
   }
 
-  const fileName = uploadedFile.name.trim();
+  const customDocumentType = String(formData.get("customDocumentType") || "").trim().slice(0, 80);
+  const rawFileName = uploadedFile.name.trim();
+  const fileName =
+    documentType === "other" && customDocumentType
+      ? `[${customDocumentType}] ${rawFileName}`
+      : rawFileName;
 
   const validDocTypes: DocumentType[] = [
     "national_id_nin",
     "voters_card",
     "drivers_license",
     "international_passport",
-    "trade_certificate",
     "cac_certificate",
     "utility_bill",
     "other",

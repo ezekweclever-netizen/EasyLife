@@ -18,7 +18,7 @@ import { PostANeedWizard } from "@/components/booking/post-a-need-wizard";
 export const metadata: Metadata = {
   title: "Post a Need — Transparent Quotes from Verified Pros | EasyLife Nigeria",
   description:
-    "Describe any repair, maintenance, or everyday service problem in plain English. EasyLife AI assists with problem diagnosis and connects you with verified local trade professionals across Port Harcourt, Lagos, and Abuja.",
+    "Describe any repair, maintenance, or everyday service problem in plain English and connect with verified local trade professionals across Port Harcourt, Lagos, and Abuja.",
 };
 
 interface PostANeedPageProps {

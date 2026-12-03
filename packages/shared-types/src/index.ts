@@ -233,7 +233,8 @@ export type StorageBucketId =
   | "maintenance-and-disputes"
   | "booking-attachments"
   | "maintenance-invoices"
-  | "dispute-evidence";
+  | "dispute-evidence"
+  | "applicant-cvs";
 
 export type NotificationChannel = "in_app" | "email" | "push" | "sms" | "whatsapp";
 

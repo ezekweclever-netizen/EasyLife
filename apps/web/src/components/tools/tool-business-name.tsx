@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface BusinessNameIdea {
   name: string;
@@ -105,34 +106,40 @@ export function ToolBusinessName() {
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Industry / Sector
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "logistics", label: "Logistics & Haulage" },
+                { value: "solar", label: "Solar & Power Engineering" },
+                { value: "construction", label: "Building & Contracting" },
+                { value: "tech", label: "Software & Digital Services" },
+                { value: "food", label: "Catering, Food & Hospitality" },
+                { value: "cleaning", label: "Cleaning & Services" },
+              ]}
               value={industry}
-              onChange={(e) => setIndustry(e.target.value)}
+              onChange={setIndustry}
+              otherLabel="Other (Enter industry)"
+              customPlaceholder="e.g. Fashion, Agriculture, Auto Care..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="logistics">Logistics &amp; Haulage</option>
-              <option value="solar">Solar &amp; Power Engineering</option>
-              <option value="construction">Building &amp; Contracting</option>
-              <option value="tech">Software &amp; Digital Services</option>
-              <option value="food">Catering, Food &amp; Hospitality</option>
-              <option value="cleaning">Cleaning &amp; Facility Management</option>
-            </select>
+            />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Naming Vibe / Style
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "punchy", label: "Punchy & Modern" },
+                { value: "corporate", label: "Corporate & Formal" },
+                { value: "afro", label: "Nigerian Heritage / Cultural" },
+                { value: "tech", label: "Tech / Global Fintech" },
+              ]}
               value={style}
-              onChange={(e) => setStyle(e.target.value)}
+              onChange={setStyle}
+              otherLabel="Other (Enter style)"
+              customPlaceholder="e.g. Luxury, Friendly, Eco-focused"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="punchy">Punchy &amp; Modern</option>
-              <option value="corporate">Corporate &amp; Formal</option>
-              <option value="afro">Nigerian Heritage / Cultural</option>
-              <option value="tech">Tech / Global Fintech</option>
-            </select>
+            />
           </div>
 
           <div>
@@ -152,16 +159,19 @@ export function ToolBusinessName() {
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Market Scope
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "National", label: "Nationwide (Nigeria)" },
+                { value: "Lagos", label: "Lagos Commercial Hub" },
+                { value: "Port Harcourt", label: "Port Harcourt / Niger Delta" },
+                { value: "Abuja", label: "Abuja / FCT" },
+              ]}
               value={cityFocus}
-              onChange={(e) => setCityFocus(e.target.value)}
+              onChange={setCityFocus}
+              otherLabel="Other (Enter city/region)"
+              customPlaceholder="e.g. Enugu, West Africa, Global"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="National">Nationwide (Nigeria)</option>
-              <option value="Lagos">Lagos Commercial Hub</option>
-              <option value="Port Harcourt">Port Harcourt / Niger Delta</option>
-              <option value="Abuja">Abuja / FCT</option>
-            </select>
+            />
           </div>
         </div>
 

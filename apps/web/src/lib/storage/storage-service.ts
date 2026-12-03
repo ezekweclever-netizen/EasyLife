@@ -111,6 +111,116 @@ export class StorageService {
   }
 
   /**
+   * Generates a short-lived signed upload URL for direct browser-to-Supabase Storage uploads.
+   * Enforces full file type, extension, size, and user-folder ownership validation before signing.
+   */
+  async createSignedUploadUrl(options: {
+    bucketId: StorageBucketId;
+    path: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    userId: string;
+    uploaderRole?: UserRole;
+    upsert?: boolean;
+  }): Promise<{
+    success: boolean;
+    signedUrl?: string;
+    token?: string;
+    path?: string;
+    error?: string;
+  }> {
+    const {
+      bucketId,
+      path,
+      fileName,
+      mimeType,
+      sizeBytes,
+      userId,
+      uploaderRole,
+      upsert = true,
+    } = options;
+
+    const validation = validateStorageUpload({
+      bucketId,
+      storagePath: path,
+      fileName,
+      mimeType,
+      sizeBytes,
+      uploaderUserId: userId,
+      uploaderRole,
+    });
+
+    if (!validation.valid) {
+      return {
+        success: false,
+        error: validation.reason || "File validation failed.",
+      };
+    }
+
+    const config = getSupabasePublicConfig();
+    const adminKey = getSupabaseAdminKey();
+
+    if (!config || !adminKey) {
+      return {
+        success: false,
+        error: "Supabase storage configuration is missing.",
+      };
+    }
+
+    const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+    const signUploadUrl = `${config.url}/storage/v1/object/upload/sign/${bucketId}/${cleanPath}`;
+
+    try {
+      const res = await fetch(signUploadUrl, {
+        method: "POST",
+        headers: {
+          apikey: adminKey,
+          Authorization: `Bearer ${adminKey}`,
+          "Content-Type": "application/json",
+          "x-upsert": upsert ? "true" : "false",
+        },
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        return {
+          success: false,
+          error: `Could not prepare upload URL (${res.status}): ${errText}`,
+        };
+      }
+
+      const json = (await res.json()) as { url?: string; token?: string };
+      if (!json.url) {
+        return {
+          success: false,
+          error: "Storage server did not return a signed upload URL.",
+        };
+      }
+
+      const relative = json.url.startsWith("/") ? json.url : `/${json.url}`;
+      const fullUrl = relative.startsWith("/storage/v1")
+        ? `${config.url}${relative}`
+        : `${config.url}/storage/v1${relative}`;
+
+      return {
+        success: true,
+        signedUrl: fullUrl,
+        token: json.token,
+        path: cleanPath,
+      };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to initialize upload.";
+      return {
+        success: false,
+        error: msg,
+      };
+    }
+  }
+
+  /**
    * Uploads file binary to specified bucket with ownership and validation check
    */
   async uploadFile(options: StorageUploadOptions): Promise<StorageUploadResult> {

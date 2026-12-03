@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 export function ToolMoving() {
   const [homeSize, setHomeSize] = useState("2bed");
@@ -58,16 +59,19 @@ export function ToolMoving() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
           <div>
             <label className="block font-bold mb-1">Residence / Office Size</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "1bed", label: "1-Bedroom Flat (Mini Move)" },
+                { value: "2bed", label: "2-3 Bedroom Apartment" },
+                { value: "4bed", label: "4+ Bedroom Duplex / House" },
+                { value: "office", label: "Commercial Office Space" },
+              ]}
               value={homeSize}
-              onChange={(e) => setHomeSize(e.target.value)}
+              onChange={setHomeSize}
+              otherLabel="Other (Enter property size)"
+              customPlaceholder="e.g. Warehouse, 5-Bedroom Mansion, Studio"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] font-bold"
-            >
-              <option value="1bed">1-Bedroom Flat (Mini Move)</option>
-              <option value="2bed">2-3 Bedroom Apartment</option>
-              <option value="4bed">4+ Bedroom Duplex / House</option>
-              <option value="office">Commercial Office Space</option>
-            </select>
+            />
           </div>
 
           <div>
@@ -82,28 +86,34 @@ export function ToolMoving() {
 
           <div>
             <label className="block font-bold mb-1">Building Floor &amp; Access</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "ground", label: "Ground Floor / Direct Access" },
+                { value: "stairs", label: "1st — 3rd Floor (Staircase Carry)" },
+                { value: "elevator", label: "Elevator / Service Lift Available" },
+              ]}
               value={floorLevel}
-              onChange={(e) => setFloorLevel(e.target.value)}
+              onChange={setFloorLevel}
+              otherLabel="Other (Enter access detail)"
+              customPlaceholder="e.g. 4th Floor No Lift, Gated Compound"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328]"
-            >
-              <option value="ground">Ground Floor / Direct Access</option>
-              <option value="stairs">1st — 3rd Floor (Staircase Carry)</option>
-              <option value="elevator">Elevator / Service Lift Available</option>
-            </select>
+            />
           </div>
 
           <div>
             <label className="block font-bold mb-1">City Hub</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "Port Harcourt", label: "Port Harcourt, Rivers" },
+                { value: "Lagos", label: "Lagos State" },
+                { value: "Abuja", label: "Abuja, FCT" },
+              ]}
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={setCity}
+              otherLabel="Other (Enter your city)"
+              customPlaceholder="Enter your city..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328]"
-            >
-              <option value="Port Harcourt">Port Harcourt, Rivers</option>
-              <option value="Lagos">Lagos State</option>
-              <option value="Abuja">Abuja, FCT</option>
-            </select>
+            />
           </div>
         </div>
 

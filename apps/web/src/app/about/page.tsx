@@ -16,7 +16,7 @@ import { ButtonLink } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "About EasyLife — Everyday Problems. Smarter Solutions.",
   description:
-    "Learn about EasyLife: Nigeria's AI-enabled everyday services marketplace and facility maintenance management platform founded to bring trust, safety, and escrow accountability.",
+    "Learn about EasyLife: Nigeria's everyday services marketplace, trade jobs platform, and local business hub built for trust, clear pricing, and safe escrow payments.",
 };
 
 export default function AboutPage() {
@@ -31,7 +31,7 @@ export default function AboutPage() {
       icon: "shield" as const,
       title: "Checked & Verified",
       description:
-        "Every technician has a verified government ID, checked physical workshop, proven skills, and trusted guarantors.",
+        "Every technician has a verified government ID and checked physical workshop or operating address.",
     },
     {
       icon: "lock" as const,
@@ -192,7 +192,7 @@ export default function AboutPage() {
       <CtaBanner
         id="about-cta"
         title="Experience the EasyLife Difference Today"
-        description="Whether you need emergency help at home, want to join as a certified professional, or need a corporate facility partner, we are here."
+        description="Whether you need a trusted repair pro, want to join as a verified technician, or want to promote your business in our directory, we are here."
         primary={{ label: "Explore Available Services", href: "/explore-services" }}
         secondary={{ label: "Register Your Account", href: "/register" }}
       />

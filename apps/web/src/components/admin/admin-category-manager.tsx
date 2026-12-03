@@ -12,6 +12,7 @@ import {
   updateCategoryAction,
 } from "@/app/actions/admin-categories";
 import type { AdminCategoryRecord } from "@/lib/supabase/admin-catalogue";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface AdminCategoryManagerProps {
   initialCategories: AdminCategoryRecord[];
@@ -1341,17 +1342,18 @@ export function AdminCategoryManager({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Category Icon
                   </label>
-                  <select
+                  <SelectableWithOther
                     value={formIcon}
-                    onChange={(e) => setFormIcon(e.target.value)}
+                    onChange={(val) => setFormIcon(val)}
+                    options={AVAILABLE_ICONS.map((ic) => ({
+                      value: ic.name,
+                      label: ic.label,
+                    }))}
+                    otherLabel="Other icon key (Enter custom)"
+                    customPlaceholder="e.g. battery, wifi, building"
                     className="w-full h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
-                  >
-                    {AVAILABLE_ICONS.map((ic) => (
-                      <option key={ic.name} value={ic.name}>
-                        {ic.label}
-                      </option>
-                    ))}
-                  </select>
+                    inputClassName="w-full h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
+                  />
                 </div>
 
                 <div>

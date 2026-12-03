@@ -10,6 +10,7 @@ import {
   type ContactField,
 } from "@/lib/validation/forms";
 import { Button } from "@/components/ui/button";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 const initialState: FormActionState<ContactField> = {
   status: "idle",
@@ -138,24 +139,24 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: string }) {
           >
             Topic / Category
           </label>
-          <select
+          <SelectableWithOther
             id="inquiryType"
             name="inquiryType"
+            options={CONTACT_INQUIRY_TYPES.filter((t) => t !== "other").map((type) => ({
+              value: type,
+              label: CONTACT_INQUIRY_LABELS[type],
+            }))}
             defaultValue={
               defaultTopic && CONTACT_INQUIRY_TYPES.includes(defaultTopic as any)
                 ? defaultTopic
                 : (state.values?.inquiryType ?? "customer_support")
             }
+            otherLabel="Other (Enter your topic)"
+            customPlaceholder="Type your inquiry topic..."
             required
-            aria-invalid={Boolean(state.fieldErrors?.inquiryType)}
+            ariaInvalid={Boolean(state.fieldErrors?.inquiryType)}
             className="w-full h-12 px-3.5 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] text-base text-[#1F2328] dark:text-[#FAF7F3] bg-white dark:bg-[#1F2328] transition-colors focus:outline-none focus:ring-2 focus:ring-[#E8590C] hover:border-slate-400"
-          >
-            {CONTACT_INQUIRY_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {CONTACT_INQUIRY_LABELS[type]}
-              </option>
-            ))}
-          </select>
+          />
           {state.fieldErrors?.inquiryType && (
             <p className="mt-1.5 text-sm text-red-600 font-medium">
               {state.fieldErrors.inquiryType}
@@ -173,19 +174,16 @@ export function ContactForm({ defaultTopic }: { defaultTopic?: string }) {
           >
             Your Location / City (Optional)
           </label>
-          <select
+          <SelectableWithOther
             id="city"
             name="city"
+            options={PILOT_CITIES}
             defaultValue={state.values?.city ?? ""}
+            emptyOptionLabel="Select a city (or nationwide)"
+            otherLabel="Other (Enter your city)"
+            customPlaceholder="Enter your city..."
             className="w-full h-12 px-3.5 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] text-base text-[#1F2328] dark:text-[#FAF7F3] bg-white dark:bg-[#1F2328] transition-colors focus:outline-none focus:ring-2 focus:ring-[#E8590C] hover:border-slate-400"
-          >
-            <option value="">Select a city (or nationwide)</option>
-            {PILOT_CITIES.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         <div>

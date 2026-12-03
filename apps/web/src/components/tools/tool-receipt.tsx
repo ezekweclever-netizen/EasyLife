@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 export function ToolReceipt() {
   const [bizName, setBizName] = useState("ProFit Engineering & Air Conditioning");
@@ -83,16 +84,19 @@ export function ToolReceipt() {
               className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-bold"
             />
             <div className="grid grid-cols-2 gap-2">
-              <select
+              <SelectableWithOther
+                options={[
+                  { value: "Bank Transfer", label: "Bank Transfer (NIP)" },
+                  { value: "POS Terminal", label: "POS Card Payment" },
+                  { value: "Cash", label: "Cash Settlement" },
+                  { value: "Cheque", label: "Bank Draft / Cheque" },
+                ]}
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
+                onChange={setPaymentMethod}
+                otherLabel="Other (Enter method)"
+                customPlaceholder="e.g. Mobile Money, Paystack Link"
                 className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs"
-              >
-                <option value="Bank Transfer">Bank Transfer (NIP)</option>
-                <option value="POS Terminal">POS Card Payment</option>
-                <option value="Cash">Cash Settlement</option>
-                <option value="Cheque">Bank Draft / Cheque</option>
-              </select>
+              />
               <input
                 type="text"
                 value={txRef}

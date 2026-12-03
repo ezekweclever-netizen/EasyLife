@@ -54,16 +54,38 @@ export function isActorModerator(actor: AuthenticatedActor): boolean {
 }
 
 export function isActorEmployer(actor: AuthenticatedActor): boolean {
+  if (isActorAdmin(actor)) return false;
   return (
     actor.isActive &&
     !actor.isSuspended &&
     (actor.primaryRole === "employer" ||
       actor.roles.includes("employer") ||
       actor.primaryRole === "business" ||
-      actor.roles.includes("business") ||
-      actor.primaryRole === "admin" ||
-      actor.roles.includes("admin"))
+      actor.roles.includes("business"))
   );
+}
+
+/**
+ * Enforces that an Admin account holds ONLY the 'admin' role and never
+ * simultaneously holds customer, employer, business, or professional roles.
+ */
+export function validateAdminRoleExclusivity(
+  primaryRole: UserRole,
+  roles: readonly UserRole[]
+): AuthorizationDecision {
+  const hasAdmin = primaryRole === "admin" || roles.includes("admin");
+  if (!hasAdmin) {
+    return { allowed: true, reason: "Non-admin role combination permitted." };
+  }
+  const nonAdminRoles = roles.filter((r) => r !== "admin");
+  if (primaryRole !== "admin" || nonAdminRoles.length > 0) {
+    return {
+      allowed: false,
+      reason:
+        "ADMIN_ROLE_EXCLUSIVE: An Admin account must hold the admin role only and cannot simultaneously hold customer, professional, business, or employer roles.",
+    };
+  }
+  return { allowed: true, reason: "Exclusive admin role verified." };
 }
 
 export function canManageJobVacancy(

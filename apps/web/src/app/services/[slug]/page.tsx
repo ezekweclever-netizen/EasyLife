@@ -575,11 +575,6 @@ export default async function ServiceDetailPage({
                   ✓ Verified Govt ID Required
                 </span>
               )}
-              {service.requires_trade_certification && (
-                <span className="rounded-xl bg-[#FCEBDD] dark:bg-[#2E343B] border border-[#E8590C]/30 px-3 py-1.5 text-xs font-semibold text-[#E8590C]">
-                  ✓ Trade Certification Required
-                </span>
-              )}
               {service.requires_business_registration && (
                 <span className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-800">
                   ✓ CAC Business Registration Required

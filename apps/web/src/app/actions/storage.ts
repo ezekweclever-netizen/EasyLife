@@ -47,6 +47,15 @@ async function hasPrivateObjectAccess(
     return res.ok && Array.isArray(res.data) && res.data.length > 0;
   }
 
+  if (bucketId === "applicant-cvs") {
+    const res = await supabaseFetch<Array<{ id: string }>>(
+      config,
+      `/rest/v1/job_applications?select=id&cv_storage_path=eq.${encodeURIComponent(cleanPath)}&limit=1`,
+      { accessToken }
+    );
+    return res.ok && Array.isArray(res.data) && res.data.length > 0;
+  }
+
   return false;
 }
 

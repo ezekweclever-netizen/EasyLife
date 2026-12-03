@@ -611,16 +611,31 @@ export function EmployerJobsClient({
                         </a>
                       </div>
 
-                      {app.resume_url && (
+                      {app.cv_storage_path && (
                         <div className="flex items-center gap-1.5">
                           <span className="text-slate-400">📄</span>
+                          <a
+                            href={`/api/jobs/applications/${app.id}/cv`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] font-bold hover:underline"
+                          >
+                            <span>Open CV: {app.cv_file_name || "Document"}</span>
+                            <span>↗</span>
+                          </a>
+                        </div>
+                      )}
+
+                      {app.resume_url && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-slate-400">🔗</span>
                           <a
                             href={app.resume_url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                           >
-                            View Resume / CV ↗
+                            External Resume / Profile Link ↗
                           </a>
                         </div>
                       )}

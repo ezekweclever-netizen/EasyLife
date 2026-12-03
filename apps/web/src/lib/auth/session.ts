@@ -3,7 +3,9 @@ import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 
 export const ACCESS_TOKEN_COOKIE = "el_access_token";
 export const REFRESH_TOKEN_COOKIE = "el_refresh_token";
+export const RECOVERY_TOKEN_COOKIE = "el_recovery_token";
 const REFRESH_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+const RECOVERY_TOKEN_MAX_AGE_SECONDS = 60 * 15;
 
 export interface SupabaseSessionPayload {
   access_token: string;
@@ -49,6 +51,29 @@ export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACCESS_TOKEN_COOKIE);
   cookieStore.delete(REFRESH_TOKEN_COOKIE);
+}
+
+/** Stores a short-lived HttpOnly password recovery token verified by Supabase Auth. */
+export async function persistRecoveryToken(accessToken: string): Promise<void> {
+  const cookieStore = await cookies();
+  const secure = process.env.NODE_ENV === "production";
+  cookieStore.set(RECOVERY_TOKEN_COOKIE, accessToken, {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: RECOVERY_TOKEN_MAX_AGE_SECONDS,
+  });
+}
+
+export async function readRecoveryToken(): Promise<string | null> {
+  const cookieStore = await cookies();
+  return cookieStore.get(RECOVERY_TOKEN_COOKIE)?.value ?? null;
+}
+
+export async function clearRecoveryToken(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(RECOVERY_TOKEN_COOKIE);
 }
 
 export async function readAccessToken(): Promise<string | null> {

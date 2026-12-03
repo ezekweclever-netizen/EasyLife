@@ -16,12 +16,11 @@ export const PILOT_CITY_STATE: Readonly<Record<PilotCity, string>> = {
   Abuja: "FCT",
 };
 
-/** 'admin' and 'moderator' are intentionally excluded — administrative staff are provisioned server-side only. */
+/** 'admin' and 'moderator' are provisioned server-side only. Property managers register as Professionals. */
 export const SELF_REGISTRABLE_ROLES = [
   "customer",
   "professional",
   "business",
-  "property_manager",
   "employer",
 ] as const;
 export type SelfRegistrableRole = (typeof SELF_REGISTRABLE_ROLES)[number];
@@ -39,22 +38,17 @@ export const ROLE_OPTIONS: ReadonlyArray<{
   {
     value: "professional",
     label: "Service Professional",
-    description: "Get verified, receive requests and send itemised quotations.",
+    description: "Offer trade, repair, or property management services and send clear quotes.",
   },
   {
     value: "business",
     label: "Business",
-    description: "Manage facilities, equipment and maintenance for your company.",
-  },
-  {
-    value: "property_manager",
-    label: "Landlord / Property Manager",
-    description: "Track properties, assets and maintenance schedules.",
+    description: "Create a business profile, promote offers, post jobs, and request repairs.",
   },
   {
     value: "employer",
     label: "Employer / Recruiter",
-    description: "Post job vacancies, discover talent and hire skilled workers.",
+    description: "Post job vacancies, review applicant CVs, and hire skilled workers.",
   },
 ];
 
@@ -183,7 +177,7 @@ export interface RegisterInput {
   phone: string | null;
   password: string;
   role: SelfRegistrableRole;
-  city: PilotCity;
+  city: string;
   state: string;
 }
 
@@ -196,7 +190,7 @@ export function validateRegistration(
   const password = readText(raw, "password", false);
   const confirmPassword = readText(raw, "confirmPassword", false);
   const role = readText(raw, "role");
-  const city = readText(raw, "city");
+  const city = readText(raw, "city").replace(/\s+/g, " ");
   const acceptTerms = readText(raw, "acceptTerms");
   const errors: FieldErrors<RegisterField> = {};
 
@@ -221,19 +215,24 @@ export function validateRegistration(
   else if (confirmPassword !== password) errors.confirmPassword = "Passwords do not match.";
 
   if (!isOneOf(role, SELF_REGISTRABLE_ROLES)) errors.role = "Choose an account type.";
-  if (!isOneOf(city, PILOT_CITIES)) errors.city = "Choose your city.";
+  if (city.length < 2) errors.city = "Choose or enter your city.";
+  else if (city.length > 80) errors.city = "Use 80 characters or fewer for city.";
 
   if (acceptTerms !== "on" && acceptTerms !== "true") {
     errors.acceptTerms = "You must accept the Terms of Service and Privacy Policy.";
   }
 
-  if (hasErrors(errors) || !isOneOf(role, SELF_REGISTRABLE_ROLES) || !isOneOf(city, PILOT_CITIES)) {
+  if (hasErrors(errors) || !isOneOf(role, SELF_REGISTRABLE_ROLES)) {
     return { ok: false, fieldErrors: errors };
   }
 
+  const resolvedState = isOneOf(city, PILOT_CITIES)
+    ? PILOT_CITY_STATE[city]
+    : "Nigeria";
+
   return {
     ok: true,
-    data: { fullName, email, phone, password, role, city, state: PILOT_CITY_STATE[city] },
+    data: { fullName, email, phone, password, role, city, state: resolvedState },
   };
 }
 
@@ -254,8 +253,8 @@ export interface ContactInput {
   fullName: string;
   email: string;
   phone: string | null;
-  inquiryType: ContactInquiryType;
-  city: PilotCity | null;
+  inquiryType: string;
+  city: string | null;
   subject: string;
   message: string;
 }
@@ -264,8 +263,8 @@ export function validateContact(raw: RawInput): ValidationResult<ContactInput, C
   const fullName = readText(raw, "fullName").replace(/\s+/g, " ");
   const email = normaliseEmail(readText(raw, "email"));
   const phoneRaw = readText(raw, "phone");
-  const inquiryType = readText(raw, "inquiryType");
-  const cityRaw = readText(raw, "city");
+  const inquiryType = readText(raw, "inquiryType").replace(/\s+/g, " ");
+  const cityRaw = readText(raw, "city").replace(/\s+/g, " ");
   const subject = readText(raw, "subject").replace(/\s+/g, " ");
   const message = readText(raw, "message");
   const errors: FieldErrors<ContactField> = {};
@@ -282,12 +281,16 @@ export function validateContact(raw: RawInput): ValidationResult<ContactInput, C
     if (!phone) errors.phone = "Enter a valid Nigerian mobile number or leave blank.";
   }
 
-  if (!isOneOf(inquiryType, CONTACT_INQUIRY_TYPES)) errors.inquiryType = "Choose a topic.";
+  if (inquiryType.length < 2) errors.inquiryType = "Choose or enter a topic.";
+  else if (inquiryType.length > 80) errors.inquiryType = "Use 80 characters or fewer.";
 
-  let city: PilotCity | null = null;
+  let city: string | null = null;
   if (cityRaw) {
-    if (isOneOf(cityRaw, PILOT_CITIES)) city = cityRaw;
-    else errors.city = "Choose a listed city or leave blank.";
+    if (cityRaw.length < 2 || cityRaw.length > 80) {
+      errors.city = "Enter a valid city (2–80 characters) or leave blank.";
+    } else {
+      city = cityRaw;
+    }
   }
 
   if (subject.length < 3) errors.subject = "Enter a short subject (at least 3 characters).";
@@ -296,7 +299,7 @@ export function validateContact(raw: RawInput): ValidationResult<ContactInput, C
   if (message.length < 20) errors.message = "Please give a little more detail (at least 20 characters).";
   else if (message.length > 4000) errors.message = "Use 4,000 characters or fewer.";
 
-  if (hasErrors(errors) || !isOneOf(inquiryType, CONTACT_INQUIRY_TYPES)) {
+  if (hasErrors(errors)) {
     return { ok: false, fieldErrors: errors };
   }
 

@@ -117,6 +117,17 @@ export const STORAGE_BUCKET_RULES: Record<
     ],
     allowedExtensions: ["jpg", "jpeg", "png", "webp", "pdf"],
   },
+  "applicant-cvs": {
+    bucketId: "applicant-cvs",
+    isPublic: false,
+    maxSizeBytes: 5 * 1024 * 1024, // 5 MB
+    allowedMimeTypes: [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+    allowedExtensions: ["pdf", "doc", "docx"],
+  },
 } as const;
 
 export interface FileUploadValidationInput {
@@ -197,7 +208,9 @@ export function validateStorageUpload(
   if (
     input.bucketId === "avatars" ||
     input.bucketId === "portfolio-media" ||
-    input.bucketId === "verification-documents"
+    input.bucketId === "verification-documents" ||
+    input.bucketId === "applicant-cvs" ||
+    input.bucketId === "booking-attachments"
   ) {
     if (segments[0] !== input.uploaderUserId && input.uploaderRole !== "admin") {
       return {

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface ApplianceSpec {
   id: string;
@@ -12,7 +13,7 @@ interface ApplianceSpec {
 }
 
 export function ToolGenerator() {
-  const [fuelType, setFuelType] = useState<"petrol" | "diesel" | "gas">("petrol");
+  const [fuelType, setFuelType] = useState<string>("petrol");
   const [fuelPricePerLitre, setFuelPricePerLitre] = useState("1050");
   const [dailyHours, setDailyHours] = useState("6");
 
@@ -76,20 +77,22 @@ export function ToolGenerator() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-white dark:bg-[#1F2328] rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
           <div>
             <label className="block font-bold mb-1">Fuel Type</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "petrol", label: "Petrol (PMS)" },
+                { value: "diesel", label: "Automotive Diesel (AGO)" },
+                { value: "gas", label: "LPG / Dual-Fuel Gas" },
+              ]}
               value={fuelType}
-              onChange={(e) => {
-                const ft = e.target.value as any;
+              onChange={(ft) => {
                 setFuelType(ft);
                 if (ft === "diesel") setFuelPricePerLitre("1250");
-                else setFuelPricePerLitre("1050");
+                else if (ft === "petrol" || ft === "gas") setFuelPricePerLitre("1050");
               }}
+              otherLabel="Other (Enter fuel type)"
+              customPlaceholder="e.g. CNG, Biogas, Solar Hybrid"
               className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328]"
-            >
-              <option value="petrol">Petrol (PMS)</option>
-              <option value="diesel">Automotive Diesel (AGO)</option>
-              <option value="gas">LPG / Dual-Fuel Gas</option>
-            </select>
+            />
           </div>
           <div>
             <label className="block font-bold mb-1">Fuel Pump Price (₦ / Litre)</label>

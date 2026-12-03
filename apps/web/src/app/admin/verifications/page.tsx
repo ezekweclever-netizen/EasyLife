@@ -4,8 +4,8 @@ import { fetchAdminDocuments } from "@/app/actions/admin";
 import { VerificationQueueClient } from "@/components/admin/verification-queue-client";
 
 export const metadata: Metadata = {
-  title: "KYC & Professional Verification Queue — EasyLife Administration",
-  description: "Audit artisan credentials, CAC licenses, and identity documents with binding administrative accreditation.",
+  title: "ID & Address Verifications — EasyLife Admin",
+  description: "Review government IDs and operating addresses for professionals.",
 };
 
 export default async function AdminVerificationsPage({
@@ -20,19 +20,14 @@ export default async function AdminVerificationsPage({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200 dark:border-[#2E343B]">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-900 text-teal-300">
-              KYC &amp; Trust Accreditation
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Vetting Pipeline
-            </span>
-          </div>
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C]">
+            ID &amp; Address Verification
+          </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
-            Verification Management Queue
+            Verification Queue
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Review identity proofs, vocational trade certificates, and enterprise registrations to prevent unverified providers from operating on the marketplace.
+            Review government IDs, address proofs, and business documents before technicians go live.
           </p>
         </div>
       </div>

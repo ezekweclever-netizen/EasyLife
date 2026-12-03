@@ -196,7 +196,7 @@ export function renderVerificationUpdateEmail(params: {
     <p>Hello ${params.professionalName},</p>
     ${
       isApproved
-        ? `<p>Your identity, trade accreditation, and address documents have been verified by our compliance team. Your profile now features the <strong>Verified Pro</strong> badge and is publicly listed across Port Harcourt, Lagos, and Abuja.</p>`
+        ? `<p>Your government ID and workshop or operating address have been verified by our team. Your profile now features the <strong>Verified Pro</strong> badge and is publicly listed across Port Harcourt, Lagos, and Abuja.</p>`
         : `<p>Our verification team has reviewed your submitted documents. Status: <strong>${params.status.toUpperCase()}</strong>.</p>
            ${params.adminNotes ? `<div class="card"><strong>Reviewer Notes:</strong><p>${params.adminNotes}</p></div>` : ""}`
     }

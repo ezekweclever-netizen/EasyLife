@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface DiagnosticOutput {
   reportId: string;
@@ -178,48 +179,57 @@ export function ToolAiAssistant() {
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Category
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "generator", label: "Generator & Small Engine" },
+                { value: "solar", label: "Solar, Inverter & Batteries" },
+                { value: "ac", label: "Air Conditioning & Cooling" },
+                { value: "plumbing", label: "Borehole, Pump & Plumbing" },
+                { value: "electrical", label: "Home Electrical & DB Board" },
+                { value: "appliances", label: "Major Home Appliances" },
+              ]}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={setCategory}
+              otherLabel="Other (Enter category)"
+              customPlaceholder="e.g. CCTV, Roofing, Gate Motor..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="generator">Generator &amp; Small Engine</option>
-              <option value="solar">Solar, Inverter &amp; Batteries</option>
-              <option value="ac">Air Conditioning &amp; Cooling</option>
-              <option value="plumbing">Borehole, Pump &amp; Plumbing</option>
-              <option value="electrical">Home Electrical &amp; DB Board</option>
-              <option value="appliances">Major Home Appliances</option>
-            </select>
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Urgency Level
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "normal", label: "Standard Routine Check" },
+                { value: "urgent", label: "Urgent (Needed within 24h)" },
+                { value: "emergency", label: "Emergency / Safety Risk" },
+              ]}
               value={urgency}
-              onChange={(e) => setUrgency(e.target.value)}
+              onChange={setUrgency}
+              otherLabel="Other (Enter urgency)"
+              customPlaceholder="e.g. Weekend Only, Flexible"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="normal">Standard Routine Check</option>
-              <option value="urgent">Urgent (Needed within 24h)</option>
-              <option value="emergency">Emergency / Safety Risk</option>
-            </select>
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Location City
             </label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "Port Harcourt", label: "Port Harcourt, Rivers" },
+                { value: "Lagos", label: "Lagos State" },
+                { value: "Abuja", label: "Abuja, FCT" },
+                { value: "Ibadan", label: "Ibadan, Oyo" },
+                { value: "Benin City", label: "Benin City, Edo" },
+              ]}
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={setCity}
+              otherLabel="Other (Enter your city)"
+              customPlaceholder="Enter your city..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs font-medium"
-            >
-              <option value="Port Harcourt">Port Harcourt, Rivers</option>
-              <option value="Lagos">Lagos State</option>
-              <option value="Abuja">Abuja, FCT</option>
-              <option value="Ibadan">Ibadan, Oyo</option>
-              <option value="Benin City">Benin City, Edo</option>
-            </select>
+            />
           </div>
         </div>
 

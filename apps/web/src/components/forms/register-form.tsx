@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useActionState, useState } from "react";
+import React, { useActionState, useState, useTransition } from "react";
 import Link from "next/link";
-import { registerAction } from "@/app/actions/auth";
+import { registerAction, resendVerificationEmailAction } from "@/app/actions/auth";
 import {
   ROLE_OPTIONS,
   PILOT_CITIES,
@@ -10,6 +10,7 @@ import {
   type RegisterField,
 } from "@/lib/validation/forms";
 import { Button } from "@/components/ui/button";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 
 const initialState: FormActionState<RegisterField> = {
@@ -21,17 +22,30 @@ const initialState: FormActionState<RegisterField> = {
 export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
   const [state, formAction, isPending] = useActionState(registerAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [isResending, startResendTransition] = useTransition();
   const [selectedRole, setSelectedRole] = useState(
     defaultRole && ROLE_OPTIONS.some((r) => r.value === defaultRole)
       ? defaultRole
       : "customer"
   );
 
+  const handleResendConfirmation = () => {
+    const email = state.values?.email;
+    if (!email) return;
+    setResendFeedback(null);
+    startResendTransition(async () => {
+      const res = await resendVerificationEmailAction(email);
+      setResendFeedback(res);
+    });
+  };
+
   return (
     <div className="space-y-6">
       <GoogleSignInButton
         label="Sign up quickly with Google"
         intendedRole={selectedRole}
+        intent="register"
       />
 
       <div className="relative">
@@ -65,14 +79,35 @@ export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
           <div>
             <p className="font-semibold">Account Registered Successfully</p>
             <p className="mt-1 text-emerald-800 dark:text-emerald-300">{state.message}</p>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-3">
               <Link
                 href="/login"
                 className="inline-flex items-center px-3.5 py-1.5 rounded-md bg-[#E8590C] text-white text-xs font-semibold hover:bg-[#C84A06]"
               >
                 Proceed to Login
               </Link>
+              {state.values?.email && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={isResending}
+                  className="text-xs font-semibold text-[#E8590C] hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  {isResending ? "Sending..." : "Resend confirmation email"}
+                </button>
+              )}
             </div>
+            {resendFeedback && (
+              <p
+                className={`mt-2 text-xs font-medium ${
+                  resendFeedback.ok
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-red-700 dark:text-red-300"
+                }`}
+              >
+                {resendFeedback.message}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -221,26 +256,23 @@ export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
             htmlFor="city"
             className="block text-sm font-semibold text-[#1F2328] dark:text-slate-200 mb-1.5"
           >
-            Pilot City (Operating Hub)
+            City
           </label>
-          <select
+          <SelectableWithOther
             id="city"
             name="city"
+            options={PILOT_CITIES}
             defaultValue={state.values?.city ?? "Port Harcourt"}
+            otherLabel="Other (Enter your city)"
+            customPlaceholder="Enter your city (e.g. Enugu, Ibadan, Warri)"
             required
-            aria-invalid={Boolean(state.fieldErrors?.city)}
+            ariaInvalid={Boolean(state.fieldErrors?.city)}
             className={`w-full h-11 px-3.5 rounded-lg border text-sm text-[#1F2328] dark:text-white bg-white dark:bg-[#1F2328] transition-colors focus:outline-none focus:ring-2 focus:ring-[#E8590C] ${
               state.fieldErrors?.city
                 ? "border-red-500 bg-red-50 dark:bg-red-950/60/20"
-                : "border-[#E6E0D8] dark:border-[#2E343B] dark:border-[#2E343B] hover:border-slate-400 dark:hover:border-slate-500"
+                : "border-[#E6E0D8] dark:border-[#2E343B] hover:border-slate-400 dark:hover:border-slate-500"
             }`}
-          >
-            {PILOT_CITIES.map((city) => (
-              <option key={city} value={city} className="dark:bg-[#1F2328] dark:text-white">
-                {city}
-              </option>
-            ))}
-          </select>
+          />
           {state.fieldErrors?.city && (
             <p className="mt-1.5 text-xs text-red-600 font-medium">
               {state.fieldErrors.city}
@@ -336,22 +368,14 @@ export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
               className="text-[#E8590C] font-semibold underline"
             >
               Terms of Service
-            </Link>
-            ,{" "}
+            </Link>{" "}
+            and{" "}
             <Link
               href="/privacy-policy"
               target="_blank"
               className="text-[#E8590C] font-semibold underline"
             >
               Privacy Policy
-            </Link>
-            , and adhere to the{" "}
-            <Link
-              href="/verification-policy"
-              target="_blank"
-              className="text-[#E8590C] font-semibold underline"
-            >
-              Professional Verification Policy
             </Link>
             .
           </span>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import {
   getCustomerProfile,
   getServiceCategories,
@@ -14,7 +15,7 @@ import { getSimpleBookingStatus } from "@/lib/catalogue-display";
 
 export const metadata = {
   title: "Customer Dashboard — EasyLife",
-  description: "Manage your home and facility service requests, explore verified professionals, and track bookings.",
+  description: "Request verified pros, compare clear quotes, and track your bookings.",
 };
 
 const NIGERIAN_DISTRICTS: Record<string, string[]> = {
@@ -31,6 +32,12 @@ export default async function CustomerDashboardPage({
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/dashboard");
+  }
+
+  // Enforce Admin-only role restriction: Admin accounts use /admin exclusively
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    redirect("/admin");
   }
 
   const resolvedParams = await searchParams;
@@ -85,24 +92,24 @@ export default async function CustomerDashboardPage({
               Welcome back, {customerName}! 👋
             </h1>
             <p className="text-[#FCEBDD] text-sm sm:text-base leading-relaxed">
-              Book verified local technicians, track active repairs with transparent escrow, and manage all your properties from one place.
+              Book verified local pros, compare clear quotes, and pay safely when the job is done.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                href={`/book?city=${encodeURIComponent(currentCity)}`}
+                href={`/post-a-need?city=${encodeURIComponent(currentCity)}`}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-white dark:bg-[#1F2328] text-[#E8590C] hover:bg-[#FCEBDD] transition-colors shadow-sm"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
-                Request a Service
+                Send a Request
               </Link>
               <Link
-                href={`/explore-services?city=${encodeURIComponent(currentCity)}`}
+                href={`/services?city=${encodeURIComponent(currentCity)}`}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-white dark:bg-[#1F2328]/10 text-white hover:bg-white dark:bg-[#1F2328]/20 transition-colors"
               >
-                Explore All Services
+                Browse Services
               </Link>
             </div>
           </div>
@@ -203,10 +210,10 @@ export default async function CustomerDashboardPage({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-[#1F2328] dark:text-white">Service Categories</h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Accredited trade specializations in {currentCity}</p>
+              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Pick a service category in {currentCity}</p>
             </div>
             <Link
-              href="/explore-services"
+              href="/services"
               className="text-xs sm:text-sm font-semibold text-[#E8590C] dark:text-[#F06A1F] hover:underline"
             >
               View all ({categories.length}) →
@@ -331,10 +338,10 @@ export default async function CustomerDashboardPage({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-[#1F2328] dark:text-white">Recommended Professionals</h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Accredited and vetted service providers in {currentCity}</p>
+              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Verified technicians ready in {currentCity}</p>
             </div>
             <Link
-              href={`/explore-services?city=${encodeURIComponent(currentCity)}`}
+              href={`/services?city=${encodeURIComponent(currentCity)}`}
               className="text-xs sm:text-sm font-semibold text-[#E8590C] dark:text-[#F06A1F] hover:underline"
             >
               Search all →
@@ -414,14 +421,14 @@ export default async function CustomerDashboardPage({
                 No registered professionals in {currentCity} yet.
               </p>
               <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-lg mx-auto">
-                EasyLife guarantees direct assignment. When you post a service request, our city operations desk in {currentCity} dispatches an accredited technician directly to your address.
+                Send a request and our team in {currentCity} will connect you with a verified technician for your job.
               </p>
               <div className="pt-2">
                 <Link
-                  href="/book"
+                  href="/post-a-need"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06]"
                 >
-                  <span>Post Service Request</span>
+                  <span>Send a Request</span>
                   <span>→</span>
                 </Link>
               </div>
@@ -451,16 +458,10 @@ export default async function CustomerDashboardPage({
               <span>WhatsApp Support</span>
             </a>
             <Link
-              href="/help"
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#FAF7F3] dark:bg-slate-800 text-[#4A525C] dark:text-slate-200 hover:bg-[#E6E0D8] dark:hover:bg-slate-700 transition-colors"
-            >
-              Help Centre
-            </Link>
-            <Link
               href="/contact"
               className="px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#CBD5E1] dark:border-slate-700 text-[#4A525C] dark:text-slate-300 hover:bg-[#FAF7F3] dark:hover:bg-slate-800 transition-colors"
             >
-              Contact Operations
+              Contact Support
             </Link>
           </div>
         </section>

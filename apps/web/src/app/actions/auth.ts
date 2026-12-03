@@ -6,6 +6,7 @@ import {
   validateLogin,
   validateRegistration,
   validateContact,
+  getPasswordIssue,
   type FormActionState,
   type LoginField,
   type RegisterField,
@@ -22,11 +23,48 @@ import {
 import {
   persistSession,
   clearSession,
+  persistRecoveryToken,
+  readRecoveryToken,
+  clearRecoveryToken,
   isSessionPayload,
 } from "@/lib/auth/session";
 import { resolveUserDashboardPath } from "@/lib/auth/admin-guard";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import { emailService } from "@/lib/email/email-service";
+
+async function resolveAppUrl(): Promise<string> {
+  const headerList = await headers();
+  const forwardedHost = headerList.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || headerList.get("host")?.trim();
+  const forwardedProto = headerList.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+
+  const isHostLocal = !host || host.startsWith("localhost") || host.startsWith("127.0.0.1");
+  const isConfiguredLocal =
+    !configured || configured.includes("localhost") || configured.includes("127.0.0.1");
+
+  // Prefer active production request origin if NEXT_PUBLIC_APP_URL is unset or points to localhost
+  if (host && !isHostLocal && (!configured || isConfiguredLocal)) {
+    const proto = forwardedProto || "https";
+    return `${proto}://${host}`;
+  }
+
+  if (configured) {
+    return configured;
+  }
+
+  if (host) {
+    const proto = forwardedProto || (isHostLocal ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return `https://${vercelProd.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  }
+
+  return "https://easylife-blue.vercel.app";
+}
 
 async function getClientIp(): Promise<string> {
   const headerList = await headers();
@@ -350,16 +388,15 @@ export async function registerAction(
     };
   }
 
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://easylife.ng"
-  ).replace(/\/+$/, "");
+  const appUrl = await resolveAppUrl();
 
   const res = await supabaseFetch<{
     id?: string;
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
-    user?: { id: string; email?: string };
+    identities?: unknown[];
+    user?: { id: string; email?: string; identities?: unknown[] };
   }>(config, `/auth/v1/signup?redirect_to=${encodeURIComponent(`${appUrl}/auth/callback`)}`, {
     method: "POST",
     body: {
@@ -372,22 +409,70 @@ export async function registerAction(
         state,
         phone,
       },
-      options: {
-        emailRedirectTo: `${appUrl}/auth/callback`,
-      },
     },
   });
 
   if (!res.ok) {
+    const lowerErr = (res.message || "").toLowerCase();
+    const isRateLimited = res.status === 429 || lowerErr.includes("rate limit");
     return {
       status: "error",
-      message:
-        res.status === 422 || res.message.toLowerCase().includes("already registered")
-          ? "An account with this email address already exists. Please log in instead."
-          : res.message || "Failed to create account. Please try again.",
+      message: isRateLimited
+        ? "Too many confirmation emails were sent recently. Please wait a few minutes and try again."
+        : res.status === 422 || lowerErr.includes("already registered")
+        ? "An account with this email address already exists. Please log in instead."
+        : res.message || "Failed to create account. Please try again.",
       fieldErrors: {},
       values: { fullName, email, phone: phone ?? "", role, city },
     };
+  }
+
+  // Supabase GoTrue returns HTTP 200 with an empty identities array when email is already registered
+  const identities = res.data?.user?.identities ?? res.data?.identities;
+  if (Array.isArray(identities) && identities.length === 0) {
+    return {
+      status: "error",
+      message:
+        "An account with this email address already exists. Please sign in or use Forgot Password to recover access.",
+      fieldErrors: {},
+      values: { fullName, email, phone: phone ?? "", role, city },
+    };
+  }
+
+  // Defense-in-depth: guarantee newly registered role & employer profile are saved accurately
+  const createdUserId = res.data?.user?.id || res.data?.id;
+  if (createdUserId && role === "employer") {
+    await supabaseAdminFetch(`/rest/v1/profiles?id=eq.${createdUserId}`, {
+      method: "PATCH",
+      body: { primary_role: "employer" },
+    }).catch(() => {});
+
+    await supabaseAdminFetch("/rest/v1/user_roles", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates" },
+      body: { user_id: createdUserId, role: "employer", is_active: true },
+    }).catch(() => {});
+
+    const cleanSlug = fullName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    const employerSlug = `${(cleanSlug.length >= 2 ? cleanSlug : "employer").slice(0, 40)}-${createdUserId.replace(/-/g, "").slice(0, 8)}`;
+
+    await supabaseAdminFetch("/rest/v1/employer_profiles", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates" },
+      body: {
+        user_id: createdUserId,
+        company_name: fullName,
+        slug: employerSlug,
+        contact_email: email,
+        contact_phone: phone || null,
+        city,
+        state,
+        is_active: true,
+      },
+    }).catch(() => {});
   }
 
   if (isSessionPayload(res.data)) {
@@ -399,8 +484,8 @@ export async function registerAction(
   return {
     status: "success",
     message:
-      "Your EasyLife account has been registered. If email confirmation is enabled on this project, please check your inbox to activate your account before logging in.",
-    values: {},
+      "Your EasyLife account has been created! We sent a confirmation link to your email address. Please check your inbox and spam folder to verify your email before logging in.",
+    values: { email },
   };
 }
 
@@ -556,24 +641,33 @@ export async function requestPasswordResetAction(
     };
   }
 
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://easylife-blue.vercel.app"
-  ).replace(/\/+$/, "");
+  const appUrl = await resolveAppUrl();
 
   const res = await supabaseFetch<unknown>(
     config,
-    `/auth/v1/recover?redirect_to=${encodeURIComponent(`${appUrl}/forgot-password?mode=reset`)}`,
+    `/auth/v1/recover?redirect_to=${encodeURIComponent(`${appUrl}/auth/callback`)}`,
     {
       method: "POST",
       body: { email },
     }
   );
 
-  if (!res.ok && res.status >= 500) {
-    return {
-      status: "error",
-      message: "Unable to send password recovery email right now. Please try again.",
-    };
+  if (!res.ok) {
+    const lowerErr = (res.message || "").toLowerCase();
+    if (res.status === 429 || lowerErr.includes("rate limit")) {
+      return {
+        status: "error",
+        message:
+          "Too many reset emails were requested recently. Please wait a few minutes and try again.",
+      };
+    }
+    if (res.status >= 500 || lowerErr.includes("smtp") || lowerErr.includes("email")) {
+      return {
+        status: "error",
+        message:
+          "Unable to send the password reset email right now due to an email delivery issue. Please try again shortly.",
+      };
+    }
   }
 
   return {
@@ -583,25 +677,93 @@ export async function requestPasswordResetAction(
   };
 }
 
+export async function verifyRecoveryTokenAction(
+  tokenHash: string
+): Promise<{ ok: boolean; message?: string }> {
+  const cleanHash = tokenHash.trim();
+  if (!cleanHash) {
+    return {
+      ok: false,
+      message: "The password reset link is incomplete or invalid. Please request a new reset link.",
+    };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, message: "Authentication service is not configured." };
+  }
+
+  try {
+    const verifyRes = await fetch(`${config.url}/auth/v1/verify`, {
+      method: "POST",
+      headers: {
+        apikey: config.anonKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        token_hash: cleanHash,
+        type: "recovery",
+      }),
+      cache: "no-store",
+    });
+
+    if (!verifyRes.ok) {
+      let errMsg =
+        "This password reset link is invalid, expired, or has already been used. Please request a new reset link.";
+      try {
+        const errJson = (await verifyRes.json()) as {
+          error_description?: string;
+          message?: string;
+          msg?: string;
+        };
+        errMsg = errJson.error_description || errJson.message || errJson.msg || errMsg;
+      } catch {
+        // keep fallback
+      }
+      return { ok: false, message: errMsg };
+    }
+
+    const verified = (await verifyRes.json()) as { access_token?: string };
+    if (!verified.access_token) {
+      return {
+        ok: false,
+        message: "Could not verify your reset link. Please request a new password reset link.",
+      };
+    }
+
+    await persistRecoveryToken(verified.access_token);
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      message: "Network error while verifying your password reset link. Please try again.",
+    };
+  }
+}
+
 export async function updatePasswordAction(
   _prevState: PasswordRecoveryState,
   formData: FormData
 ): Promise<PasswordRecoveryState> {
-  const accessToken = String(formData.get("accessToken") || "").trim();
+  const formToken = String(formData.get("accessToken") || "").trim();
+  const cookieToken = await readRecoveryToken();
+  const accessToken = formToken || cookieToken || "";
   const newPassword = String(formData.get("newPassword") || "");
   const confirmPassword = String(formData.get("confirmPassword") || "");
 
   if (!accessToken) {
     return {
       status: "error",
-      message: "Recovery token is missing or expired. Please request a new password reset link.",
+      message:
+        "Your password reset link is missing or has expired. Please request a new password reset link.",
     };
   }
 
-  if (newPassword.length < 8) {
+  const passwordIssue = getPasswordIssue(newPassword);
+  if (passwordIssue) {
     return {
       status: "error",
-      message: "Your new password must be at least 8 characters long.",
+      message: `Invalid password: ${passwordIssue}`,
     };
   }
 
@@ -632,10 +794,10 @@ export async function updatePasswordAction(
   });
 
   if (!res.ok) {
-    let errMsg = "Could not update password. Your reset link may have expired.";
+    let errMsg = "Could not update password. Your reset link may have expired. Please request a new link.";
     try {
-      const errJson = (await res.json()) as { message?: string; msg?: string };
-      errMsg = errJson.message || errJson.msg || errMsg;
+      const errJson = (await res.json()) as { message?: string; msg?: string; error_description?: string };
+      errMsg = errJson.error_description || errJson.message || errJson.msg || errMsg;
     } catch {
       // keep default
     }
@@ -644,6 +806,9 @@ export async function updatePasswordAction(
       message: errMsg,
     };
   }
+
+  await clearRecoveryToken();
+  await clearSession();
 
   return {
     status: "success",
@@ -676,26 +841,27 @@ export async function resendVerificationEmailAction(
     return { ok: false, message: "Authentication service is not configured." };
   }
 
-  const appUrl = (
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://easylife-blue.vercel.app"
-  ).replace(/\/+$/, "");
+  const appUrl = await resolveAppUrl();
 
   try {
-    const res = await fetch(`${config.url}/auth/v1/resend`, {
-      method: "POST",
-      headers: {
-        apikey: config.anonKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        type: "signup",
-        email: trimmed,
-        options: {
-          emailRedirectTo: `${appUrl}/auth/callback`,
+    const res = await fetch(
+      `${config.url}/auth/v1/resend?redirect_to=${encodeURIComponent(`${appUrl}/auth/callback`)}`,
+      {
+        method: "POST",
+        headers: {
+          apikey: config.anonKey,
+          "Content-Type": "application/json",
         },
-      }),
-      cache: "no-store",
-    });
+        body: JSON.stringify({
+          type: "signup",
+          email: trimmed,
+          options: {
+            emailRedirectTo: `${appUrl}/auth/callback`,
+          },
+        }),
+        cache: "no-store",
+      }
+    );
 
     if (!res.ok) {
       let errMsg = "Could not resend verification email. Please verify the email address or try again later.";

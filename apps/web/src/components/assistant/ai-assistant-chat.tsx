@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sendAssistantMessageAction } from "@/app/actions/ai-assistant";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import type {
   AIAssistantMessage,
   AIAssistantResponseData,
@@ -532,17 +533,14 @@ export function AIAssistantChat({
                 <label className="block text-2xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
                   Service Category *
                 </label>
-                <select
+                <SelectableWithOther
+                  options={initialCategories.map((c) => ({ value: c.slug, label: c.name }))}
                   value={editCategorySlug}
-                  onChange={(e) => setEditCategorySlug(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-                >
-                  {initialCategories.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setEditCategorySlug}
+                  otherLabel="Other (Enter category)"
+                  customPlaceholder="Type your service category..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+                />
               </div>
 
               <div>

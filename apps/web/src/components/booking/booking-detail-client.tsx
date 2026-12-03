@@ -380,11 +380,25 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
           <section className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] p-6 sm:p-8 shadow-xs space-y-4">
-            <h2 className="text-base font-bold text-[#1F2328]">Problem Details &amp; Diagnosis</h2>
+            <h2 className="text-base font-bold text-[#1F2328] dark:text-[#FAF7F3]">Problem Details &amp; Diagnosis</h2>
+
+            {(booking.ai_categorization_meta?.custom_category || booking.category?.name) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[#64748B]">Service Category:</span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#9A3412] dark:text-[#FDBA74] border border-[#E8590C]/30">
+                  {booking.ai_categorization_meta?.custom_category || booking.category?.name}
+                </span>
+                {booking.ai_categorization_meta?.custom_category && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    Custom Category
+                  </span>
+                )}
+              </div>
+            )}
             
             <div className="space-y-1">
               <span className="text-xs text-[#64748B] block">Summary</span>
-              <p className="font-bold text-sm text-[#1F2328]">{booking.title}</p>
+              <p className="font-bold text-sm text-[#1F2328] dark:text-[#FAF7F3]">{booking.title}</p>
             </div>
 
             <div className="space-y-1">

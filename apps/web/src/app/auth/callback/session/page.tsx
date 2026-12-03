@@ -14,25 +14,53 @@ export default function OAuthSessionCatcherPage() {
     const accessToken = params.get("access_token");
     const refreshToken = params.get("refresh_token");
     const expiresIn = parseInt(params.get("expires_in") || "3600", 10);
+    const authType = params.get("type") || "";
+    const hashError = params.get("error");
+    const hashErrorCode = params.get("error_code");
+    const hashErrorDesc = params.get("error_description");
 
-    if (!accessToken || !refreshToken) {
-      setError("No valid authentication session was returned. Please sign in again.");
+    if (hashError || hashErrorCode || hashErrorDesc) {
+      const msg =
+        hashErrorDesc ||
+        "The authentication link is invalid, expired, or has already been used.";
+      if (authType === "recovery") {
+        router.replace(`/forgot-password?error=${encodeURIComponent(msg)}`);
+      } else {
+        router.replace(`/auth/verified?status=error&message=${encodeURIComponent(msg)}`);
+      }
+      return;
+    }
+
+    if (!accessToken) {
+      setError("No valid authentication session was returned. Please sign in or request a new link.");
       return;
     }
 
     const roleCookieMatch = document.cookie.match(/(?:^|;\s*)el_oauth_role=([^;]+)/);
     const intendedRole = roleCookieMatch?.[1]
       ? decodeURIComponent(roleCookieMatch[1])
-      : "customer";
+      : undefined;
+
+    const intentCookieMatch = document.cookie.match(/(?:^|;\s*)el_oauth_intent=([^;]+)/);
+    const oauthIntent = intentCookieMatch?.[1]
+      ? decodeURIComponent(intentCookieMatch[1])
+      : undefined;
+
+    // Strip sensitive tokens from URL fragment immediately
+    if (window.history?.replaceState) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
 
     fetch("/api/auth/oauth-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         access_token: accessToken,
-        refresh_token: refreshToken,
+        refresh_token: refreshToken || undefined,
         expires_in: expiresIn,
         intended_role: intendedRole,
+        oauth_intent: oauthIntent,
+        auth_type: authType || undefined,
       }),
     })
       .then((res) => res.json())
@@ -44,12 +72,12 @@ export default function OAuthSessionCatcherPage() {
         }
       })
       .catch(() => {
-        setError("Network error while finalizing Google sign-in.");
+        setError("Network error while finalizing sign-in.");
       });
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white dark:bg-[#1F2328] rounded-2xl border border-slate-200 dark:border-[#2E343B] p-8 text-center space-y-4 shadow-xs">
         {error ? (
           <>
@@ -58,12 +86,18 @@ export default function OAuthSessionCatcherPage() {
             </div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-white">Sign-In Incomplete</h1>
             <p className="text-xs text-slate-600 dark:text-slate-300">{error}</p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/login"
-                className="inline-flex px-5 py-2.5 rounded-xl bg-[#E8590C] text-white text-xs font-bold hover:bg-[#E8590C]"
+                className="inline-flex px-5 py-2.5 rounded-xl bg-[#E8590C] text-white text-xs font-bold hover:bg-[#C84A06]"
               >
                 Return to Sign In
+              </Link>
+              <Link
+                href="/forgot-password"
+                className="inline-flex px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Reset Password
               </Link>
             </div>
           </>

@@ -26,27 +26,27 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
       {/* Top Welcome & Operational Status */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-slate-700/60 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-500/30 text-teal-300 text-xs font-bold uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8590C]/15 border border-[#E8590C]/35 text-[#FCEBDD] text-xs font-bold uppercase tracking-wider">
+            <span className="w-2 h-2 rounded-full bg-[#E8590C] animate-pulse" />
             Admin Dashboard
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-            Operations Overview
+            Platform Overview
           </h1>
           <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
-            Live marketplace metrics and activity for Port Harcourt, Lagos, and Abuja.
+            Key numbers, pending checks, and recent activity across Port Harcourt, Lagos, and Abuja.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
           <Link
             href="/admin/verifications"
-            className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white font-bold text-xs shadow-md transition flex items-center gap-2"
           >
             <span>🛡️</span>
             <span>Review ID Checks</span>
             {metrics.pending_verification_requests > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-white dark:bg-[#1F2328] text-teal-800 dark:text-[#F06A1F] text-2xs font-black">
+              <span className="px-1.5 py-0.5 rounded-full bg-white text-[#E8590C] text-2xs font-black">
                 {metrics.pending_verification_requests}
               </span>
             )}
@@ -134,7 +134,7 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
               {metrics.verified_professionals}
             </div>
             <div className="text-2xs text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
-              Badge accredited
+              ID &amp; address verified
             </div>
           </Link>
 
@@ -144,12 +144,12 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
             className={`group bg-white dark:bg-[#1F2328] rounded-2xl p-4 border shadow-xs transition relative overflow-hidden ${
               metrics.pending_verification_requests > 0
                 ? "border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/20 hover:border-amber-500"
-                : "border-slate-200 dark:border-[#2E343B]/80 hover:border-teal-500"
+                : "border-slate-200 dark:border-[#2E343B]/80 hover:border-[#E8590C]"
             }`}
           >
             <div className="flex items-center justify-between gap-1 text-slate-400 mb-2">
               <span className="text-2xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 truncate min-w-0">
-                Pending KYC
+                Pending Checks
               </span>
               <span className="text-lg shrink-0">⏳</span>
             </div>
@@ -159,14 +159,14 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
               {metrics.pending_verification_requests}
             </div>
             <div className="text-2xs text-amber-700 dark:text-amber-300 mt-1 font-medium">
-              Requires admin decision
+              Waiting for review
             </div>
           </Link>
 
           {/* 5. Businesses */}
           <Link
             href="/admin/businesses"
-            className="group bg-white dark:bg-[#1F2328] rounded-2xl p-4 border border-slate-200 dark:border-[#2E343B]/80 shadow-xs hover:border-teal-500 hover:shadow-md transition relative overflow-hidden"
+            className="group bg-white dark:bg-[#1F2328] rounded-2xl p-4 border border-slate-200 dark:border-[#2E343B]/80 shadow-xs hover:border-[#E8590C] hover:shadow-md transition relative overflow-hidden"
           >
             <div className="flex items-center justify-between gap-1 text-slate-400 mb-2">
               <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate min-w-0">
@@ -178,7 +178,7 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
               {metrics.total_businesses}
             </div>
             <div className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-              Commercial facilities
+              Business Hub listings
             </div>
           </Link>
 

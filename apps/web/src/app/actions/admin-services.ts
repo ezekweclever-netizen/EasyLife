@@ -43,7 +43,6 @@ const VALID_DOCUMENT_TYPES = new Set<DocumentType>([
   "voters_card",
   "drivers_license",
   "international_passport",
-  "trade_certificate",
   "cac_certificate",
   "utility_bill",
   "other",

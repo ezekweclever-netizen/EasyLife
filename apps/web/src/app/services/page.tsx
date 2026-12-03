@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { after } from "next/server";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
   getCatalogueServiceBySlugOrId,
@@ -581,19 +582,16 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                   >
                     Major Category
                   </label>
-                  <select
+                  <SelectableWithOther
                     id="cat-filter"
                     name="cat"
+                    options={tree.map((c) => ({ value: c.slug, label: c.name }))}
                     defaultValue={normalizedCat}
+                    emptyOptionLabel={`All Categories (${tree.length})`}
+                    otherLabel="Other (Enter category)"
+                    customPlaceholder="Type a custom service category..."
                     className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-[#FAF7F3]"
-                  >
-                    <option value="">All Categories ({tree.length})</option>
-                    {tree.map((c) => (
-                      <option key={c.id} value={c.slug}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="flex items-end gap-3">
@@ -646,11 +644,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                               {srv.service_code}
                             </span>
                             <div className="flex items-center gap-1">
-                              {srv.requires_trade_certification && (
-                                <span className="rounded-full bg-[#FCEBDD] border border-[#E8590C]/30 px-2 py-0.5 text-[10px] font-bold text-[#E8590C]">
-                                  Certified Trade
-                                </span>
-                              )}
                               {srv.available_provider_count > 0 && (
                                 <span className="rounded-full bg-[#FAF7F3] dark:bg-[#1F2328] px-2 py-0.5 text-[10px] font-bold text-[#4A525C] dark:text-[#C3C8CF]">
                                   {srv.available_provider_count} pros

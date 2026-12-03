@@ -81,19 +81,19 @@ export const EASYLIFE_PURPOSE_CARDS: readonly StickyPurposeCard[] = [
     id: "achieve-goals",
     label: "BUSINESS HUB (03 / 03)",
     title: "Local Business Hub & Directory",
-    description: "Find local businesses, get member discounts, and manage property repairs.",
+    description: "Discover local businesses, share promotions and seasonal deals, and post job openings.",
     bullets: [
-      "Find verified local repair shops and contractors.",
-      "Save money with member discounts and bulk rates.",
-      "Track your equipment and schedule routine servicing.",
+      "List your business profile, products, services, and photos.",
+      "Publish discounts and seasonal deals to reach local customers.",
+      "Post job openings and book verified pros whenever you need repairs.",
     ],
     ctaText: "Visit Business Hub",
     ctaHref: "/business-hub",
     pills: [
-      { label: "Business Directory", href: "/business-hub" },
-      { label: "Member Deals", href: "/business-hub" },
-      { label: "Track Equipment", href: "/business-hub" },
-      { label: "Business Repairs", href: "/business" },
+      { label: "Business Directory", href: "/business-hub#directory" },
+      { label: "Promotions & Deals", href: "/business-hub#promotions" },
+      { label: "List Your Business", href: "/register?role=business" },
+      { label: "Book a Repair Pro", href: "/post-a-need" },
     ],
     gradientStyle: "linear-gradient(135deg, #16191D 0%, #20262C 50%, #2B323B 100%)",
     ambientGlowPrimary: "rgba(232, 89, 12, 0.22)",
@@ -371,7 +371,7 @@ export function StackedCategoriesSection() {
             Three Ways EasyLife Works For You
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#4A525C] dark:text-[#C3C8CF]">
-            From emergency repairs to rewarding careers and business maintenance — discover our consolidated ecosystem.
+            From trusted home repairs to trade jobs and our local business directory — everything you need in one place.
           </p>
         </div>
 

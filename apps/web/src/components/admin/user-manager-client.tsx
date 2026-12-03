@@ -205,23 +205,25 @@ export function UserManagerClient({
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex flex-wrap gap-1">
-                        {u.user_roles && u.user_roles.length > 0 ? (
-                          u.user_roles.map((r, idx) => (
-                            <span
-                              key={idx}
-                              className={`px-2 py-0.5 rounded-md text-2xs font-bold uppercase tracking-wider ${
-                                r.role === "admin"
-                                  ? "bg-purple-100 text-purple-800"
-                                  : r.role === "professional"
-                                  ? "bg-blue-100 text-blue-800"
-                                  : r.role === "business"
-                                  ? "bg-teal-100 text-teal-800 dark:text-[#F06A1F]"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-                              }`}
-                            >
-                              {r.role}
-                            </span>
-                          ))
+                        {u.user_roles && u.user_roles.filter((r) => r.is_active !== false).length > 0 ? (
+                          u.user_roles
+                            .filter((r) => r.is_active !== false)
+                            .map((r, idx) => (
+                              <span
+                                key={idx}
+                                className={`px-2 py-0.5 rounded-md text-2xs font-bold uppercase tracking-wider ${
+                                  r.role === "admin"
+                                    ? "bg-purple-100 text-purple-800 border border-purple-200"
+                                    : r.role === "professional"
+                                    ? "bg-blue-100 text-blue-800"
+                                    : r.role === "business" || r.role === "employer"
+                                    ? "bg-teal-100 text-teal-800 dark:text-[#F06A1F]"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                                }`}
+                              >
+                                {r.role === "admin" ? "admin (exclusive)" : r.role}
+                              </span>
+                            ))
                         ) : (
                           <span className="px-2 py-0.5 rounded-md text-2xs bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
                             customer

@@ -4,6 +4,7 @@ import React, { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { registerProfessionalAction } from "@/app/actions/pro";
 import { PILOT_CITIES } from "@/lib/validation/forms";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import type { ServiceCategoryItem } from "@/lib/supabase/customer";
 import type { OperatingNeighbourhood } from "@/lib/supabase/matching";
 import type {
@@ -135,7 +136,6 @@ export function ProRegisterWizard({
   );
 
   const requiredCredentialSummary = useMemo(() => {
-    const needsTradeCert = selectedServicesList.some((s) => s.requires_trade_certification);
     const needsCac = selectedServicesList.some((s) => s.requires_business_registration);
     const maxMinYears = selectedServicesList.reduce(
       (max, s) => Math.max(max, s.min_years_experience || 0),
@@ -147,7 +147,7 @@ export function ProRegisterWizard({
         s.eligible_provider_types.length > 0 &&
         !s.eligible_provider_types.includes(providerType)
     );
-    return { needsTradeCert, needsCac, maxMinYears, mismatchedTypes };
+    return { needsCac, maxMinYears, mismatchedTypes };
   }, [selectedServicesList, providerType]);
 
   const toggleService = (srv: CatalogueServiceItem) => {
@@ -440,16 +440,20 @@ export function ProRegisterWizard({
                 <label className="block font-semibold text-teal-950 mb-1.5">
                   Primary Delivery Vehicle *
                 </label>
-                <select
+                <SelectableWithOther
+                  options={[
+                    { value: "Motorcycle", label: "Motorcycle (Express Dispatch)" },
+                    { value: "Bicycle", label: "Bicycle / E-Cargo Bike" },
+                    { value: "Minivan / Car", label: "Minivan / Car (Parcel Delivery)" },
+                    { value: "Truck / Haulage", label: "Truck / Cargo Haulage (Heavy Delivery)" },
+                  ]}
                   value={vehicleType}
-                  onChange={(e) => setVehicleType(e.target.value)}
+                  onChange={setVehicleType}
+                  otherLabel="Other (Enter vehicle type)"
+                  customPlaceholder="e.g. Tricycle (Keke), Pick-up Van"
+                  required
                   className="w-full h-10 px-3 rounded-lg border border-teal-300 dark:border-teal-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
-                >
-                  <option value="Motorcycle">Motorcycle (Express Dispatch)</option>
-                  <option value="Bicycle">Bicycle / E-Cargo Bike</option>
-                  <option value="Minivan / Car">Minivan / Car (Parcel Delivery)</option>
-                  <option value="Truck / Haulage">Truck / Cargo Haulage (Heavy Delivery)</option>
-                </select>
+                />
               </div>
             )}
 
@@ -698,11 +702,6 @@ export function ProRegisterWizard({
                                     From ₦{Math.round(srv.base_price_min_kobo / 100).toLocaleString("en-NG")}
                                   </span>
                                 )}
-                                {srv.requires_trade_certification && (
-                                  <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-semibold">
-                                    Trade Cert Required
-                                  </span>
-                                )}
                                 {srv.requires_business_registration && (
                                   <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-semibold">
                                     CAC Cert Required
@@ -850,19 +849,17 @@ export function ProRegisterWizard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100 mb-1.5">
-                    Primary Approved Pilot City *
+                    Primary Operating City *
                   </label>
-                  <select
+                  <SelectableWithOther
+                    options={PILOT_CITIES}
                     value={city}
-                    onChange={(e) => handleCityChange(e.target.value)}
+                    onChange={handleCityChange}
+                    otherLabel="Other (Enter your city)"
+                    customPlaceholder="Enter your city (e.g. Enugu, Warri, Ibadan)"
+                    required
                     className="w-full h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
-                  >
-                    {PILOT_CITIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -1029,11 +1026,6 @@ export function ProRegisterWizard({
                 <li>
                   <strong>Mandatory Government ID:</strong> NIN, Voter&apos;s Card, Driver&apos;s Licence, or International Passport
                 </li>
-                {requiredCredentialSummary.needsTradeCert && (
-                  <li className="text-amber-900">
-                    <strong>Trade Certification Required:</strong> Selected service(s) require Trade Test / NABTEB / guild certification upload
-                  </li>
-                )}
                 {requiredCredentialSummary.needsCac && (
                   <li className="text-purple-900">
                     <strong>CAC Business Certificate Required:</strong> Selected service(s) require RC/BN corporate registration proof

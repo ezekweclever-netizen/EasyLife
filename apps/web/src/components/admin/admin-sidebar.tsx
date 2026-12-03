@@ -18,39 +18,39 @@ const NAV_GROUPS = [
     title: "Overview",
     items: [
       { href: "/admin", label: "Dashboard", icon: "📊" },
-      { href: "/admin/analytics", label: "Analytics & Trends", icon: "📈" },
+      { href: "/admin/analytics", label: "Analytics", icon: "📈" },
     ],
   },
   {
-    title: "Marketplace & Entities",
+    title: "Users & Directory",
     items: [
       { href: "/admin/users", label: "User Accounts", icon: "👥" },
       { href: "/admin/professionals", label: "Professionals", icon: "👷" },
-      { href: "/admin/verifications", label: "KYC & Verifications", icon: "🛡️" },
+      { href: "/admin/verifications", label: "ID Verifications", icon: "🛡️" },
       { href: "/admin/jobs", label: "Jobs & Vacancies", icon: "💼" },
-      { href: "/admin/businesses", label: "Businesses & Facilities", icon: "🏢" },
+      { href: "/admin/businesses", label: "Businesses", icon: "🏢" },
       { href: "/admin/categories", label: "Service Categories", icon: "📁" },
-      { href: "/admin/services", label: "Services & Rules", icon: "🛠️" },
+      { href: "/admin/services", label: "Services", icon: "🛠️" },
     ],
   },
   {
-    title: "Service Operations",
+    title: "Bookings & Quotes",
     items: [
       { href: "/admin/bookings", label: "Bookings", icon: "📋" },
-      { href: "/admin/quotations", label: "Quotations", icon: "📑" },
-      { href: "/admin/disputes", label: "Disputes & Cases", icon: "⚖️" },
-      { href: "/admin/reviews", label: "Review Moderation", icon: "⭐" },
+      { href: "/admin/quotations", label: "Quotes", icon: "📑" },
+      { href: "/admin/disputes", label: "Disputes", icon: "⚖️" },
+      { href: "/admin/reviews", label: "Reviews", icon: "⭐" },
     ],
   },
   {
-    title: "Governance & Control",
+    title: "Settings & Safety",
     items: [
-      { href: "/admin/risk-flags", label: "Risk Flags & Review", icon: "🚩" },
-      { href: "/admin/notifications", label: "Notification Dispatch", icon: "🔔" },
+      { href: "/admin/risk-flags", label: "Safety Flags", icon: "🚩" },
+      { href: "/admin/notifications", label: "Notifications", icon: "🔔" },
       { href: "/admin/commissions", label: "Commission Rates", icon: "💰" },
       { href: "/admin/subscriptions", label: "Subscriptions", icon: "💳" },
       { href: "/admin/settings", label: "Platform Settings", icon: "⚙️" },
-      { href: "/admin/audit-logs", label: "Immutable Audit Logs", icon: "📜" },
+      { href: "/admin/audit-logs", label: "Activity Logs", icon: "📜" },
     ],
   },
 ];
@@ -126,7 +126,7 @@ export function AdminSidebar({
                         onClick={() => setIsMobileOpen(false)}
                         className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${
                           isActive
-                            ? "bg-teal-600 text-white shadow-xs"
+                            ? "bg-[#E8590C] text-white shadow-xs"
                             : "text-slate-300 hover:text-white hover:bg-slate-800/60"
                         }`}
                       >

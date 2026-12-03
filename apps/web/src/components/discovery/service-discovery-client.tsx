@@ -8,6 +8,7 @@ import type {
   ProfessionalDiscoverySort,
 } from "@easylife/shared-types";
 import type { OperatingNeighbourhood, MatchedProfessionalItem } from "@/lib/supabase/matching";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 export interface DiscoveryUnavailableNotice {
   kind: "service" | "category" | "subcategory";
@@ -489,23 +490,28 @@ export function ServiceDiscoveryClient({
             >
               Operating City
             </label>
-            <select
+            <SelectableWithOther
               id="discovery-city"
               name="city"
               value={city}
-              onChange={(e) => {
-                const nextCity = e.target.value;
+              onChange={(nextCity) => {
                 setCity(nextCity);
                 setSelectedNeighbourhood("");
-                applyFilters({ city: nextCity, neighbourhood: "" });
+                if (nextCity === "All Cities" || nextCity === "Port Harcourt" || nextCity === "Lagos" || nextCity === "Abuja") {
+                  applyFilters({ city: nextCity, neighbourhood: "" });
+                }
               }}
+              options={[
+                { value: "All Cities", label: "All Cities (PH, Lagos, Abuja)" },
+                { value: "Port Harcourt", label: "Port Harcourt" },
+                { value: "Lagos", label: "Lagos" },
+                { value: "Abuja", label: "Abuja" },
+              ]}
+              otherLabel="Other city (Enter your own)"
+              customPlaceholder="Type any city and click Search"
               className="w-full h-9 px-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#1F2328] text-slate-900 dark:text-white"
-            >
-              <option value="All Cities">All Cities (PH, Lagos, Abuja)</option>
-              <option value="Port Harcourt">Port Harcourt</option>
-              <option value="Lagos">Lagos</option>
-              <option value="Abuja">Abuja</option>
-            </select>
+              inputClassName="w-full h-9 px-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-slate-900 dark:text-white"
+            />
           </div>
 
           {/* 5. Neighbourhood / LGA */}
@@ -516,19 +522,20 @@ export function ServiceDiscoveryClient({
             >
               Neighbourhood / LGA
             </label>
-            <select
+            <SelectableWithOther
               id="discovery-area"
               value={selectedNeighbourhood}
-              onChange={(e) => setSelectedNeighbourhood(e.target.value)}
+              onChange={(val) => setSelectedNeighbourhood(val)}
+              emptyOptionLabel="All Neighbourhoods"
+              options={cityNeighbourhoods.map((n) => ({
+                value: n.slug,
+                label: `${n.name} (${n.lga})`,
+              }))}
+              otherLabel="Other neighbourhood (Enter your own)"
+              customPlaceholder="Type neighbourhood or LGA"
               className="w-full h-9 px-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#1F2328] text-slate-900 dark:text-white"
-            >
-              <option value="">All Neighbourhoods</option>
-              {cityNeighbourhoods.map((n) => (
-                <option key={n.id} value={n.slug}>
-                  {n.name} ({n.lga})
-                </option>
-              ))}
-            </select>
+              inputClassName="w-full h-9 px-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-slate-900 dark:text-white"
+            />
           </div>
 
           {/* 6. Distance / Radius Filter (PostGIS Proximity) */}

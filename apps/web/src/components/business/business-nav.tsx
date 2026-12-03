@@ -12,17 +12,17 @@ interface BusinessNavProps {
   businessCity?: string;
 }
 
-export function BusinessNav({ businessName, businessCity = "Port Harcourt" }: BusinessNavProps) {
+export function BusinessNav({
+  businessName,
+  businessCity = "Port Harcourt",
+}: BusinessNavProps) {
   const pathname = usePathname();
 
   const links = [
-    { href: "/business", label: "Dashboard", icon: "📊" },
-    { href: "/business/jobs", label: "Vacancies & Applicants", icon: "💼" },
-    { href: "/business/properties", label: "Properties", icon: "🏢" },
-    { href: "/business/assets", label: "Equipment & Assets", icon: "⚙️" },
-    { href: "/business/maintenance", label: "Maintenance", icon: "🛠️" },
-    { href: "/business/schedules", label: "Schedules & Reminders", icon: "📅" },
-    { href: "/business/team", label: "Team & Roles", icon: "👥" },
+    { href: "/business", label: "Business Profile & Deals", icon: "🏢" },
+    { href: "/business/jobs", label: "Job Openings & Applicants", icon: "💼" },
+    { href: "/post-a-need", label: "Book a Repair Pro", icon: "🔧" },
+    { href: "/business-hub", label: "Public Directory", icon: "🌍" },
   ];
 
   return (
@@ -34,7 +34,7 @@ export function BusinessNav({ businessName, businessCity = "Port Harcourt" }: Bu
               <EasyLifeLogo theme="light" size="sm" />
               <div className="hidden sm:block border-l border-[#E6E0D8] dark:border-[#2E343B] pl-3 min-w-0">
                 <span className="font-bold text-[#E8590C] text-xs uppercase tracking-wider block">
-                  Business Portal
+                  Business Hub Portal
                 </span>
                 <span className="text-sm text-[#4A525C] dark:text-[#C3C8CF] font-medium truncate block">
                   {businessName} • {businessCity}
@@ -45,8 +45,8 @@ export function BusinessNav({ businessName, businessCity = "Port Harcourt" }: Bu
 
           <div className="flex items-center gap-2.5 shrink-0">
             <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5ED] text-[#2E7D4F] border border-[#A3D9B5]">
-              <span className="w-2 h-2 rounded-full bg-[#2E7D4F] animate-pulse"></span>
-              Facility Portal Active
+              <span className="w-2 h-2 rounded-full bg-[#2E7D4F]"></span>
+              Business Hub Active
             </span>
             <RoleSwitcher variant="header" />
             <ThemeToggle compact />
@@ -61,7 +61,7 @@ export function BusinessNav({ businessName, businessCity = "Port Harcourt" }: Bu
           </div>
         </div>
 
-        {/* Tab Navigation */}
+        {/* Simplified Tab Navigation */}
         <nav className="flex space-x-1 sm:space-x-3 overflow-x-auto py-2.5 -mb-px border-t border-[#E6E0D8] dark:border-[#2E343B]">
           {links.map((link) => {
             const isActive = pathname === link.href;

@@ -1,7 +1,24 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import { EasyLifeLogo } from "@/components/ui/logo";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { createBusinessAccountAction } from "@/app/actions/business";
+
+const BUSINESS_CATEGORIES = [
+  "Restaurants & Food",
+  "Bakeries & Confectionery",
+  "Supermarkets & Groceries",
+  "Pharmacies & Health Stores",
+  "Local Shops & Retail",
+  "Business & Corporate Services",
+  "Repairs & Technical Services",
+  "Solar & Electrical Contractors",
+  "Automotive & Engineering",
+  "Hospitality & Hotels",
+  "General Services",
+];
 
 export function RegisterBusinessClient() {
   const [isPending, startTransition] = useTransition();
@@ -22,31 +39,35 @@ export function RegisterBusinessClient() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#1F2328] text-slate-900 dark:text-slate-100 flex flex-col">
-      <header className="border-b border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shrink-0">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-[#FAF7F3] flex flex-col">
+      <header className="border-b border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="w-9 h-9 rounded-lg bg-teal-600 text-white font-bold flex items-center justify-center text-lg shadow-xs">
-              EL
+          <Link href="/" className="flex items-center gap-3">
+            <EasyLifeLogo theme="light" size="sm" />
+            <span className="text-xs font-bold uppercase tracking-wider text-[#E8590C] border-l border-[#E6E0D8] dark:border-[#2E343B] pl-3">
+              Business Hub
             </span>
-            <span className="font-extrabold text-slate-900 dark:text-white text-lg">
-              EasyLife <span className="text-teal-700 dark:text-teal-400 font-semibold text-sm">Business</span>
-            </span>
-          </div>
+          </Link>
+          <Link
+            href="/business-hub"
+            className="text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#E8590C] transition"
+          >
+            View Business Directory &rarr;
+          </Link>
         </div>
       </header>
 
-      <div className="max-w-2xl mx-auto py-12 px-4 sm:px-6 w-full flex-1">
-        <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-slate-200 dark:border-[#2E343B] p-6 sm:p-8 shadow-xs">
-          <div className="text-center max-w-md mx-auto mb-8">
-            <span className="w-12 h-12 rounded-2xl bg-teal-600 text-white font-black text-2xl flex items-center justify-center mx-auto mb-4 shadow-xs">
-              EL
+      <div className="max-w-2xl mx-auto py-10 px-4 sm:px-6 w-full flex-1">
+        <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 sm:p-8 shadow-sm">
+          <div className="text-center max-w-lg mx-auto mb-8">
+            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] mb-3">
+              EasyLife Business Hub
             </span>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Create Your Business Account
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1F2328] dark:text-white tracking-tight">
+              Register Your Business Profile
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-              Centralise facility maintenance, track equipment lifecycles, dispatch technicians, and manage multiple property locations on EasyLife.
+            <p className="text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-2">
+              List your business in the EasyLife directory, showcase your products and services, publish promotions and seasonal deals, and post job openings.
             </p>
           </div>
 
@@ -66,42 +87,69 @@ export function RegisterBusinessClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Organization / Company Name *
+                  Business Name *
                 </label>
                 <input
                   type="text"
                   name="name"
                   required
-                  placeholder="e.g. Niger Delta Logistics Ltd"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  placeholder="e.g. Suncrest Electrical & Solar Supplies"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Portal Handle / Slug *
+                  Business Category *
                 </label>
-                <input
-                  type="text"
-                  name="slug"
+                <SelectableWithOther
+                  name="businessCategory"
+                  options={BUSINESS_CATEGORIES}
+                  defaultValue={BUSINESS_CATEGORIES[0]}
+                  otherLabel="Other (Enter your category)"
+                  customPlaceholder="Enter your business category..."
                   required
-                  placeholder="e.g. nd-logistics"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                What Does Your Business Do? *
+              </label>
+              <textarea
+                name="description"
+                rows={3}
+                required
+                placeholder="Tell customers about your business, specialties, and what makes you stand out..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Products &amp; Services Offered (comma-separated)
+              </label>
+              <input
+                type="text"
+                name="servicesOffered"
+                placeholder="e.g. Solar Panels, Inverter Batteries, Electrical Fittings, Bulk Supply"
+                className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Official Business Email *
+                  Business Email *
                 </label>
                 <input
                   type="email"
                   name="contactEmail"
                   required
-                  placeholder="facilities@ndlogistics.ng"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  placeholder="hello@yourbusiness.ng"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
 
@@ -113,7 +161,7 @@ export function RegisterBusinessClient() {
                   type="tel"
                   name="contactPhone"
                   placeholder="+234 803 000 0000"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
             </div>
@@ -121,21 +169,14 @@ export function RegisterBusinessClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Industry / Sector
+                  Website (Optional)
                 </label>
-                <select
-                  name="industry"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 bg-white dark:bg-[#1F2328]"
-                >
-                  <option value="Real Estate & Property Management">Real Estate & Property Management</option>
-                  <option value="Oil & Gas / Energy">Oil & Gas / Energy</option>
-                  <option value="Hospitality & Hotels">Hospitality & Hotels</option>
-                  <option value="Commercial Banking & Finance">Commercial Banking & Finance</option>
-                  <option value="Healthcare & Hospitals">Healthcare & Hospitals</option>
-                  <option value="Manufacturing & Industrial">Manufacturing & Industrial</option>
-                  <option value="Retail & Supermarkets">Retail & Supermarkets</option>
-                  <option value="Other">Other Business</option>
-                </select>
+                <input
+                  type="text"
+                  name="website"
+                  placeholder="https://yourbusiness.ng"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
+                />
               </div>
 
               <div>
@@ -146,14 +187,14 @@ export function RegisterBusinessClient() {
                   type="text"
                   name="registrationNumber"
                   placeholder="RC-1928374"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="pt-2 border-t border-[#E6E0D8] dark:border-[#2E343B]">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
-                Primary Business Location
+                Business Location
               </h3>
 
               <div>
@@ -164,34 +205,34 @@ export function RegisterBusinessClient() {
                   type="text"
                   name="address"
                   placeholder="e.g. Plot 12 Stadium Road, GRA Phase 4"
-                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4 mt-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    City
+                    City *
                   </label>
                   <input
                     type="text"
                     name="city"
                     defaultValue="Port Harcourt"
                     required
-                    className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    State
+                    State *
                   </label>
                   <input
                     type="text"
                     name="state"
                     defaultValue="Rivers State"
                     required
-                    className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                    className="h-11 w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#15181C] text-sm focus:outline-none focus:ring-2 focus:ring-[#E8590C]/25 focus:border-[#E8590C]"
                   />
                 </div>
               </div>
@@ -200,9 +241,9 @@ export function RegisterBusinessClient() {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full mt-6 py-3 px-4 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-500 shadow-md transition disabled:opacity-50"
+              className="w-full mt-4 py-3.5 px-4 rounded-xl text-sm font-bold text-white bg-[#E8590C] hover:bg-[#C84A06] shadow-md transition disabled:opacity-50 cursor-pointer"
             >
-              {isPending ? "Creating Business Account..." : "Create Business Account"}
+              {isPending ? "Creating Business Profile..." : "Create Business Profile & List on Directory"}
             </button>
           </form>
         </div>

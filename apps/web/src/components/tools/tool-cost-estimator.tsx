@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { DocumentPreviewModal } from "./document-preview-modal";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface TradePricing {
   trade: string;
@@ -123,44 +124,50 @@ export function ToolCostEstimator() {
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
           <div>
             <label className="block font-bold mb-1">Service Trade</label>
-            <select
+            <SelectableWithOther
+              options={Object.keys(TRADES).map((k) => ({
+                value: k,
+                label: TRADES[k]?.name || k,
+              }))}
               value={selectedTrade}
-              onChange={(e) => setSelectedTrade(e.target.value)}
+              onChange={setSelectedTrade}
+              otherLabel="Other (Enter service trade)"
+              customPlaceholder="e.g. CCTV Installation, Gate Welding"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] font-bold"
-            >
-              {Object.keys(TRADES).map((k) => (
-                <option key={k} value={k}>
-                  {TRADES[k]?.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
             <label className="block font-bold mb-1">City / Jurisdiction</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "Port Harcourt", label: "Port Harcourt, Rivers" },
+                { value: "Lagos Island", label: "Lagos (Island / Lekki / VI)" },
+                { value: "Lagos Mainland", label: "Lagos (Mainland / Ikeja)" },
+                { value: "Abuja", label: "Abuja, FCT" },
+              ]}
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={setCity}
+              otherLabel="Other (Enter your city)"
+              customPlaceholder="Enter your city..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328]"
-            >
-              <option value="Port Harcourt">Port Harcourt, Rivers</option>
-              <option value="Lagos Island">Lagos (Island / Lekki / VI)</option>
-              <option value="Lagos Mainland">Lagos (Mainland / Ikeja)</option>
-              <option value="Abuja">Abuja, FCT</option>
-            </select>
+            />
           </div>
 
           <div>
             <label className="block font-bold mb-1">Complexity Level</label>
-            <select
+            <SelectableWithOther
+              options={[
+                { value: "minor", label: "Minor Routine Maintenance" },
+                { value: "standard", label: "Standard Component Overhaul" },
+                { value: "major", label: "Major Installation / Rebuilding" },
+              ]}
               value={complexity}
-              onChange={(e) => setComplexity(e.target.value)}
+              onChange={setComplexity}
+              otherLabel="Other (Enter complexity)"
+              customPlaceholder="e.g. Emergency Diagnostic, Custom Retrofit"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328]"
-            >
-              <option value="minor">Minor Routine Maintenance</option>
-              <option value="standard">Standard Component Overhaul</option>
-              <option value="major">Major Installation / Rebuilding</option>
-            </select>
+            />
           </div>
 
           <div>

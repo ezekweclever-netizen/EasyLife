@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PublicShell } from "@/components/site/public-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import type { JobVacancyRow } from "@easylife/shared-types";
 
@@ -50,88 +51,13 @@ const EMPLOYMENT_TYPES = [
   { id: "part_time", label: "Part Time" },
 ];
 
-const FALLBACK_OPPORTUNITIES: Array<Partial<JobVacancyRow> & { company_name?: string }> = [
-  {
-    id: "sample-job-1",
-    slug: "senior-solar-inverter-battery-technician-ph",
-    title: "Senior Solar Inverter & Battery Storage Technician",
-    category: "Electrical & Solar",
-    employment_type: "full_time",
-    workplace_type: "on_site",
-    city: "Port Harcourt",
-    state: "Rivers State",
-    min_salary_kobo: 22000000,
-    max_salary_kobo: 30000000,
-    salary_period: "month",
-    description: "Experienced solar installer required for residential and commercial multi-battery inverter installations across Old GRA and Peter Odili areas.",
-    requirements: "3+ years hands-on inverter wiring, lithium battery configuration, and clean electrical safety track record.",
-    company_name: "Apex Solar Energy Ltd",
-    positions_available: 2,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "sample-job-2",
-    slug: "commercial-hvac-maintenance-specialist-lagos",
-    title: "Commercial AC & HVAC Maintenance Specialist",
-    category: "AC & Refrigeration",
-    employment_type: "contract",
-    workplace_type: "on_site",
-    city: "Lagos",
-    state: "Lagos State",
-    min_salary_kobo: 25000000,
-    max_salary_kobo: 35000000,
-    salary_period: "month",
-    description: "Seeking trade-certified HVAC technician to conduct quarterly scheduled multi-split and chiller maintenance for commercial office plazas in Victoria Island.",
-    requirements: "Valid trade certification, deep chemical cleaning expertise, and diagnostic tools for R410A/R32 refrigerants.",
-    company_name: "Prime Facility Works",
-    positions_available: 3,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "sample-job-3",
-    slug: "heavy-duty-diesel-generator-engineer-abuja",
-    title: "Heavy Diesel Generator Overhaul Engineer",
-    category: "Generator & Mechanical",
-    employment_type: "full_time",
-    workplace_type: "on_site",
-    city: "Abuja",
-    state: "Federal Capital Territory",
-    min_salary_kobo: 28000000,
-    max_salary_kobo: 38000000,
-    salary_period: "month",
-    description: "Responsible for preventive maintenance, emergency overhauls, and injector servicing on 50kVA - 500kVA backup diesel generators in Maitama & Wuse 2.",
-    requirements: "5+ years mechanical experience on diesel engines, ATS switchgear knowledge, and diagnostic capability.",
-    company_name: "Capital Energy Support",
-    positions_available: 1,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "sample-job-4",
-    slug: "vocational-plumbing-apprentice-ph",
-    title: "Vocational Apprentice: PPR Pipefitting & Sanitary Plumbing",
-    category: "Apprenticeship & Vocational",
-    employment_type: "apprenticeship",
-    workplace_type: "on_site",
-    city: "Port Harcourt",
-    state: "Rivers State",
-    min_salary_kobo: 8000000,
-    max_salary_kobo: 12000000,
-    salary_period: "month",
-    description: "Paid vocational apprenticeship opportunity under a master licensed plumber. Learn PPR pipe fusion, water heater installation, and modern sanitary fitting.",
-    requirements: "Minimum SSCE, high mechanical curiosity, punctuality, and willingness to learn with daily transport stipend.",
-    company_name: "Rivers Master Trades Guild",
-    positions_available: 4,
-    created_at: new Date().toISOString(),
-  },
-];
-
 export default async function JobsOpportunitiesPage({
   searchParams,
 }: JobsPageProps) {
   const { q = "", city = "All", category = "All", type = "All" } =
     await searchParams;
 
-  // Query live approved vacancies from Supabase
+  // Query live approved vacancies from Supabase (no hardcoded placeholder jobs)
   let vacancies: Array<JobVacancyRow & { company_name?: string }> = [];
   try {
     let queryPath =
@@ -174,37 +100,11 @@ export default async function JobsOpportunitiesPage({
       }));
     }
   } catch (err) {
-    console.warn("Could not fetch vacancies from DB, using fallback list:", err);
+    console.warn("Could not fetch vacancies from DB:", err);
   }
 
-  // Filter fallback if DB is not populated for specific filter
-  let displayList: Array<Partial<JobVacancyRow> & { company_name?: string }> =
-    vacancies.length > 0 ? vacancies : FALLBACK_OPPORTUNITIES;
-
-  if (vacancies.length === 0) {
-    if (city !== "All") {
-      displayList = displayList.filter(
-        (j) => j.city?.toLowerCase() === city.toLowerCase()
-      );
-    }
-    if (category !== "All") {
-      displayList = displayList.filter(
-        (j) => j.category?.toLowerCase() === category.toLowerCase()
-      );
-    }
-    if (type !== "All") {
-      displayList = displayList.filter((j) => j.employment_type === type);
-    }
-    if (q.trim()) {
-      const qLow = q.toLowerCase();
-      displayList = displayList.filter(
-        (j) =>
-          j.title?.toLowerCase().includes(qLow) ||
-          j.description?.toLowerCase().includes(qLow) ||
-          j.requirements?.toLowerCase().includes(qLow)
-      );
-    }
-  }
+  const displayList: Array<Partial<JobVacancyRow> & { company_name?: string }> =
+    vacancies;
 
   return (
     <PublicShell>
@@ -256,30 +156,24 @@ export default async function JobsOpportunitiesPage({
             </div>
 
             {/* City Selector */}
-            <select
+            <SelectableWithOther
               name="city"
+              options={PILOT_CITIES.map((c) => ({ value: c.id, label: c.label }))}
               defaultValue={city}
+              otherLabel="Other (Enter city)"
+              customPlaceholder="Enter city to filter..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] text-xs sm:text-sm text-[#1F2328] dark:text-[#FAF7F3] focus:outline-[#E8590C]"
-            >
-              {PILOT_CITIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            />
 
             {/* Category Selector */}
-            <select
+            <SelectableWithOther
               name="category"
+              options={TRADE_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label }))}
               defaultValue={category}
+              otherLabel="Other (Enter category)"
+              customPlaceholder="Enter custom trade or role..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] text-xs sm:text-sm text-[#1F2328] dark:text-[#FAF7F3] focus:outline-[#E8590C]"
-            >
-              {TRADE_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+            />
 
             {/* Filter Submit Button */}
             <button

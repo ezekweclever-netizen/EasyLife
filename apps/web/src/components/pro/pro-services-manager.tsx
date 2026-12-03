@@ -350,11 +350,6 @@ export function ProServicesManager({
                 <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
                   Min Experience: {pickedCatalogueService.min_years_experience} yrs
                 </span>
-                {pickedCatalogueService.requires_trade_certification && (
-                  <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    Trade Certificate Required
-                  </span>
-                )}
                 {pickedCatalogueService.requires_business_registration && (
                   <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200">
                     CAC Certificate Required

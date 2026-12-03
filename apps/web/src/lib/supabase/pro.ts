@@ -437,11 +437,6 @@ export function buildProviderRequiredDocumentChecklist(
     if (!srv) continue;
     const srvLabel = srv.name || ps.service_title || "Selected service";
 
-    if (srv.requires_trade_certification) {
-      if (!extraDocMap.has("trade_certificate")) extraDocMap.set("trade_certificate", new Set());
-      extraDocMap.get("trade_certificate")!.add(srvLabel);
-    }
-
     if (srv.requires_business_registration) {
       if (!extraDocMap.has("cac_certificate")) extraDocMap.set("cac_certificate", new Set());
       extraDocMap.get("cac_certificate")!.add(srvLabel);
@@ -449,7 +444,7 @@ export function buildProviderRequiredDocumentChecklist(
 
     for (const rawType of srv.required_document_types || []) {
       const docType = rawType as DocumentType;
-      if (GOV_ID_TYPES.includes(docType)) continue;
+      if (GOV_ID_TYPES.includes(docType) || docType === "trade_certificate") continue;
       if (!extraDocMap.has(docType)) extraDocMap.set(docType, new Set());
       extraDocMap.get(docType)!.add(srvLabel);
     }

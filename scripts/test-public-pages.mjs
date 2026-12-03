@@ -11,6 +11,7 @@ import {
   searchServiceCategories,
   PUBLIC_PRIMARY_NAV_LINKS,
   PUBLIC_FOOTER_LINKS,
+  EASYLIFE_SOCIAL_LINKS,
 } from "../apps/web/src/lib/public-catalog.ts";
 import {
   validateLogin,
@@ -23,21 +24,22 @@ import {
 
 console.log("=== EasyLife Public Website & Catalog Verification ===\n");
 
-// 1. Verify all 13 required pages exist on disk
+// 1. Verify required public pages exist on disk (and removed routes do not)
 const REQUIRED_ROUTES = [
   { name: "Homepage", file: "apps/web/src/app/page.tsx" },
-  { name: "Explore Services", file: "apps/web/src/app/explore-services/page.tsx" },
+  { name: "Find Services", file: "apps/web/src/app/services/page.tsx" },
+  { name: "Post a Need", file: "apps/web/src/app/post-a-need/page.tsx" },
+  { name: "Jobs & Opportunities", file: "apps/web/src/app/jobs/page.tsx" },
+  { name: "Business Hub", file: "apps/web/src/app/business-hub/page.tsx" },
+  { name: "Free Tools", file: "apps/web/src/app/tools/page.tsx" },
   { name: "How It Works", file: "apps/web/src/app/how-it-works/page.tsx" },
   { name: "Become a Professional", file: "apps/web/src/app/become-a-professional/page.tsx" },
-  { name: "Business Solutions", file: "apps/web/src/app/business-solutions/page.tsx" },
   { name: "About EasyLife", file: "apps/web/src/app/about/page.tsx" },
-  { name: "Help Centre", file: "apps/web/src/app/help/page.tsx" },
   { name: "Contact", file: "apps/web/src/app/contact/page.tsx" },
   { name: "Login", file: "apps/web/src/app/login/page.tsx" },
   { name: "Registration", file: "apps/web/src/app/register/page.tsx" },
   { name: "Privacy Policy", file: "apps/web/src/app/privacy-policy/page.tsx" },
   { name: "Terms of Service", file: "apps/web/src/app/terms-of-service/page.tsx" },
-  { name: "Professional Verification Policy", file: "apps/web/src/app/verification-policy/page.tsx" },
 ];
 
 for (const route of REQUIRED_ROUTES) {
@@ -47,6 +49,21 @@ for (const route of REQUIRED_ROUTES) {
   assert.ok(content.length > 200, `Route file is too short/empty: ${route.file}`);
   console.log(`  [PASS] Route file exists & verified: ${route.name} (${route.file})`);
 }
+
+// 1b. Verify Navigation, Footer Cleanup, and Official Social Links
+assert.equal(PUBLIC_PRIMARY_NAV_LINKS.length, 6, "Header/mobile nav must preserve all 6 primary sections");
+assert.equal("platform" in PUBLIC_FOOTER_LINKS, false, "Footer must not repeat the 6 primary nav links");
+assert.equal("account" in PUBLIC_FOOTER_LINKS, false, "Footer must not include the Account section");
+const allFooterHrefs = Object.values(PUBLIC_FOOTER_LINKS).flat().map((l) => l.href);
+for (const primary of PUBLIC_PRIMARY_NAV_LINKS) {
+  assert.equal(allFooterHrefs.includes(primary.href), false, `Primary nav link ${primary.href} must not appear in footer`);
+}
+assert.equal(EASYLIFE_SOCIAL_LINKS.length, 4, "Expected 4 official social media links");
+for (const platform of ["facebook", "instagram", "x", "tiktok"]) {
+  const item = EASYLIFE_SOCIAL_LINKS.find((s) => s.id === platform);
+  assert.ok(item && item.href.startsWith("https://"), `Missing valid HTTPS social link for ${platform}`);
+}
+console.log("  [PASS] Header 6-section nav preserved; footer cleaned up; 4 official social links verified.");
 
 // 2. Verify Catalog & Deterministic Search Engine
 console.log("\n  [VERIFY] Catalog & Deterministic Search Engine:");
@@ -113,7 +130,7 @@ const invalidReg = validateRegistration({
   password: "weak",
   confirmPassword: "mismatch",
   role: "superadmin", // invalid self-registrable role
-  city: "Kano", // outside pilot
+  city: "", // missing city
   acceptTerms: "off",
 });
 assert.equal(invalidReg.ok, false);
@@ -124,9 +141,21 @@ if (!invalidReg.ok) {
   assert.ok(invalidReg.fieldErrors.password, "Should flag weak password");
   assert.ok(invalidReg.fieldErrors.confirmPassword, "Should flag password mismatch");
   assert.ok(invalidReg.fieldErrors.role, "Should flag invalid role");
-  assert.ok(invalidReg.fieldErrors.city, "Should flag non-pilot city");
+  assert.ok(invalidReg.fieldErrors.city, "Should flag missing city");
   assert.ok(invalidReg.fieldErrors.acceptTerms, "Should flag unaccepted terms");
 }
+// Custom city registration should succeed
+const customCityReg = validateRegistration({
+  fullName: "Tunde Ade",
+  email: "tunde@example.com",
+  phone: "0803 111 2222",
+  password: "Password123",
+  confirmPassword: "Password123",
+  role: "customer",
+  city: "Enugu",
+  acceptTerms: "on",
+});
+assert.ok(customCityReg.ok && customCityReg.data.city === "Enugu", "Custom city should be accepted");
 console.log("  [PASS] Registration validation strictly enforced across all 8 fields.");
 
 // 5. Test Login Validation

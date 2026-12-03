@@ -189,9 +189,9 @@ export function QuotationComparison({
     return (
       <div className="p-8 text-center bg-slate-50 dark:bg-[#1F2328] rounded-2xl border border-dashed border-slate-200 dark:border-[#2E343B] space-y-2">
         <span className="text-3xl">⏳</span>
-        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">No Quotations Received Yet</h3>
+        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Waiting for Quotes</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-          Accredited specialists are reviewing your request. When quotes arrive, you will be able to compare pricing, labour, materials, and timeframes side-by-side.
+          Verified pros are reviewing your request. When quotes arrive, you can compare prices, parts, labour, and timing side by side.
         </p>
       </div>
     );

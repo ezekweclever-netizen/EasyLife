@@ -20,7 +20,7 @@ const BUSINESS_CATEGORIES = [
   "Pharmacies & Health Stores",
   "Local Shops & Retail",
   "Business & Corporate Services",
-  "Commercial Facility Maintenance",
+  "Repairs & Technical Services",
   "Solar & Electrical Contractors",
   "Automotive & Engineering",
   "General Services",
@@ -207,18 +207,27 @@ export function BusinessDirectoryClient({
                     )}
                   </div>
 
-                  <div>
-                    <Link
-                      href={profileUrl}
-                      className="text-base font-bold text-slate-900 dark:text-white leading-snug group-hover:text-[#E8590C] transition-colors block"
-                    >
-                      {biz.name}
-                    </Link>
-                    {biz.description && (
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
-                        {biz.description}
-                      </p>
+                  <div className="flex items-start gap-3">
+                    {biz.logo_url && (
+                      <img
+                        src={biz.logo_url}
+                        alt={`${biz.name} logo`}
+                        className="w-11 h-11 rounded-xl object-cover border border-[#E6E0D8] dark:border-[#2E343B] bg-white shrink-0"
+                      />
                     )}
+                    <div className="min-w-0">
+                      <Link
+                        href={profileUrl}
+                        className="text-base font-bold text-slate-900 dark:text-white leading-snug group-hover:text-[#E8590C] transition-colors block"
+                      >
+                        {biz.name}
+                      </Link>
+                      {biz.description && (
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
+                          {biz.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">

@@ -461,11 +461,11 @@ export function CustomerHeader({
                     Profile Settings
                   </Link>
                   <Link
-                    href="/help"
+                    href="/contact"
                     onClick={() => setIsProfileMenuOpen(false)}
                     className="block px-4 py-2 text-sm text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328]"
                   >
-                    Help &amp; Support
+                    Contact Support
                   </Link>
 
                   <div className="border-t border-[#E6E0D8] dark:border-[#2E343B] mt-1 pt-1">

@@ -34,6 +34,7 @@ export function DisputeModal({
   const [isPending, startTransition] = useTransition();
 
   const [category, setCategory] = useState("incomplete_work");
+  const [customCategoryReason, setCustomCategoryReason] = useState("");
   const [description, setDescription] = useState("");
   const [disputedAmount, setDisputedAmount] = useState<number>(agreedAmountNaira);
   const [evidenceInput, setEvidenceInput] = useState("");
@@ -100,16 +101,24 @@ export function DisputeModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (category === "other" && customCategoryReason.trim().length < 2) {
+      setError("Please specify your custom dispute reason.");
+      return;
+    }
     if (!description || description.trim().length < 10) {
       setError("Please provide a detailed dispute description (minimum 10 characters).");
       return;
     }
 
     setError(null);
+    const fullDescription =
+      category === "other" && customCategoryReason.trim()
+        ? `[Custom Dispute Reason]: ${customCategoryReason.trim()}\n\n${description.trim()}`
+        : description.trim();
     const formData = new FormData();
     formData.append("bookingId", bookingId);
     formData.append("category", category);
-    formData.append("description", description.trim());
+    formData.append("description", fullDescription);
     formData.append("disputedAmountNaira", disputedAmount.toString());
     formData.append("evidenceJson", JSON.stringify(evidenceList));
 
@@ -196,6 +205,16 @@ export function DisputeModal({
                 </label>
               ))}
             </div>
+            {category === "other" && (
+              <input
+                type="text"
+                required
+                value={customCategoryReason}
+                onChange={(e) => setCustomCategoryReason(e.target.value)}
+                placeholder="Specify your dispute reason (e.g. Property damage, Incorrect spare parts)"
+                className="mt-2.5 w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
+              />
+            )}
           </div>
 
           {/* Disputed Amount */}

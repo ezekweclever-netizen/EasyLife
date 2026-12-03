@@ -10,6 +10,7 @@ import { PILOT_CITIES } from "@/lib/validation/forms";
 import type { ProfessionalProfile } from "@/lib/supabase/pro";
 import type { ProviderType } from "@easylife/shared-types";
 import { ProfilePhotoUploader } from "@/components/ui/profile-photo-uploader";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface ProProfileEditorProps {
   profile: ProfessionalProfile;
@@ -167,17 +168,17 @@ export function ProProfileEditor({ profile }: ProProfileEditorProps) {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Provider Classification
               </label>
-              <select
+              <SelectableWithOther
+                options={Object.entries(PROVIDER_TYPE_LABELS).map(([val, label]) => ({
+                  value: val,
+                  label,
+                }))}
                 value={providerType}
-                onChange={(e) => setProviderType(e.target.value as ProviderType)}
+                onChange={(nextVal) => setProviderType(nextVal as ProviderType)}
+                otherLabel="Other (Enter your trade / classification)"
+                customPlaceholder="e.g. Solar Engineer, CCTV Specialist..."
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
-              >
-                {Object.entries(PROVIDER_TYPE_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>
@@ -196,17 +197,15 @@ export function ProProfileEditor({ profile }: ProProfileEditorProps) {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Primary Operating Hub
               </label>
-              <select
+              <SelectableWithOther
+                options={PILOT_CITIES}
                 value={primaryCity}
-                onChange={(e) => setPrimaryCity(e.target.value)}
+                onChange={setPrimaryCity}
+                otherLabel="Other (Enter your city)"
+                customPlaceholder="Enter your city (e.g. Enugu, Ibadan, Warri)"
+                required
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
-              >
-                {PILOT_CITIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>

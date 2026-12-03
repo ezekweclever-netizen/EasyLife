@@ -119,14 +119,16 @@ export async function resolveUserDashboardPath(
 
   if (primaryRole === "admin" || primaryRole === "moderator") return "/admin";
   if (primaryRole === "professional") return "/pro/dashboard";
-  if (primaryRole === "business" || primaryRole === "property_manager" || primaryRole === "employer") return "/business";
+  if (primaryRole === "employer") return "/business/jobs";
+  if (primaryRole === "business") return "/business";
 
   // Secondary check in user_roles in case elevated role was added alongside customer
   if (rolesRes.ok && Array.isArray(rolesRes.data)) {
     const roles = rolesRes.data.map((r) => r.role);
     if (roles.includes("admin") || roles.includes("moderator")) return "/admin";
     if (roles.includes("professional")) return "/pro/dashboard";
-    if (roles.includes("business") || roles.includes("property_manager") || roles.includes("employer")) return "/business";
+    if (roles.includes("business")) return "/business";
+    if (roles.includes("employer")) return "/business/jobs";
   }
 
   return "/dashboard";

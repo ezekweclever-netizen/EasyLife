@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import type {
   FinancialPlatformSettings,
   GeneralPlatformSettings,
@@ -552,21 +553,19 @@ export function PlatformSettingsClient({
                     >
                       Default Platform Currency
                     </label>
-                    <select
+                    <SelectableWithOther
                       id="default_currency"
+                      options={CURRENCY_OPTIONS.map((c) => ({ value: c.code, label: c.label }))}
                       value={general.default_currency}
-                      onChange={(e) => {
-                        setGeneral((p) => ({ ...p, default_currency: e.target.value }));
+                      onChange={(val) => {
+                        setGeneral((p) => ({ ...p, default_currency: val.toUpperCase() }));
                         markDirty("general");
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-                    >
-                      {CURRENCY_OPTIONS.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      otherLabel="Other (Enter currency code)"
+                      customPlaceholder="e.g. ZAR, XOF"
+                      customMaxLength={10}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+                    />
                   </div>
 
                   <div>
@@ -576,21 +575,18 @@ export function PlatformSettingsClient({
                     >
                       Default Country
                     </label>
-                    <select
+                    <SelectableWithOther
                       id="default_country"
+                      options={COUNTRY_OPTIONS}
                       value={general.default_country}
-                      onChange={(e) => {
-                        setGeneral((p) => ({ ...p, default_country: e.target.value }));
+                      onChange={(val) => {
+                        setGeneral((p) => ({ ...p, default_country: val }));
                         markDirty("general");
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-                    >
-                      {COUNTRY_OPTIONS.map((country) => (
-                        <option key={country} value={country}>
-                          {country}
-                        </option>
-                      ))}
-                    </select>
+                      otherLabel="Other (Enter country)"
+                      customPlaceholder="Enter country name..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+                    />
                   </div>
 
                   <div>
@@ -600,21 +596,18 @@ export function PlatformSettingsClient({
                     >
                       Default Timezone
                     </label>
-                    <select
+                    <SelectableWithOther
                       id="default_timezone"
+                      options={TIMEZONE_OPTIONS.map((tz) => ({ value: tz.value, label: tz.label }))}
                       value={general.default_timezone}
-                      onChange={(e) => {
-                        setGeneral((p) => ({ ...p, default_timezone: e.target.value }));
+                      onChange={(val) => {
+                        setGeneral((p) => ({ ...p, default_timezone: val }));
                         markDirty("general");
                       }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-                    >
-                      {TIMEZONE_OPTIONS.map((tz) => (
-                        <option key={tz.value} value={tz.value}>
-                          {tz.label}
-                        </option>
-                      ))}
-                    </select>
+                      otherLabel="Other (Enter IANA timezone)"
+                      customPlaceholder="e.g. Africa/Nairobi, Europe/London"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328] focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+                    />
                   </div>
                 </div>
 

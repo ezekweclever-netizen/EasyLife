@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { checkCatalogueServiceAvailability } from "@/lib/supabase/catalogue-availability";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { getDiscoverableProfessionals, type PublicProfessionalItem } from "@/lib/supabase/customer";
@@ -30,6 +31,16 @@ export async function createBookingAction(
     };
   }
 
+  // Enforce Admin-only role restriction: Admin accounts cannot place bookings as customers
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    return {
+      status: "error",
+      message:
+        "Administrator accounts have the Admin role only and cannot submit customer service requests. Please use a separate Customer or Business account.",
+    };
+  }
+
   const config = getSupabasePublicConfig();
   if (!config) {
     return {
@@ -38,7 +49,11 @@ export async function createBookingAction(
     };
   }
 
-  const categoryId = String(formData.get("categoryId") || "").trim();
+  const EVERYDAY_TASKS_CATEGORY_ID = "10000000-0000-4000-8000-000000000017";
+  const rawCategoryId = String(formData.get("categoryId") || "").trim();
+  const customCategory = String(formData.get("customCategory") || "").trim();
+  const isCustomCategory = rawCategoryId === "__other__";
+  const categoryId = isCustomCategory ? EVERYDAY_TASKS_CATEGORY_ID : rawCategoryId;
   const serviceId = String(formData.get("serviceId") || "").trim();
   const subcategoryId = String(formData.get("subcategoryId") || "").trim();
   const title = String(formData.get("title") || "").trim();
@@ -57,7 +72,7 @@ export async function createBookingAction(
   const aiSuggestedCategoryId = String(formData.get("aiSuggestedCategoryId") || "").trim();
   const aiUrgency = String(formData.get("aiUrgency") || "").trim();
   const aiCategorizationMetaRaw = String(formData.get("aiCategorizationMeta") || "").trim();
-  const isCustomTask = formData.get("isCustomTask") === "true";
+  const isCustomTask = formData.get("isCustomTask") === "true" || isCustomCategory;
   const neighbourhood = String(formData.get("neighbourhood") || "").trim();
 
   const budgetEstimateNaira = budgetEstimateNairaRaw
@@ -87,8 +102,10 @@ export async function createBookingAction(
   // Field Validations
   const fieldErrors: Record<string, string> = {};
 
-  if (!categoryId) {
+  if (!rawCategoryId) {
     fieldErrors.categoryId = "Please select a service category.";
+  } else if (isCustomCategory && (customCategory.length < 2 || customCategory.length > 80)) {
+    fieldErrors.categoryId = "Please enter your custom service category (2–80 characters).";
   }
 
   if (!title || title.length < 5) {
@@ -103,8 +120,8 @@ export async function createBookingAction(
     fieldErrors.serviceAddress = "Please enter the physical property or street address.";
   }
 
-  if (!["Port Harcourt", "Lagos", "Abuja"].includes(city)) {
-    fieldErrors.city = "Please select one of our supported pilot cities (Port Harcourt, Lagos, Abuja).";
+  if (!city || city.length < 2 || city.length > 80) {
+    fieldErrors.city = "Please select a city or enter your custom city (2–80 characters).";
   }
 
   if (Object.keys(fieldErrors).length > 0) {
@@ -115,44 +132,79 @@ export async function createBookingAction(
     };
   }
 
-  // Duplicate Submission Prevention: Check if identical request was created within the last 3 minutes
-  try {
-    const dupCheckRes = await supabaseFetch<Array<{ is_duplicate: boolean; existing_booking_id: string; existing_reference_code: string }>>(
-      config,
-      "/rest/v1/rpc/check_duplicate_booking",
-      {
-        method: "POST",
-        accessToken: auth.accessToken,
-        body: {
-          p_customer_id: auth.user.id,
-          p_category_id: categoryId,
-          p_service_address: serviceAddress,
-          p_title: title,
-          p_window_seconds: 180,
-        },
-      }
-    );
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    if (dupCheckRes.ok && Array.isArray(dupCheckRes.data) && dupCheckRes.data[0]?.is_duplicate) {
-      const existing = dupCheckRes.data[0];
-      return {
-        status: "success",
-        message: "An identical service request was already submitted recently.",
-        bookingId: existing.existing_booking_id,
-        referenceCode: existing.existing_reference_code,
-      };
-    }
-  } catch (err) {
-    console.warn("Duplicate check query bypassed:", err);
+  // Run independent pre-flight checks (duplicate detection & catalogue availability) in parallel
+  const [dupCheckOutcome, serviceAvailability] = await Promise.all([
+    supabaseFetch<
+      Array<{
+        is_duplicate: boolean;
+        existing_booking_id: string;
+        existing_reference_code: string;
+      }>
+    >(config, "/rest/v1/rpc/check_duplicate_booking", {
+      method: "POST",
+      accessToken: auth.accessToken,
+      body: {
+        p_customer_id: auth.user.id,
+        p_category_id: categoryId,
+        p_service_address: serviceAddress,
+        p_title: title,
+        p_window_seconds: 180,
+      },
+    }).catch((err) => {
+      console.warn("Duplicate check query bypassed:", err);
+      return null;
+    }),
+    serviceId && uuidRegex.test(serviceId)
+      ? checkCatalogueServiceAvailability(serviceId)
+      : Promise.resolve(null),
+  ]);
+
+  if (
+    dupCheckOutcome?.ok &&
+    Array.isArray(dupCheckOutcome.data) &&
+    dupCheckOutcome.data[0]?.is_duplicate
+  ) {
+    const existing = dupCheckOutcome.data[0];
+    return {
+      status: "success",
+      message: "An identical service request was already submitted recently.",
+      bookingId: existing.existing_booking_id,
+      referenceCode: existing.existing_reference_code,
+    };
   }
 
-  // Derive state based on Nigerian pilot city
-  let state = "Rivers State";
-  if (city === "Lagos") state = "Lagos State";
-  if (city === "Abuja") state = "Federal Capital Territory";
+  if (serviceAvailability) {
+    if (serviceAvailability.status === "paused") {
+      return {
+        status: "error",
+        message:
+          serviceAvailability.reason ||
+          "This service is temporarily paused and not accepting new bookings or quotation requests.",
+      };
+    }
+    if (serviceAvailability.status !== "active") {
+      return {
+        status: "error",
+        message:
+          serviceAvailability.reason ||
+          "This service is currently inactive and unavailable for booking.",
+      };
+    }
+  }
+
+  // Derive state based on Nigerian city (supports custom cities cleanly)
+  let state = "Nigeria";
+  if (city === "Port Harcourt") state = "Rivers State";
+  else if (city === "Lagos") state = "Lagos State";
+  else if (city === "Abuja") state = "Federal Capital Territory";
 
   // Combine instructions and preferences into description
   const noteParts: string[] = [];
+  if (isCustomCategory && customCategory) {
+    noteParts.push(`[Custom Service Category]: ${customCategory}`);
+  }
   if (additionalInstructions) {
     noteParts.push(`[Additional Access & Site Instructions]: ${additionalInstructions}`);
   }
@@ -197,7 +249,6 @@ export async function createBookingAction(
     payload.is_custom_task = true;
   }
 
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (aiSuggestedCategoryId && uuidRegex.test(aiSuggestedCategoryId)) {
     payload.ai_suggested_category_id = aiSuggestedCategoryId;
   }
@@ -206,41 +257,29 @@ export async function createBookingAction(
     payload.ai_urgency = aiUrgency;
   }
 
-  if (aiCategorizationMetaRaw) {
-    try {
-      payload.ai_categorization_meta = JSON.parse(aiCategorizationMetaRaw);
-    } catch {
-      payload.ai_categorization_meta = { raw: aiCategorizationMetaRaw };
+  if (aiCategorizationMetaRaw || (isCustomCategory && customCategory)) {
+    let parsedMeta: Record<string, unknown> = {};
+    if (aiCategorizationMetaRaw) {
+      try {
+        parsedMeta = JSON.parse(aiCategorizationMetaRaw);
+      } catch {
+        parsedMeta = { raw: aiCategorizationMetaRaw };
+      }
     }
+    if (isCustomCategory && customCategory) {
+      parsedMeta.custom_category = customCategory;
+    }
+    payload.ai_categorization_meta = parsedMeta;
   }
 
-  if (professionalId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(professionalId)) {
+  if (professionalId && uuidRegex.test(professionalId)) {
     payload.professional_id = professionalId;
   }
 
-  if (serviceId && uuidRegex.test(serviceId)) {
-    const availability = await checkCatalogueServiceAvailability(serviceId);
-    if (availability.status === "paused") {
-      return {
-        status: "error",
-        message:
-          availability.reason ||
-          "This service is temporarily paused and not accepting new bookings or quotation requests.",
-      };
-    }
-    if (availability.status !== "active") {
-      return {
-        status: "error",
-        message:
-          availability.reason ||
-          "This service is currently inactive and unavailable for booking.",
-      };
-    }
-    if (availability.id && availability.categoryId === categoryId) {
-      payload.service_id = availability.id;
-      if (availability.subcategoryId) {
-        payload.subcategory_id = availability.subcategoryId;
-      }
+  if (serviceAvailability && serviceAvailability.id && serviceAvailability.categoryId === categoryId) {
+    payload.service_id = serviceAvailability.id;
+    if (serviceAvailability.subcategoryId) {
+      payload.subcategory_id = serviceAvailability.subcategoryId;
     }
   } else if (subcategoryId && uuidRegex.test(subcategoryId)) {
     payload.subcategory_id = subcategoryId;

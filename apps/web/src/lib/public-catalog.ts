@@ -441,7 +441,7 @@ export const PUBLIC_PRIMARY_NAV_LINKS = [
     label: "Business Hub",
     href: "/business-hub",
     icon: "building" as const,
-    description: "Directory, deals & corporate facilities",
+    description: "Verified local directory, deals & promotions",
   },
   {
     label: "Free Tools",
@@ -452,30 +452,44 @@ export const PUBLIC_PRIMARY_NAV_LINKS = [
 ] as const;
 
 export const PUBLIC_FOOTER_LINKS = {
-  platform: [
-    { label: "Home", href: "/" },
-    { label: "Find Services", href: "/services" },
-    { label: "Post a Need", href: "/post-a-need" },
-    { label: "Jobs & Opportunities", href: "/jobs" },
-    { label: "Business Hub", href: "/business-hub" },
-    { label: "Free Tools", href: "/tools" },
-    { label: "How It Works", href: "/how-it-works" },
-  ],
   companyAndSupport: [
     { label: "About EasyLife", href: "/about" },
-    { label: "Help Centre", href: "/help" },
+    { label: "How It Works", href: "/how-it-works" },
     { label: "Contact Us", href: "/contact" },
   ],
   legalAndTrust: [
     { label: "Privacy Policy", href: "/privacy-policy" },
     { label: "Terms of Service", href: "/terms-of-service" },
-    { label: "Professional Verification Policy", href: "/verification-policy" },
-  ],
-  account: [
-    { label: "Log In", href: "/login" },
-    { label: "Create Account", href: "/register" },
-    { label: "Register as a Professional", href: "/register?role=professional" },
-    { label: "Register a Business", href: "/register?role=business" },
-    { label: "Register as an Employer", href: "/register?role=employer" },
   ],
 } as const;
+
+export const EASYLIFE_SOCIAL_LINKS = [
+  {
+    id: "facebook" as const,
+    name: "Facebook",
+    handle: "EasyLife",
+    href: "https://www.facebook.com/share/1854D4g1gN/?mibextid=wwXIfr",
+    ariaLabel: "Follow EasyLife on Facebook (opens in a new tab)",
+  },
+  {
+    id: "instagram" as const,
+    name: "Instagram",
+    handle: "@joineasylife",
+    href: "https://www.instagram.com/joineasylife/",
+    ariaLabel: "Follow EasyLife on Instagram (opens in a new tab)",
+  },
+  {
+    id: "x" as const,
+    name: "X (Twitter)",
+    handle: "@joineasylife",
+    href: "https://x.com/joineasylife?s=11",
+    ariaLabel: "Follow EasyLife on X (opens in a new tab)",
+  },
+  {
+    id: "tiktok" as const,
+    name: "TikTok",
+    handle: "@joineasylife",
+    href: "https://www.tiktok.com/@joineasylife?_r=1&_t=ZS-9BukTAQVNnb",
+    ariaLabel: "Follow EasyLife on TikTok (opens in a new tab)",
+  },
+] as const;

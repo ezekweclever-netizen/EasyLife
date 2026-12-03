@@ -28,7 +28,7 @@ export async function setBusinessVerificationStatusAction(
     if (!res.ok) return { success: false, error: res.message };
 
     revalidatePath("/admin/directories");
-    revalidatePath("/businesses");
+    revalidatePath("/business-hub");
     return { success: true };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to update business status";

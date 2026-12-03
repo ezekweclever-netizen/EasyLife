@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import { isValidEmail, normaliseNigerianPhone } from "@/lib/validation/forms";
@@ -101,6 +102,16 @@ export async function submitJobApplicationAction(
     };
   }
 
+  // Enforce Admin-only role restriction: Admin accounts cannot apply for jobs as applicants/customers
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    return {
+      status: "error",
+      message:
+        "Administrator accounts have the Admin role only and cannot submit job applications. Please use a separate non-admin account.",
+    };
+  }
+
   const vacancyId = String(formData.get("vacancyId") || "").trim();
   const applicantName = String(formData.get("applicantName") || "").trim();
   const applicantEmail = String(formData.get("applicantEmail") || "").trim();
@@ -108,6 +119,60 @@ export async function submitJobApplicationAction(
   const coverLetter = String(formData.get("coverLetter") || "").trim();
   const resumeUrl = String(formData.get("resumeUrl") || "").trim() || null;
   const portfolioRaw = String(formData.get("portfolioLinks") || "").trim();
+
+  // Uploaded CV document metadata (optional but strictly validated when present)
+  const cvStorageBucketRaw = String(formData.get("cvStorageBucket") || "").trim();
+  const cvStoragePathRaw = String(formData.get("cvStoragePath") || "").trim();
+  const cvFileNameRaw = String(formData.get("cvFileName") || "").trim();
+  const cvMimeTypeRaw = String(formData.get("cvMimeType") || "").trim().toLowerCase();
+  const cvFileSizeRaw = Number(formData.get("cvFileSizeBytes") || 0);
+
+  const allowedCvMimes = new Set([
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ]);
+  let cvPayload: {
+    cv_storage_bucket: string | null;
+    cv_storage_path: string | null;
+    cv_file_name: string | null;
+    cv_mime_type: string | null;
+    cv_file_size_bytes: number | null;
+  } = {
+    cv_storage_bucket: null,
+    cv_storage_path: null,
+    cv_file_name: null,
+    cv_mime_type: null,
+    cv_file_size_bytes: null,
+  };
+
+  if (cvStoragePathRaw) {
+    const isValidPath =
+      cvStorageBucketRaw === "applicant-cvs" &&
+      cvStoragePathRaw.startsWith(`${auth.user.id}/`) &&
+      !cvStoragePathRaw.includes("..") &&
+      !cvStoragePathRaw.includes("\\");
+    const isValidMime = allowedCvMimes.has(cvMimeTypeRaw);
+    const isValidSize =
+      Number.isFinite(cvFileSizeRaw) &&
+      cvFileSizeRaw > 0 &&
+      cvFileSizeRaw <= 5 * 1024 * 1024;
+
+    if (!isValidPath || !isValidMime || !isValidSize || !cvFileNameRaw) {
+      return {
+        status: "error",
+        message: "Uploaded CV file failed security validation. Please upload a valid PDF, DOC, or DOCX file (max 5 MB).",
+      };
+    }
+
+    cvPayload = {
+      cv_storage_bucket: "applicant-cvs",
+      cv_storage_path: cvStoragePathRaw,
+      cv_file_name: cvFileNameRaw.slice(0, 200),
+      cv_mime_type: cvMimeTypeRaw,
+      cv_file_size_bytes: Math.round(cvFileSizeRaw),
+    };
+  }
 
   // Field Validations
   const fieldErrors: Record<string, string> = {};
@@ -180,6 +245,7 @@ export async function submitJobApplicationAction(
     applicant_phone: phoneNormalized,
     cover_letter: coverLetter,
     resume_url: resumeUrl,
+    ...cvPayload,
     portfolio_links: portfolioLinks,
     status: "submitted",
   };
@@ -241,17 +307,42 @@ export async function createJobVacancyAction(
     };
   }
 
+  // Enforce Admin-only role restriction: Admin accounts cannot operate as Employers
+  const adminCheck = await verifyAdminSession();
+  if (adminCheck.ok) {
+    return {
+      status: "error",
+      message:
+        "Administrator accounts have the Admin role only and cannot post employer vacancies. Please use a separate Employer or Business account.",
+    };
+  }
+
   const companyName = String(formData.get("companyName") || "").trim();
   const title = String(formData.get("title") || "").trim();
-  const category = String(formData.get("category") || "Skilled Trades").trim();
+  const rawCategory = String(formData.get("category") || "Skilled Trades").trim();
+  const customCategory = String(formData.get("customCategory") || "").trim();
+  const category =
+    rawCategory === "__custom__" ? customCategory : rawCategory;
   const employmentType = String(
     formData.get("employmentType") || "full_time"
   ).trim() as JobEmploymentType;
   const workplaceType = String(
     formData.get("workplaceType") || "on_site"
   ).trim() as JobWorkplaceType;
-  const city = String(formData.get("city") || "Port Harcourt").trim();
-  const state = String(formData.get("state") || "Rivers State").trim();
+  const rawCity = String(formData.get("city") || "Port Harcourt").trim();
+  const customCity = String(formData.get("customCity") || "").trim();
+  const city = rawCity === "__custom__" ? customCity : rawCity;
+  const rawState = String(formData.get("state") || "").trim();
+  const customState = String(formData.get("customState") || "").trim();
+  const state =
+    rawCity === "__custom__"
+      ? customState || "Nigeria"
+      : rawState ||
+        (city === "Lagos"
+          ? "Lagos State"
+          : city === "Abuja"
+          ? "Federal Capital Territory"
+          : "Rivers State");
   const address = String(formData.get("address") || "").trim();
   const minSalaryRaw = String(formData.get("minSalaryNaira") || "").trim();
   const maxSalaryRaw = String(formData.get("maxSalaryNaira") || "").trim();
@@ -277,6 +368,10 @@ export async function createJobVacancyAction(
     fieldErrors.title = "Vacancy title must be at least 5 characters.";
   }
 
+  if (!category || category.length < 2 || category.length > 80) {
+    fieldErrors.category = "Please select a trade category or enter a custom category (2–80 characters).";
+  }
+
   if (!description || description.length < 30) {
     fieldErrors.description =
       "Please provide a thorough description of the role (at least 30 characters).";
@@ -286,8 +381,8 @@ export async function createJobVacancyAction(
     fieldErrors.requirements = "Please outline key requirements or trade experience.";
   }
 
-  if (!["Port Harcourt", "Lagos", "Abuja"].includes(city)) {
-    fieldErrors.city = "Please select one of our supported pilot cities (Port Harcourt, Lagos, Abuja).";
+  if (!city || city.length < 2 || city.length > 80) {
+    fieldErrors.city = "Please select a city or enter a custom city/location.";
   }
 
   const minSalaryNaira = minSalaryRaw ? parseFloat(minSalaryRaw.replace(/[^0-9.]/g, "")) : 0;
@@ -443,6 +538,7 @@ export async function createJobVacancyAction(
 
 /**
  * Employer Action: Update application status (shortlisted, rejected, offered).
+ * Verifies caller is the authorized vacancy owner/employer/business owner or an admin.
  */
 export async function updateJobApplicationStatusAction(
   applicationId: string,
@@ -452,6 +548,36 @@ export async function updateJobApplicationStatusAction(
   const auth = await getAuthenticatedUser();
   if (!auth) {
     return { ok: false, message: "Authentication required." };
+  }
+
+  // Verify ownership or admin authorization before updating
+  const appCheck = await supabaseAdminFetch<
+    Array<{
+      id: string;
+      vacancy?: {
+        posted_by: string;
+        employer?: { user_id: string } | null;
+        business?: { owner_id: string } | null;
+      } | null;
+    }>
+  >(
+    `/rest/v1/job_applications?id=eq.${applicationId}&select=id,vacancy:job_vacancies(posted_by,employer:employer_profiles(user_id),business:businesses(owner_id))&limit=1`
+  );
+
+  const row = appCheck.ok && Array.isArray(appCheck.data) ? appCheck.data[0] : null;
+  if (!row) {
+    return { ok: false, message: "Application not found." };
+  }
+
+  const isOwner =
+    row.vacancy?.posted_by === auth.user.id ||
+    row.vacancy?.employer?.user_id === auth.user.id ||
+    row.vacancy?.business?.owner_id === auth.user.id;
+  if (!isOwner) {
+    const adminCheck = await verifyAdminSession();
+    if (!adminCheck.ok) {
+      return { ok: false, message: "Forbidden: You do not have permission to update this application." };
+    }
   }
 
   const res = await supabaseAdminFetch(
@@ -477,6 +603,7 @@ export async function updateJobApplicationStatusAction(
 
 /**
  * Employer Action: Toggle vacancy status between open, paused, and closed.
+ * Verifies caller is the authorized vacancy owner/employer/business owner or an admin.
  */
 export async function toggleJobVacancyStatusAction(
   vacancyId: string,
@@ -485,6 +612,33 @@ export async function toggleJobVacancyStatusAction(
   const auth = await getAuthenticatedUser();
   if (!auth) {
     return { ok: false, message: "Authentication required." };
+  }
+
+  const vacCheck = await supabaseAdminFetch<
+    Array<{
+      id: string;
+      posted_by: string;
+      employer?: { user_id: string } | null;
+      business?: { owner_id: string } | null;
+    }>
+  >(
+    `/rest/v1/job_vacancies?id=eq.${vacancyId}&select=id,posted_by,employer:employer_profiles(user_id),business:businesses(owner_id)&limit=1`
+  );
+
+  const vac = vacCheck.ok && Array.isArray(vacCheck.data) ? vacCheck.data[0] : null;
+  if (!vac) {
+    return { ok: false, message: "Vacancy not found." };
+  }
+
+  const isOwner =
+    vac.posted_by === auth.user.id ||
+    vac.employer?.user_id === auth.user.id ||
+    vac.business?.owner_id === auth.user.id;
+  if (!isOwner) {
+    const adminCheck = await verifyAdminSession();
+    if (!adminCheck.ok) {
+      return { ok: false, message: "Forbidden: You do not have permission to modify this vacancy." };
+    }
   }
 
   const res = await supabaseAdminFetch(

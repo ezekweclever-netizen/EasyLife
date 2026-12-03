@@ -6,6 +6,7 @@ import {
   updateCustomerProfileAction,
   type ProfileFormState,
 } from "@/app/actions/profile";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface ProfileFormClientProps {
   email: string;
@@ -145,16 +146,20 @@ export function ProfileFormClient({
           >
             Primary Service City
           </label>
-          <select
+          <SelectableWithOther
             id="city"
             name="city"
+            options={[
+              { value: "Port Harcourt", label: "Port Harcourt (Rivers State)" },
+              { value: "Lagos", label: "Lagos (Lagos State)" },
+              { value: "Abuja", label: "Abuja (Federal Capital Territory)" },
+            ]}
             defaultValue={initialCity || "Port Harcourt"}
+            otherLabel="Other (Enter your city)"
+            customPlaceholder="Enter your city (e.g. Enugu, Warri, Ibadan)"
+            required
             className="w-full px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-[#FAF7F3] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-          >
-            <option value="Port Harcourt">Port Harcourt (Rivers State)</option>
-            <option value="Lagos">Lagos (Lagos State)</option>
-            <option value="Abuja">Abuja (Federal Capital Territory)</option>
-          </select>
+          />
         </div>
 
         <div className="space-y-1.5">

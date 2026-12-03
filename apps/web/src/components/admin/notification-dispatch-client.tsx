@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { adminSendNotificationAction } from "@/app/actions/admin";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface NotificationLogItem {
   id: string;
@@ -108,17 +109,20 @@ export function NotificationDispatchClient({
               <label className="block text-2xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
                 Notification Category / Alert Type *
               </label>
-              <select
+              <SelectableWithOther
+                options={[
+                  { value: "system_alert", label: "System Alert (Operational)" },
+                  { value: "compliance_notice", label: "Compliance & Policy Notice" },
+                  { value: "security_warning", label: "Security & Account Warning" },
+                  { value: "verification_update", label: "ID Verification Update" },
+                  { value: "dispute_notice", label: "Dispute Update Notice" },
+                ]}
                 value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-              >
-                <option value="system_alert">System Alert (Operational)</option>
-                <option value="compliance_notice">Compliance &amp; Policy Notice</option>
-                <option value="security_warning">Security &amp; Account Warning</option>
-                <option value="verification_update">KYC Accreditation Update</option>
-                <option value="dispute_notice">Dispute Arbitration Notice</option>
-              </select>
+                onChange={setType}
+                otherLabel="Other (Enter alert type)"
+                customPlaceholder="e.g. promotion_update, payout_notice"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+              />
             </div>
           </div>
 

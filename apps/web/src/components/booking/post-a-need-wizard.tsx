@@ -7,15 +7,19 @@ import {
   createBookingAction,
   getMatchingProfessionalsAction,
 } from "@/app/actions/booking";
-import { uploadFileAction } from "@/app/actions/storage";
-import { sendAssistantMessageAction } from "@/app/actions/ai-assistant";
+import {
+  optimizeImageForUpload,
+  uploadSingleAttachment,
+  type PreparedAttachment,
+  type UploadedAttachmentPayload,
+} from "@/lib/media/compress-image";
 import { Icon } from "@/components/site/icons";
+import { SelectableWithOther, OTHER_OPTION_VALUE } from "@/components/ui/selectable-with-other";
 import type {
   ServiceCategoryItem,
   PublicProfessionalItem,
 } from "@/lib/supabase/customer";
 import type { CatalogueServiceItem } from "@easylife/shared-types";
-import type { AIAssistantResponseData } from "@easylife/shared-types";
 
 export interface PostANeedWizardProps {
   categories: ServiceCategoryItem[];
@@ -93,6 +97,7 @@ export function PostANeedWizard({
   const [categoryId, setCategoryId] = useState(
     initialCategory || (categories[0]?.id || "")
   );
+  const [customCategory, setCustomCategory] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(initialSubcategory || "");
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
@@ -116,9 +121,7 @@ export function PostANeedWizard({
 
   // Budget & Preferences
   const [targetBudgetNaira, setTargetBudgetNaira] = useState("");
-  const [contactPreference, setContactPreference] = useState<
-    "in_app" | "whatsapp" | "phone"
-  >("in_app");
+  const [contactPreference, setContactPreference] = useState<string>("in_app");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
 
   // Direct Pro Selection
@@ -130,20 +133,11 @@ export function PostANeedWizard({
   const [loadingPros, setLoadingPros] = useState(false);
 
   // Attachments State
-  const [attachments, setAttachments] = useState<
-    Array<{ name: string; size: number; type: string; file: File }>
-  >([]);
-
-  // AI Assistant Diagnostics State
-  const [sessionId] = useState(() =>
-    typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `need_session_${Date.now()}`
-  );
-  const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
-  const [aiResult, setAiResult] = useState<AIAssistantResponseData | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [hasAppliedAiCategory, setHasAppliedAiCategory] = useState(false);
+  const [attachments, setAttachments] = useState<PreparedAttachment[]>([]);
+  const [isOptimizingFiles, setIsOptimizingFiles] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState<string>("");
+  const submittingRef = useRef(false);
 
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -187,83 +181,10 @@ export function PostANeedWizard({
     };
   }, [city, categoryId]);
 
-  // Handle AI Problem Diagnosis
-  const handleAnalyzeWithAI = async () => {
-    if (!description.trim() || description.trim().length < 8) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        description:
-          "Please type a few more words about your problem first so the AI can diagnose it.",
-      }));
-      return;
-    }
-
-    setFieldErrors((prev) => {
-      const next = { ...prev };
-      delete next.description;
-      return next;
-    });
-
-    setIsAiAnalyzing(true);
-    setAiError(null);
-
-    try {
-      const res = await sendAssistantMessageAction({
-        sessionId,
-        userMessage: description.trim(),
-      });
-
-      if (res.ok && res.data) {
-        setAiResult(res.data);
-
-        // Auto-generate a concise, professional title if title is currently empty
-        if (!title) {
-          const recName = res.data.categoryRecommendation?.categoryName;
-          const proType = res.data.problemSummary?.suggestedProfessionalType;
-          if (recName) {
-            setTitle(`${recName} Repair & Service Request`);
-          } else if (proType) {
-            setTitle(`${proType} Service Needed`);
-          } else if (res.data.understandingSummary) {
-            const cleaned = res.data.understandingSummary
-              .replace(/^I understand that you have a(?:n)?\s*/i, "")
-              .replace(/^Thank you for explaining.*?\.\s*/i, "")
-              .trim();
-            const firstSentence = cleaned.split(".")[0] || cleaned;
-            setTitle(firstSentence.slice(0, 65));
-          }
-        }
-
-        // Check if a category was recommended
-        if (res.data.categoryRecommendation?.categoryId) {
-          const matched = categories.find(
-            (c) =>
-              c.id === res.data?.categoryRecommendation?.categoryId ||
-              c.slug === res.data?.categoryRecommendation?.categorySlug
-          );
-          if (matched) {
-            setCategoryId(matched.id);
-            setHasAppliedAiCategory(true);
-          }
-        }
-      } else {
-        setAiError(
-          res.message ||
-            "AI assistant was temporarily unable to parse this request. You can select your category manually below."
-        );
-      }
-    } catch (err) {
-      setAiError(
-        "Could not connect to AI diagnostic engine. Please proceed by selecting your service category below."
-      );
-    } finally {
-      setIsAiAnalyzing(false);
-    }
-  };
-
   // File Upload Handler (JPEG, PNG, WebP, PDF up to 8MB each, max 5 files)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return;
+  // Immediately optimizes/compresses images in parallel so final broadcasting is fast.
+  const processSelectedFiles = async (rawFiles: File[]) => {
+    if (!rawFiles.length) return;
     setSubmissionError(null);
     const allowedTypes = new Set([
       "image/jpeg",
@@ -272,9 +193,14 @@ export function PostANeedWizard({
       "application/pdf",
     ]);
     const maxBytes = 8 * 1024 * 1024;
-    const files = Array.from(e.target.files);
+    const remainingSlots = Math.max(0, 5 - attachments.length);
+    if (remainingSlots === 0) {
+      setSubmissionError("You can attach up to 5 files per request.");
+      return;
+    }
+
     const rejected: string[] = [];
-    const valid = files
+    const candidateFiles = rawFiles
       .filter((f) => {
         const mime = (f.type || "").toLowerCase();
         const ext = f.name.toLowerCase().split(".").pop() || "";
@@ -289,13 +215,7 @@ export function PostANeedWizard({
         }
         return true;
       })
-      .slice(0, 5)
-      .map((f) => ({
-        name: f.name,
-        size: f.size,
-        type: f.type,
-        file: f,
-      }));
+      .slice(0, remainingSlots);
 
     if (rejected.length > 0) {
       setSubmissionError(
@@ -305,8 +225,43 @@ export function PostANeedWizard({
       );
     }
 
-    setAttachments((prev) => [...prev, ...valid].slice(0, 5));
+    if (candidateFiles.length === 0) return;
+
+    setIsOptimizingFiles(true);
+    try {
+      const prepared = await Promise.all(
+        candidateFiles.map(async (rawFile) => {
+          const optimized = await optimizeImageForUpload(rawFile);
+          return {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            name: optimized.name,
+            originalSize: rawFile.size,
+            size: optimized.size,
+            type: optimized.type || rawFile.type || "application/octet-stream",
+            file: optimized,
+            status: "ready" as const,
+            progress: 0,
+          };
+        })
+      );
+      setAttachments((prev) => [...prev, ...prepared].slice(0, 5));
+    } finally {
+      setIsOptimizingFiles(false);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const files = Array.from(e.target.files);
     e.target.value = "";
+    void processSelectedFiles(files);
+  };
+
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFiles(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    void processSelectedFiles(files);
   };
 
   const removeAttachment = (index: number) => {
@@ -317,7 +272,9 @@ export function PostANeedWizard({
   const validateStep1 = () => {
     const errs: Record<string, string> = {};
     if (!categoryId) {
-      errs.categoryId = "Please choose a service category or select 'Other Custom Need'.";
+      errs.categoryId = "Please choose a service category or enter your own.";
+    } else if (categoryId === OTHER_OPTION_VALUE && customCategory.trim().length < 2) {
+      errs.categoryId = "Please type your custom service category (at least 2 characters).";
     }
     if (!title.trim() || title.trim().length < 5) {
       errs.title = "Please provide a brief title (at least 5 characters).";
@@ -355,91 +312,150 @@ export function PostANeedWizard({
     }
   };
 
-  // Final Submission
+  // Final Submission (parallel direct uploads + duplicate-click guard + progress feedback)
   const handleSubmit = async () => {
     if (!user) {
       setShowAuthGate(true);
       return;
     }
 
+    if (submittingRef.current || isSubmitting || isOptimizingFiles) {
+      return;
+    }
+
+    submittingRef.current = true;
     setIsSubmitting(true);
     setSubmissionError(null);
 
-    // 1. Upload Attachments if any
-    const uploadedAttachments: Array<{
-      storage_bucket: string;
-      storage_path: string;
-      file_name: string;
-      mime_type: string;
-      file_size_bytes: number;
-    }> = [];
-
-    for (const item of attachments) {
-      const uploadForm = new FormData();
-      uploadForm.append("file", item.file);
-      uploadForm.append("bucketId", "booking-attachments");
-      const upRes = await uploadFileAction(uploadForm);
-      if (!upRes.success || !upRes.path) {
-        setSubmissionError(
-          upRes.error || `Failed to upload attachment "${item.name}".`
-        );
-        setIsSubmitting(false);
-        return;
-      }
-      uploadedAttachments.push({
-        storage_bucket: "booking-attachments",
-        storage_path: upRes.path,
-        file_name: item.name,
-        mime_type: item.type || "application/octet-stream",
-        file_size_bytes: item.size,
-      });
-    }
-
-    // 2. Prepare FormData
-    const formData = new FormData();
-    formData.append("categoryId", categoryId || "");
-    if (subcategoryId) {
-      formData.append("subcategoryId", subcategoryId);
-    }
-    if (initialService?.id) {
-      formData.append("serviceId", initialService.id);
-    }
-    formData.append("title", title || "");
-    formData.append("description", description || "");
-    formData.append("urgency", urgency || "normal");
-    formData.append("city", city || "Port Harcourt");
-    formData.append("lgaOrDistrict", neighbourhood || "");
-    formData.append("neighbourhood", neighbourhood || "");
-    formData.append("serviceAddress", serviceAddress || "");
-    formData.append("preferredDate", preferredDate || "");
-    formData.append("preferredTimeSlot", preferredTimeSlot || "");
-    formData.append("additionalInstructions", additionalInstructions.trim());
-    formData.append("contactPreference", contactPreference);
-
-    if (targetBudgetNaira.trim()) {
-      formData.append("budgetEstimateNaira", targetBudgetNaira.trim());
-    }
-
-    if (uploadedAttachments.length > 0) {
-      formData.append("attachmentsJson", JSON.stringify(uploadedAttachments));
-    }
-
-    if (selectedPro?.professional_id) {
-      formData.append("professionalId", selectedPro.professional_id);
-    }
-
-    // AI Metadata
-    if (aiResult?.categoryRecommendation?.categoryId) {
-      formData.append(
-        "aiSuggestedCategoryId",
-        aiResult.categoryRecommendation.categoryId
-      );
-    }
-    if (aiResult) {
-      formData.append("aiCategorizationMeta", JSON.stringify(aiResult));
-    }
-
     try {
+      // 1. Upload un-uploaded attachments in parallel directly to Supabase Storage
+      let uploadedAttachments: UploadedAttachmentPayload[] = [];
+
+      if (attachments.length > 0) {
+        const totalFiles = attachments.length;
+        let completedCount = attachments.filter((a) => a.status === "uploaded" && a.storagePath).length;
+        setSubmissionStage(
+          completedCount === totalFiles
+            ? "Attachments ready..."
+            : `Uploading photos (${completedCount}/${totalFiles})...`
+        );
+
+        const uploadResults = await Promise.allSettled(
+          attachments.map(async (item): Promise<UploadedAttachmentPayload> => {
+            if (item.status === "uploaded" && item.storagePath) {
+              return {
+                storage_bucket: item.storageBucket || "booking-attachments",
+                storage_path: item.storagePath,
+                file_name: item.name,
+                mime_type: item.type || "application/octet-stream",
+                file_size_bytes: item.size,
+              };
+            }
+
+            setAttachments((prev) =>
+              prev.map((a) =>
+                a.id === item.id
+                  ? { ...a, status: "uploading", progress: 5, error: undefined }
+                  : a
+              )
+            );
+
+            try {
+              const uploaded = await uploadSingleAttachment({
+                bucketId: "booking-attachments",
+                file: item.file,
+                onProgress: (pct) => {
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === item.id ? { ...a, progress: pct } : a))
+                  );
+                },
+              });
+
+              completedCount += 1;
+              setSubmissionStage(`Uploading photos (${completedCount}/${totalFiles})...`);
+              setAttachments((prev) =>
+                prev.map((a) =>
+                  a.id === item.id
+                    ? {
+                        ...a,
+                        status: "uploaded",
+                        progress: 100,
+                        storagePath: uploaded.storage_path,
+                        storageBucket: uploaded.storage_bucket,
+                        error: undefined,
+                      }
+                    : a
+                )
+              );
+              return uploaded;
+            } catch (uploadErr) {
+              const errMsg =
+                uploadErr instanceof Error ? uploadErr.message : `Failed to upload "${item.name}".`;
+              setAttachments((prev) =>
+                prev.map((a) =>
+                  a.id === item.id
+                    ? { ...a, status: "error", progress: 0, error: errMsg }
+                    : a
+                )
+              );
+              throw new Error(`"${item.name}": ${errMsg}`);
+            }
+          })
+        );
+
+        const failedMessages = uploadResults
+          .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+          .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
+
+        if (failedMessages.length > 0) {
+          setSubmissionError(
+            `Some photos failed to upload (${failedMessages.join("; ")}). Click Send Request again to retry failed uploads, or go back to remove them.`
+          );
+          return;
+        }
+
+        uploadedAttachments = uploadResults
+          .filter((r): r is PromiseFulfilledResult<UploadedAttachmentPayload> => r.status === "fulfilled")
+          .map((r) => r.value);
+      }
+
+      // 2. Prepare FormData & transmit booking request
+      setSubmissionStage("Sending your request to verified pros...");
+      const formData = new FormData();
+      formData.append("categoryId", categoryId || "");
+      if (categoryId === OTHER_OPTION_VALUE && customCategory.trim()) {
+        formData.append("customCategory", customCategory.trim());
+      }
+      if (subcategoryId) {
+        formData.append("subcategoryId", subcategoryId);
+      }
+      if (initialService?.id) {
+        formData.append("serviceId", initialService.id);
+      }
+      formData.append("title", title || "");
+      formData.append("description", description || "");
+      formData.append("urgency", urgency || "normal");
+      formData.append("city", city || "Port Harcourt");
+      formData.append("lgaOrDistrict", neighbourhood || "");
+      formData.append("neighbourhood", neighbourhood || "");
+      formData.append("serviceAddress", serviceAddress || "");
+      formData.append("preferredDate", preferredDate || "");
+      formData.append("preferredTimeSlot", preferredTimeSlot || "");
+      formData.append("additionalInstructions", additionalInstructions.trim());
+      formData.append("contactPreference", contactPreference);
+
+      if (targetBudgetNaira.trim()) {
+        formData.append("budgetEstimateNaira", targetBudgetNaira.trim());
+      }
+
+      if (uploadedAttachments.length > 0) {
+        formData.append("attachmentsJson", JSON.stringify(uploadedAttachments));
+      }
+
+      if (selectedPro?.professional_id) {
+        formData.append("professionalId", selectedPro.professional_id);
+      }
+
       const result = await createBookingAction(
         { status: "idle", message: "" },
         formData
@@ -462,10 +478,12 @@ export function PostANeedWizard({
       setSubmissionError(
         err instanceof Error
           ? err.message
-          : "An unexpected network error occurred."
+          : "An unexpected network error occurred. Please try again."
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmissionStage("");
     }
   };
 
@@ -644,7 +662,7 @@ export function PostANeedWizard({
         )}
 
         {/* ========================================================
-            STEP 1: NATURAL LANGUAGE PROBLEM & AI DIAGNOSIS
+            STEP 1: DESCRIBE YOUR NEED
         ======================================================== */}
         {step === 1 && (
           <div className="space-y-6">
@@ -688,140 +706,6 @@ export function PostANeedWizard({
               )}
             </div>
 
-            {/* AI Diagnosis Action Button */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-900/60">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#E8590C]">
-                  <Icon name="sparkles" className="w-4 h-4 text-amber-500" />
-                  <span>AI Problem Diagnosis &amp; Scoping</span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400">
-                  Let EasyLife AI analyze your fault, recommend categories, and check for missing details.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleAnalyzeWithAI}
-                disabled={isAiAnalyzing || !description.trim()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-[#E8590C] text-white hover:bg-[#C84A06] disabled:opacity-50 transition-all shrink-0 shadow-xs"
-              >
-                {isAiAnalyzing ? (
-                  <>
-                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Analyzing Fault...</span>
-                  </>
-                ) : (
-                  <>
-                    <Icon name="sparkles" className="w-3.5 h-3.5" />
-                    <span>Analyze with AI</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {aiError && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-3 rounded-xl border border-amber-200 dark:border-amber-900">
-                {aiError}
-              </p>
-            )}
-
-            {/* AI Diagnosis Results Card */}
-            {aiResult && (
-              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#1F2328] border border-[#E8590C]/40/80 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-[#FCEBDD] dark:bg-[#2E343B] flex items-center justify-center text-[#E8590C]">
-                      <Icon name="sparkles" className="w-4 h-4" />
-                    </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      AI Diagnostic Insights
-                    </h3>
-                  </div>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C]">
-                    OpenAI Analysis
-                  </span>
-                </div>
-
-                {/* Problem Summary */}
-                {aiResult.understandingSummary && (
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Problem Summary:
-                    </h4>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                      {aiResult.understandingSummary}
-                    </p>
-                  </div>
-                )}
-
-                {/* Recommended Category */}
-                {aiResult.categoryRecommendation && (
-                  <div className="p-3 rounded-xl bg-white dark:bg-[#1F2328] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
-                        Recommended Trade Category
-                      </span>
-                      <p className="text-sm font-bold text-[#E8590C] mt-0.5">
-                        {aiResult.categoryRecommendation.categoryName}
-                      </p>
-                    </div>
-                    {hasAppliedAiCategory ? (
-                      <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                        <span>✓ Category Applied</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const matched = categories.find(
-                            (c) =>
-                              c.id ===
-                                aiResult.categoryRecommendation?.categoryId ||
-                              c.slug ===
-                                aiResult.categoryRecommendation?.categorySlug
-                          );
-                          if (matched) {
-                            setCategoryId(matched.id);
-                            setHasAppliedAiCategory(true);
-                          }
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#E8590C] text-white hover:bg-[#C84A06] transition"
-                      >
-                        Apply Recommended Category
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Clarifying Questions / Missing Details */}
-                {aiResult.clarifyingQuestions &&
-                  aiResult.clarifyingQuestions.length > 0 && (
-                    <div className="space-y-1.5">
-                      <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Helpful Details to Note in Your Description:
-                      </h4>
-                      <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400 list-disc list-inside">
-                        {aiResult.clarifyingQuestions.map((q, idx) => (
-                          <li key={idx} className="leading-relaxed">
-                            {q}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                {/* Mandatory AI Disclaimer */}
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                    Disclaimer: EasyLife AI provides preliminary diagnostic
-                    categorization and scoping. On-site technical inspection by an
-                    accredited tradesperson is required for final diagnosis and
-                    itemized quotations.
-                  </p>
-                </div>
-              </div>
-            )}
-
             {/* Title / Summary Field */}
             <div className="space-y-1.5">
               <label
@@ -845,34 +729,27 @@ export function PostANeedWizard({
               )}
             </div>
 
-            {/* Category Override Select */}
+            {/* Service Category Select */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="need-category"
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
-                >
-                  Service Category <span className="text-red-500">*</span>
-                </label>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Manual Override Available
-                </span>
-              </div>
-              <select
-                id="need-category"
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setHasAppliedAiCategory(false);
-                }}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              <label
+                htmlFor="need-category"
+                className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
               >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                Service Category <span className="text-red-500">*</span>
+              </label>
+              <SelectableWithOther
+                id="need-category"
+                options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                value={categoryId}
+                onChange={setCategoryId}
+                separateCustomState
+                customValue={customCategory}
+                onCustomValueChange={setCustomCategory}
+                otherLabel="Other (Enter your own category)"
+                customPlaceholder="e.g. CCTV Installation, Gate Fabrication, Borehole Drilling..."
+                required
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              />
               {fieldErrors.categoryId && (
                 <p className="text-xs text-red-600 dark:text-red-400">
                   {fieldErrors.categoryId}
@@ -984,23 +861,36 @@ export function PostANeedWizard({
             </div>
 
             {/* Upload Box */}
-            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-3xl p-8 text-center space-y-3 bg-slate-50/50 dark:bg-[#1F2328]/50 hover:bg-slate-50 dark:hover:bg-[#1F2328] transition-colors">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingFiles(true);
+              }}
+              onDragLeave={() => setIsDraggingFiles(false)}
+              onDrop={handleFileDrop}
+              className={`border-2 border-dashed rounded-3xl p-8 text-center space-y-3 transition-colors ${
+                isDraggingFiles
+                  ? "border-[#E8590C] bg-[#FCEBDD]/40 dark:bg-[#2E343B]"
+                  : "border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-[#1F2328]/50 hover:bg-slate-50 dark:hover:bg-[#1F2328]"
+              }`}
+            >
               <div className="w-14 h-14 rounded-2xl bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] text-2xl mx-auto flex items-center justify-center shadow-inner">
                 📷
               </div>
               <div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">
-                  Drag and drop photos here
+                  {isOptimizingFiles ? "Optimising photos for fast upload..." : "Drag and drop photos here"}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Supports JPEG, PNG, WebP, and PDF (Up to 5 files, 8MB each)
+                  Supports JPEG, PNG, WebP, and PDF (Up to 5 files, 8MB each — photos are automatically compressed)
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#E8590C] text-white hover:bg-[#C84A06] cursor-pointer transition-colors shadow-xs">
-                <span>Choose Photos</span>
+                <span>{isOptimizingFiles ? "Optimising..." : "Choose Photos"}</span>
                 <input
                   type="file"
                   multiple
+                  disabled={isOptimizingFiles}
                   accept="image/png,image/jpeg,image/webp,application/pdf"
                   onChange={handleFileUpload}
                   className="hidden"
@@ -1017,33 +907,52 @@ export function PostANeedWizard({
                 <div className="space-y-2">
                   {attachments.map((file, idx) => (
                     <div
-                      key={idx}
-                      className="flex items-center justify-between p-3.5 rounded-xl bg-white dark:bg-[#1F2328] border border-slate-200 dark:border-slate-800 text-xs"
+                      key={file.id}
+                      className="flex flex-col gap-1.5 p-3.5 rounded-xl bg-white dark:bg-[#1F2328] border border-slate-200 dark:border-slate-800 text-xs"
                     >
-                      <div className="flex items-center gap-2 truncate">
-                        <span className="text-base">
-                          {file.type === "application/pdf" ? "📄" : "🖼️"}
-                        </span>
-                        <span className="font-semibold text-slate-900 dark:text-white truncate">
-                          {file.name}
-                        </span>
-                        <span className="text-slate-400 shrink-0">
-                          ({(file.size / 1024 / 1024).toFixed(2)} MB)
-                        </span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="text-base">
+                            {file.type === "application/pdf" ? "📄" : "🖼️"}
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-white truncate">
+                            {file.name}
+                          </span>
+                          <span className="text-slate-400 shrink-0">
+                            ({file.size < 1024 * 1024
+                              ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                              : `${(file.size / 1024 / 1024).toFixed(2)} MB`})
+                          </span>
+                          {file.status === "uploaded" && (
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                              ✓ Uploaded
+                            </span>
+                          )}
+                          {file.status === "error" && (
+                            <span className="text-[10px] font-bold text-red-600 dark:text-red-400 shrink-0">
+                              ✕ Retry needed
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(idx)}
+                          disabled={isSubmitting}
+                          className="text-red-500 hover:text-red-700 dark:text-red-400 font-semibold text-xs ml-3 shrink-0 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeAttachment(idx)}
-                        className="text-red-500 hover:text-red-700 dark:text-red-400 font-semibold text-xs ml-3 shrink-0"
-                      >
-                        Remove
-                      </button>
+                      {file.error && (
+                        <p className="text-[11px] text-red-600 dark:text-red-400">{file.error}</p>
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
+            {/* Upload Progress Bar removed from Step 2 */}
             <div className="pt-4 flex items-center justify-between">
               <button
                 type="button"
@@ -1090,21 +999,22 @@ export function PostANeedWizard({
                 >
                   City <span className="text-red-500">*</span>
                 </label>
-                <select
+                <SelectableWithOther
                   id="city-select"
+                  options={PILOT_CITIES_CONFIG.map((c) => ({
+                    value: c.name,
+                    label: `${c.name} (${c.state})`,
+                  }))}
                   value={city}
-                  onChange={(e) => {
-                    setCity(e.target.value);
+                  onChange={(nextCity) => {
+                    setCity(nextCity);
                     setNeighbourhood("");
                   }}
+                  otherLabel="Other (Enter your city)"
+                  customPlaceholder="Enter your city (e.g. Enugu, Warri, Ibadan)"
+                  required
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-                >
-                  {PILOT_CITIES_CONFIG.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name} ({c.state})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {/* LGA / District Selector */}
@@ -1115,19 +1025,16 @@ export function PostANeedWizard({
                 >
                   Neighbourhood / District
                 </label>
-                <select
+                <SelectableWithOther
                   id="district-select"
+                  options={currentCityConfig.districts}
                   value={neighbourhood}
-                  onChange={(e) => setNeighbourhood(e.target.value)}
+                  onChange={setNeighbourhood}
+                  emptyOptionLabel="Select Operating Neighbourhood"
+                  otherLabel="Other (Enter your neighbourhood)"
+                  customPlaceholder="Type your neighbourhood or LGA..."
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-                >
-                  <option value="">Select Operating Neighbourhood</option>
-                  {currentCityConfig.districts.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             </div>
 
@@ -1185,25 +1092,20 @@ export function PostANeedWizard({
                 >
                   Preferred Arrival Slot
                 </label>
-                <select
+                <SelectableWithOther
                   id="time-slot"
+                  options={[
+                    "Morning (8:00 AM – 12:00 PM)",
+                    "Afternoon (12:00 PM – 4:00 PM)",
+                    "Evening (4:00 PM – 7:00 PM)",
+                    "Emergency (Immediate 2-Hour Response)",
+                  ]}
                   value={preferredTimeSlot}
-                  onChange={(e) => setPreferredTimeSlot(e.target.value)}
+                  onChange={setPreferredTimeSlot}
+                  otherLabel="Other (Enter preferred time)"
+                  customPlaceholder="e.g. Weekdays after 5:30 PM or Saturday morning"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-                >
-                  <option value="Morning (8:00 AM – 12:00 PM)">
-                    Morning (8:00 AM – 12:00 PM)
-                  </option>
-                  <option value="Afternoon (12:00 PM – 4:00 PM)">
-                    Afternoon (12:00 PM – 4:00 PM)
-                  </option>
-                  <option value="Evening (4:00 PM – 7:00 PM)">
-                    Evening (4:00 PM – 7:00 PM)
-                  </option>
-                  <option value="Emergency (Immediate 2-Hour Response)">
-                    Emergency (Immediate 2-Hour Response)
-                  </option>
-                </select>
+                />
               </div>
             </div>
 
@@ -1293,16 +1195,19 @@ export function PostANeedWizard({
                 >
                   Contact Preference
                 </label>
-                <select
+                <SelectableWithOther
                   id="contact-pref"
+                  options={[
+                    { value: "in_app", label: "In-App Chat & Notification (Default)" },
+                    { value: "whatsapp", label: "WhatsApp Message" },
+                    { value: "phone", label: "Direct Phone Call" },
+                  ]}
                   value={contactPreference}
-                  onChange={(e) => setContactPreference(e.target.value as any)}
+                  onChange={setContactPreference}
+                  otherLabel="Other (Enter contact method)"
+                  customPlaceholder="e.g. Email or SMS only"
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-                >
-                  <option value="in_app">In-App Chat &amp; Notification (Default)</option>
-                  <option value="whatsapp">WhatsApp Message</option>
-                  <option value="phone">Direct Phone Call</option>
-                </select>
+                />
               </div>
             </div>
 
@@ -1424,16 +1329,16 @@ export function PostANeedWizard({
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Dispatch Mode</span>
+                  <span className="text-slate-400 block">Sent To</span>
                   <span className="font-bold text-[#E8590C]">
                     {selectedPro
                       ? `Direct to ${selectedPro.business_name || selectedPro.display_name}`
-                      : `Broadcast to all verified ${city} pros`}
+                      : `Verified pros in ${city}`}
                   </span>
                 </div>
                 {attachments.length > 0 && (
                   <div>
-                    <span className="text-slate-400 block">Attached Media</span>
+                    <span className="text-slate-400 block">Attached Files</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {attachments.length} file(s)
                     </span>
@@ -1442,13 +1347,13 @@ export function PostANeedWizard({
               </div>
             </div>
 
-            {/* Zero Upfront Risk & Escrow Guarantee */}
-            <div className="p-4 rounded-2xl bg-[#FCEBDD] dark:bg-[#2E343B] border border-teal-200 dark:border-teal-900 text-xs text-[#E8590C] space-y-1">
+            {/* Free to Request & Payment Protection */}
+            <div className="p-4 rounded-2xl bg-[#FCEBDD] dark:bg-[#2E343B] border border-[#E8590C]/30 text-xs text-[#E8590C] space-y-1">
               <p className="font-bold flex items-center gap-1.5">
-                <span>🛡️ Zero Upfront Risk &amp; Escrow Guarantee</span>
+                <span>🛡️ Free to Request &amp; Safe Payments</span>
               </p>
               <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                Submitting this request is 100% free with zero upfront charges. Accredited professionals will review your request and send itemized quotations. Funds are deposited into protected EasyLife escrow only when you approve a quotation, and released upon your final inspection.
+                Sending this request is free. Verified pros will send you clear price quotes. Your money is held safely until the job is done and you approve the work.
               </p>
             </div>
 
@@ -1459,10 +1364,10 @@ export function PostANeedWizard({
                   <span className="text-2xl">🔐</span>
                   <div className="space-y-1">
                     <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                      Sign in or create an account to broadcast your need
+                      Sign in or create an account to send your request
                     </h3>
                     <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                      Your draft is saved! Please sign in or register to connect with accredited technicians and receive quotations directly in your dashboard.
+                      Your details are ready. Sign in or create a free account so verified pros can send quotes to your dashboard.
                     </p>
                   </div>
                 </div>
@@ -1484,6 +1389,33 @@ export function PostANeedWizard({
               </div>
             )}
 
+            {/* Upload Progress Bar during submission */}
+            {isSubmitting && attachments.length > 0 && (
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#1F2328] border border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <span>{submissionStage || "Uploading photos..."}</span>
+                  <span>
+                    {Math.round(
+                      attachments.reduce((acc, a) => acc + (a.status === "uploaded" ? 100 : a.progress), 0) /
+                        attachments.length
+                    )}
+                    %
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-[#E8590C] transition-all duration-200"
+                    style={{
+                      width: `${Math.round(
+                        attachments.reduce((acc, a) => acc + (a.status === "uploaded" ? 100 : a.progress), 0) /
+                          attachments.length
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="pt-4 flex items-center justify-between">
               <button
                 type="button"
@@ -1498,13 +1430,13 @@ export function PostANeedWizard({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isOptimizingFiles}
                   className="px-8 py-3 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shadow-md flex items-center gap-2 disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
                       <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Sending Request...</span>
+                      <span>{submissionStage || "Sending Request..."}</span>
                     </>
                   ) : (
                     <span>Send Request ✓</span>

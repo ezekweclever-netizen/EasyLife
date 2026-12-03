@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { adminUpdateCommissionSettingAction } from "@/app/actions/admin";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 interface CommissionItem {
   id: string;
@@ -201,16 +202,19 @@ export function CommissionConfigClient({
               <label className="block text-2xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
                 Regional City Jurisdiction
               </label>
-              <select
+              <SelectableWithOther
+                options={[
+                  { value: "Port Harcourt", label: "Port Harcourt, Rivers State" },
+                  { value: "Lagos", label: "Lagos State" },
+                  { value: "Abuja", label: "Abuja, FCT" },
+                ]}
                 value={cityInput}
-                onChange={(e) => setCityInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-              >
-                <option value="">All Pilot Cities (National Default)</option>
-                <option value="Port Harcourt">Port Harcourt, Rivers State</option>
-                <option value="Lagos">Lagos State</option>
-                <option value="Abuja">Abuja, FCT</option>
-              </select>
+                onChange={setCityInput}
+                emptyOptionLabel="All Cities (National Default)"
+                otherLabel="Other (Enter city)"
+                customPlaceholder="Enter custom city name..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#2E343B] text-xs focus:ring-2 focus:ring-[#E8590C]/30 focus:border-[#E8590C] focus:outline-none"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

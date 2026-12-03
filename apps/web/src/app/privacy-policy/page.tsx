@@ -42,14 +42,14 @@ export default function PrivacyPolicyPage() {
 
           <h2 className="text-xl font-bold mt-8 mb-4">2. Information We Collect</h2>
           <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-            Depending on your relationship with EasyLife (household customer, trade professional, business facility manager, or property manager), we collect:
+            Depending on your relationship with EasyLife (customer, trade professional, business owner, or employer), we collect:
           </p>
           <ul className="text-sm text-slate-700 dark:text-slate-200 space-y-2 list-disc pl-5 mt-2">
             <li>
               <strong>Account Information:</strong> Full name, verified email address, Nigerian mobile telephone number, account type, and designated operating city.
             </li>
             <li>
-              <strong>Identity &amp; KYC Verification Data (Professionals):</strong> National Identification Number (NIN), scanned copies of valid government-issued identification cards, proof of residential/workshop address, trade qualification credentials (NABTEB, apprenticeship freedom certificates), and contact details of verified guarantors.
+              <strong>Identity &amp; KYC Verification Data (Professionals):</strong> National Identification Number (NIN), scanned copies of valid government-issued identification cards, and proof of residential or workshop address.
             </li>
             <li>
               <strong>Service Request &amp; Maintenance Data:</strong> Property service addresses, diagnostic descriptions, photographs of faulty equipment (generators, HVAC, plumbing, inverters), itemised quotations, milestone status, and customer-artisan communication transcripts.

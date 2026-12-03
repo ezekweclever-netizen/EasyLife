@@ -10,6 +10,7 @@ import {
   toggleProfessionalServiceAreaAction,
 } from "@/app/actions/pro";
 import { PILOT_CITIES } from "@/lib/validation/forms";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import type {
   ProfessionalAreaItem,
   ProfessionalAvailabilityItem,
@@ -193,22 +194,20 @@ export function ProLocationsAvailabilityManager({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Approved Pilot City *
+                  Operating City *
                 </label>
-                <select
+                <SelectableWithOther
+                  options={PILOT_CITIES}
                   value={areaCity}
-                  onChange={(e) => {
-                    setAreaCity(e.target.value);
+                  onChange={(nextCity) => {
+                    setAreaCity(nextCity);
                     setSelectedNeighbourhoodId("");
                   }}
+                  otherLabel="Other (Enter city)"
+                  customPlaceholder="Enter city (e.g. Enugu, Warri, Uyo)"
+                  required
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
-                >
-                  {PILOT_CITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>

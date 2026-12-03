@@ -169,10 +169,22 @@ export default async function JobApplicationsTrackerPage() {
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-[#E6E0D8] dark:border-[#2E343B] flex items-center justify-between text-xs">
-                    <span className="text-[#4A525C] dark:text-[#C3C8CF]">
-                      Contact: {app.applicant_phone}
-                    </span>
+                  <div className="pt-2 border-t border-[#E6E0D8] dark:border-[#2E343B] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-[#4A525C] dark:text-[#C3C8CF]">
+                        Contact: {app.applicant_phone}
+                      </span>
+                      {app.cv_storage_path && (
+                        <a
+                          href={`/api/jobs/applications/${app.id}/cv`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-[#E8590C] hover:underline"
+                        >
+                          📄 {app.cv_file_name || "View Uploaded CV"} ↗
+                        </a>
+                      )}
+                    </div>
                     {vacancy && (
                       <Link
                         href={`/jobs/${vacancy.slug || vacancy.id}`}

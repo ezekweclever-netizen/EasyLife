@@ -57,7 +57,7 @@ export default function BecomeAProfessionalPage() {
     {
       title: "2. Submit Verification Documents",
       description:
-        "Upload your national ID (NIN), verifiable residential or workshop address, trade apprenticeship credentials, and guarantor information.",
+        "Upload your national ID (NIN, Voter's Card, Driver's Licence, or Passport) and verifiable residential or workshop address.",
     },
     {
       title: "3. Complete Screening & Briefing",
@@ -88,9 +88,9 @@ export default function BecomeAProfessionalPage() {
         "EasyLife protects professionals. You can submit completion photos, job logs, and material receipts through the app to raise a dispute. Our local ground operations team will review the evidence and mediate a fair resolution.",
     },
     {
-      question: "What qualifications are accepted for trade verification?",
+      question: "What documents do I need to get verified?",
       answer:
-        "We accept formal apprenticeship freedom certificates, NABTEB certifications, Federal Ministry of Labour trade test certificates, technical college diplomas, or official membership endorsements from recognised artisan associations and trade guilds.",
+        "You only need a valid Nigerian government-issued photo ID (NIN, Voter's Card, Driver's Licence, or International Passport) and a verifiable workshop or residential address. Trade certificates and guarantors are not required.",
     },
     {
       question: "Can registered artisan businesses or maintenance teams join?",
@@ -109,9 +109,6 @@ export default function BecomeAProfessionalPage() {
         <div className="flex flex-wrap gap-4">
           <ButtonLink href="/pro/register" size="lg">
             Apply to Join as a Professional
-          </ButtonLink>
-          <ButtonLink href="/verification-policy" size="lg" variant="outline-inverse">
-            Review Verification Standards
           </ButtonLink>
         </div>
       </PageHero>
@@ -163,22 +160,12 @@ export default function BecomeAProfessionalPage() {
             <div className="mt-6">
               <CheckList
                 items={[
-                  "Valid Nigerian Government Identity (National Identity Number - NIN, Voter's Card, or Driver's Licence).",
+                  "Valid Nigerian Government Identity (National Identity Number - NIN, Voter's Card, Driver's Licence, or International Passport).",
                   "Verifiable proof of physical workshop or residential address in Port Harcourt, Lagos, or Abuja.",
-                  "Proof of technical competence: Apprenticeship freedom letter, NABTEB certificate, or recognized trade guild card.",
-                  "Two verified guarantors (respectable community members, employers, or registered trade colleagues).",
+                  "Clear list of the services you offer, including home repairs, technical trades, or property management services.",
                   "Clean professional conduct record and commitment to fair, transparent parts pricing.",
                 ]}
               />
-            </div>
-            <div className="mt-8">
-              <Link
-                href="/verification-policy"
-                className="text-sm font-semibold text-[#E8590C] hover:underline inline-flex items-center gap-1"
-              >
-                <span>Read our full Verification &amp; Vetting Policy</span>
-                <span aria-hidden="true">→</span>
-              </Link>
             </div>
           </div>
 

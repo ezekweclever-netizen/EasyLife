@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createBookingAction } from "@/app/actions/booking";
-import { uploadFileAction } from "@/app/actions/storage";
+import {
+  optimizeImageForUpload,
+  uploadSingleAttachment,
+  type PreparedAttachment,
+  type UploadedAttachmentPayload,
+} from "@/lib/media/compress-image";
 import type { ServiceCategoryItem, PublicProfessionalItem } from "@/lib/supabase/customer";
 import type { CatalogueServiceItem } from "@easylife/shared-types";
 import { formatServicePriceRange } from "@/lib/catalogue-display";
+import { SelectableWithOther, OTHER_OPTION_VALUE } from "@/components/ui/selectable-with-other";
 
 export interface BookingWizardProps {
   categories: ServiceCategoryItem[];
@@ -63,12 +69,16 @@ export function BookingWizard({
 
   // Form Fields State
   const [categoryId, setCategoryId] = useState(preSelectedCategory || (categories[0]?.id || ""));
+  const [customCategory, setCustomCategory] = useState("");
   const [title, setTitle] = useState(initialTitle || "");
   const [description, setDescription] = useState(initialDescription || "");
   const [urgency, setUrgency] = useState<"normal" | "high" | "emergency">(initialUrgency || "normal");
 
   // Attachments State
-  const [attachments, setAttachments] = useState<Array<{ name: string; size: number; type: string; file: File }>>([]);
+  const [attachments, setAttachments] = useState<PreparedAttachment[]>([]);
+  const [isOptimizingFiles, setIsOptimizingFiles] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState<string>("");
+  const submittingRef = useRef(false);
 
   // Location & Schedule State
   const [city, setCity] = useState(defaultCity);
@@ -99,14 +109,22 @@ export function BookingWizard({
 
   const currentCityConfig = NIGERIAN_CITIES.find((c) => c.name === city) || NIGERIAN_CITIES[0]!;
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     setSubmissionError(null);
     const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
     const maxBytes = 8 * 1024 * 1024;
     const files = Array.from(e.target.files);
+    e.target.value = "";
+
+    const remainingSlots = Math.max(0, 5 - attachments.length);
+    if (remainingSlots === 0) {
+      setSubmissionError("You can attach up to 5 files per request.");
+      return;
+    }
+
     const rejected: string[] = [];
-    const valid = files
+    const candidateFiles = files
       .filter((f) => {
         const mime = (f.type || "").toLowerCase();
         const ext = f.name.toLowerCase().split(".").pop() || "";
@@ -117,13 +135,7 @@ export function BookingWizard({
         }
         return true;
       })
-      .slice(0, 5)
-      .map((f) => ({
-        name: f.name,
-        size: f.size,
-        type: f.type,
-        file: f,
-      }));
+      .slice(0, remainingSlots);
 
     if (rejected.length > 0) {
       setSubmissionError(
@@ -131,8 +143,29 @@ export function BookingWizard({
       );
     }
 
-    setAttachments((prev) => [...prev, ...valid].slice(0, 5));
-    e.target.value = "";
+    if (candidateFiles.length === 0) return;
+
+    setIsOptimizingFiles(true);
+    try {
+      const prepared = await Promise.all(
+        candidateFiles.map(async (rawFile) => {
+          const optimized = await optimizeImageForUpload(rawFile);
+          return {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            name: optimized.name,
+            originalSize: rawFile.size,
+            size: optimized.size,
+            type: optimized.type || rawFile.type || "application/octet-stream",
+            file: optimized,
+            status: "ready" as const,
+            progress: 0,
+          };
+        })
+      );
+      setAttachments((prev) => [...prev, ...prepared].slice(0, 5));
+    } finally {
+      setIsOptimizingFiles(false);
+    }
   };
 
   const removeAttachment = (index: number) => {
@@ -177,69 +210,140 @@ export function BookingWizard({
   };
 
   const handleSubmit = async () => {
+    if (submittingRef.current || isSubmitting || isOptimizingFiles) {
+      return;
+    }
+
+    submittingRef.current = true;
     setIsSubmitting(true);
     setSubmissionError(null);
 
-    const uploadedAttachments: Array<{
-      storage_bucket: string;
-      storage_path: string;
-      file_name: string;
-      mime_type: string;
-      file_size_bytes: number;
-    }> = [];
-    for (const item of attachments) {
-      const uploadForm = new FormData();
-      uploadForm.append("file", item.file);
-      uploadForm.append("bucketId", "booking-attachments");
-      const upRes = await uploadFileAction(uploadForm);
-      if (!upRes.success || !upRes.path) {
-        setSubmissionError(upRes.error || `Failed to upload attachment "${item.name}".`);
-        setIsSubmitting(false);
-        return;
-      }
-      uploadedAttachments.push({
-        storage_bucket: "booking-attachments",
-        storage_path: upRes.path,
-        file_name: item.name,
-        mime_type: item.type || "application/octet-stream",
-        file_size_bytes: item.size,
-      });
-    }
-
-    const formData = new FormData();
-    formData.append("categoryId", categoryId || "");
-    if (
-      preSelectedService?.id &&
-      (!preSelectedService.category_id || preSelectedService.category_id === categoryId)
-    ) {
-      formData.append("serviceId", preSelectedService.id);
-      if (preSelectedService.subcategory_id || preSelectedSubcategoryId) {
-        formData.append(
-          "subcategoryId",
-          preSelectedService.subcategory_id || preSelectedSubcategoryId || ""
-        );
-      }
-    } else if (preSelectedSubcategoryId && preSelectedCategory === categoryId) {
-      formData.append("subcategoryId", preSelectedSubcategoryId);
-    }
-    formData.append("title", title || "");
-    formData.append("description", description || "");
-    formData.append("urgency", urgency || "normal");
-    formData.append("city", city || "Port Harcourt");
-    formData.append("lgaOrDistrict", lgaOrDistrict || "");
-    formData.append("serviceAddress", serviceAddress || "");
-    formData.append("preferredDate", preferredDate || "");
-    formData.append("preferredTimeSlot", preferredTimeSlot || "");
-    formData.append("additionalInstructions", additionalInstructions.trim());
-    if (uploadedAttachments.length > 0) {
-      formData.append("attachmentsJson", JSON.stringify(uploadedAttachments));
-    }
-
-    if (preSelectedPro?.professional_id) {
-      formData.append("professionalId", preSelectedPro.professional_id);
-    }
-
     try {
+      let uploadedAttachments: UploadedAttachmentPayload[] = [];
+      if (attachments.length > 0) {
+        const totalFiles = attachments.length;
+        let completedCount = attachments.filter((a) => a.status === "uploaded" && a.storagePath).length;
+        setSubmissionStage(
+          completedCount === totalFiles
+            ? "Attachments ready..."
+            : `Uploading photos (${completedCount}/${totalFiles})...`
+        );
+
+        const uploadResults = await Promise.allSettled(
+          attachments.map(async (item): Promise<UploadedAttachmentPayload> => {
+            if (item.status === "uploaded" && item.storagePath) {
+              return {
+                storage_bucket: item.storageBucket || "booking-attachments",
+                storage_path: item.storagePath,
+                file_name: item.name,
+                mime_type: item.type || "application/octet-stream",
+                file_size_bytes: item.size,
+              };
+            }
+
+            setAttachments((prev) =>
+              prev.map((a) =>
+                a.id === item.id
+                  ? { ...a, status: "uploading", progress: 5, error: undefined }
+                  : a
+              )
+            );
+
+            try {
+              const uploaded = await uploadSingleAttachment({
+                bucketId: "booking-attachments",
+                file: item.file,
+                onProgress: (pct) => {
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === item.id ? { ...a, progress: pct } : a))
+                  );
+                },
+              });
+              completedCount += 1;
+              setSubmissionStage(`Uploading photos (${completedCount}/${totalFiles})...`);
+              setAttachments((prev) =>
+                prev.map((a) =>
+                  a.id === item.id
+                    ? {
+                        ...a,
+                        status: "uploaded",
+                        progress: 100,
+                        storagePath: uploaded.storage_path,
+                        storageBucket: uploaded.storage_bucket,
+                        error: undefined,
+                      }
+                    : a
+                )
+              );
+              return uploaded;
+            } catch (uploadErr) {
+              const errMsg =
+                uploadErr instanceof Error ? uploadErr.message : `Failed to upload "${item.name}".`;
+              setAttachments((prev) =>
+                prev.map((a) =>
+                  a.id === item.id
+                    ? { ...a, status: "error", progress: 0, error: errMsg }
+                    : a
+                )
+              );
+              throw new Error(`"${item.name}": ${errMsg}`);
+            }
+          })
+        );
+
+        const failedMessages = uploadResults
+          .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+          .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
+
+        if (failedMessages.length > 0) {
+          setSubmissionError(
+            `Some photos failed to upload (${failedMessages.join("; ")}). Click Send Request again to retry, or go back to remove them.`
+          );
+          return;
+        }
+
+        uploadedAttachments = uploadResults
+          .filter((r): r is PromiseFulfilledResult<UploadedAttachmentPayload> => r.status === "fulfilled")
+          .map((r) => r.value);
+      }
+
+      setSubmissionStage("Sending your request...");
+      const formData = new FormData();
+      formData.append("categoryId", categoryId || "");
+      if (categoryId === OTHER_OPTION_VALUE && customCategory.trim()) {
+        formData.append("customCategory", customCategory.trim());
+      }
+      if (
+        preSelectedService?.id &&
+        (!preSelectedService.category_id || preSelectedService.category_id === categoryId)
+      ) {
+        formData.append("serviceId", preSelectedService.id);
+        if (preSelectedService.subcategory_id || preSelectedSubcategoryId) {
+          formData.append(
+            "subcategoryId",
+            preSelectedService.subcategory_id || preSelectedSubcategoryId || ""
+          );
+        }
+      } else if (preSelectedSubcategoryId && preSelectedCategory === categoryId) {
+        formData.append("subcategoryId", preSelectedSubcategoryId);
+      }
+      formData.append("title", title || "");
+      formData.append("description", description || "");
+      formData.append("urgency", urgency || "normal");
+      formData.append("city", city || "Port Harcourt");
+      formData.append("lgaOrDistrict", lgaOrDistrict || "");
+      formData.append("serviceAddress", serviceAddress || "");
+      formData.append("preferredDate", preferredDate || "");
+      formData.append("preferredTimeSlot", preferredTimeSlot || "");
+      formData.append("additionalInstructions", additionalInstructions.trim());
+      if (uploadedAttachments.length > 0) {
+        formData.append("attachmentsJson", JSON.stringify(uploadedAttachments));
+      }
+
+      if (preSelectedPro?.professional_id) {
+        formData.append("professionalId", preSelectedPro.professional_id);
+      }
+
       const result = await createBookingAction(
         { status: "idle", message: "" },
         formData
@@ -257,7 +361,9 @@ export function BookingWizard({
     } catch (err) {
       setSubmissionError(err instanceof Error ? err.message : "An unexpected network error occurred.");
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
+      setSubmissionStage("");
     }
   };
 
@@ -514,18 +620,19 @@ export function BookingWizard({
               <label htmlFor="cat-select" className="block text-xs font-bold text-[#4A525C] uppercase tracking-wider">
                 Select Service Category <span className="text-red-500">*</span>
               </label>
-              <select
+              <SelectableWithOther
                 id="cat-select"
+                options={categories.map((c) => ({ value: c.id, label: c.name }))}
                 value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setCategoryId}
+                separateCustomState
+                customValue={customCategory}
+                onCustomValueChange={setCustomCategory}
+                otherLabel="Other (Enter your own category)"
+                customPlaceholder="e.g. CCTV Installation, Gate Fabrication, Borehole Drilling..."
+                required
+                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              />
               {fieldErrors.categoryId && (
                 <p className="text-xs text-red-600">{fieldErrors.categoryId}</p>
               )}
@@ -702,21 +809,22 @@ export function BookingWizard({
               <label htmlFor="city-select" className="block text-xs font-bold text-[#4A525C] uppercase tracking-wider">
                 Service City <span className="text-red-500">*</span>
               </label>
-              <select
+              <SelectableWithOther
                 id="city-select"
+                options={NIGERIAN_CITIES.map((c) => ({
+                  value: c.name,
+                  label: `${c.name} (${c.state})`,
+                }))}
                 value={city}
-                onChange={(e) => {
-                  setCity(e.target.value);
+                onChange={(nextCity) => {
+                  setCity(nextCity);
                   setLgaOrDistrict("");
                 }}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-              >
-                {NIGERIAN_CITIES.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.name} ({c.state})
-                  </option>
-                ))}
-              </select>
+                otherLabel="Other (Enter your city)"
+                customPlaceholder="Enter your city (e.g. Enugu, Warri, Ibadan)"
+                required
+                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              />
             </div>
 
             {/* LGA / District Select */}
@@ -724,19 +832,16 @@ export function BookingWizard({
               <label htmlFor="lga-select" className="block text-xs font-bold text-[#4A525C] uppercase tracking-wider">
                 LGA / District
               </label>
-              <select
+              <SelectableWithOther
                 id="lga-select"
+                options={currentCityConfig.lgas}
                 value={lgaOrDistrict}
-                onChange={(e) => setLgaOrDistrict(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-              >
-                <option value="">Select LGA or District (Optional)</option>
-                {currentCityConfig.lgas.map((lga) => (
-                  <option key={lga} value={lga}>
-                    {lga}
-                  </option>
-                ))}
-              </select>
+                onChange={setLgaOrDistrict}
+                emptyOptionLabel="Select LGA or District (Optional)"
+                otherLabel="Other (Enter your LGA / district)"
+                customPlaceholder="Enter your LGA or neighbourhood..."
+                className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              />
             </div>
 
             {/* Physical Address */}
@@ -780,17 +885,20 @@ export function BookingWizard({
                 <label htmlFor="slot-select" className="block text-xs font-bold text-[#4A525C] uppercase tracking-wider">
                   Preferred Time Slot
                 </label>
-                <select
+                <SelectableWithOther
                   id="slot-select"
+                  options={[
+                    "Morning (8:00 AM – 12:00 PM)",
+                    "Afternoon (12:00 PM – 4:00 PM)",
+                    "Evening (4:00 PM – 7:00 PM)",
+                    "Emergency (Immediate Dispatch)",
+                  ]}
                   value={preferredTimeSlot}
-                  onChange={(e) => setPreferredTimeSlot(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-                >
-                  <option value="Morning (8:00 AM – 12:00 PM)">Morning (8:00 AM – 12:00 PM)</option>
-                  <option value="Afternoon (12:00 PM – 4:00 PM)">Afternoon (12:00 PM – 4:00 PM)</option>
-                  <option value="Evening (4:00 PM – 7:00 PM)">Evening (4:00 PM – 7:00 PM)</option>
-                  <option value="Emergency (Immediate Dispatch)">Emergency (Immediate Dispatch)</option>
-                </select>
+                  onChange={setPreferredTimeSlot}
+                  otherLabel="Other (Enter preferred time)"
+                  customPlaceholder="e.g. Weekdays after 5:00 PM"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                />
               </div>
             </div>
 
@@ -913,13 +1021,13 @@ export function BookingWizard({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={isSubmitting}
+                disabled={isSubmitting || isOptimizingFiles}
                 className="px-8 py-3 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shadow-sm flex items-center gap-2 disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Sending Request...</span>
+                    <span>{submissionStage || "Sending Request..."}</span>
                   </>
                 ) : (
                   <span>Send Request ✓</span>

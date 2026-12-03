@@ -60,17 +60,17 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-white">My Bookings</h1>
             <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-              Track and manage all your home &amp; facility service requests
+              Track your service requests, quotes, and completed jobs
             </p>
           </div>
           <Link
-            href="/book"
+            href="/post-a-need"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shadow-sm self-start sm:self-auto"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Request New Service
+            Send a Request
           </Link>
         </div>
 

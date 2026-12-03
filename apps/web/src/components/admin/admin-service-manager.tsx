@@ -48,7 +48,6 @@ const DOCUMENT_TYPE_OPTIONS: Array<{ value: DocumentType; label: string }> = [
   { value: "drivers_license", label: "Driver's License" },
   { value: "voters_card", label: "Voter's Card" },
   { value: "international_passport", label: "International Passport" },
-  { value: "trade_certificate", label: "Trade Certificate" },
   { value: "cac_certificate", label: "CAC Business Cert" },
   { value: "utility_bill", label: "Utility Bill" },
   { value: "other", label: "Other Document" },

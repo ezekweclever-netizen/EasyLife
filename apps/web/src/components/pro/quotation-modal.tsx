@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { createQuotationAction } from "@/app/actions/pro";
 import { generateAIQuotationSuggestionAction } from "@/app/actions/ai-quotation";
 import type { AIQuotationSuggestionResult } from "@/lib/ai/quotation-engine";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 export interface QuotationLineItem {
   id: string;
@@ -521,34 +522,48 @@ export function QuotationModal({
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                 Estimated Duration
               </label>
-              <select
-                value={estimatedDurationMinutes}
-                onChange={(e) => setEstimatedDurationMinutes(parseInt(e.target.value, 10))}
+              <SelectableWithOther
+                options={[
+                  { value: "30", label: "30 Minutes" },
+                  { value: "60", label: "1 Hour" },
+                  { value: "120", label: "2 Hours" },
+                  { value: "240", label: "Half Day (4 Hours)" },
+                  { value: "480", label: "Full Day (8 Hours)" },
+                  { value: "1440", label: "Multi-day Job" },
+                ]}
+                value={String(estimatedDurationMinutes)}
+                onChange={(val) => {
+                  const n = parseInt(val, 10);
+                  if (!Number.isNaN(n) && n > 0) setEstimatedDurationMinutes(n);
+                }}
+                otherLabel="Other (Enter custom minutes)"
+                customPlaceholder="Enter duration in minutes (e.g. 90, 180)"
+                customInputType="number"
                 className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs text-[#1F2328] dark:text-[#FAF7F3] bg-white dark:bg-[#1F2328]"
-              >
-                <option value={30}>30 Minutes</option>
-                <option value={60}>1 Hour</option>
-                <option value={120}>2 Hours</option>
-                <option value={240}>Half Day (4 Hours)</option>
-                <option value={480}>Full Day (8 Hours)</option>
-                <option value={1440}>Multi-day Job</option>
-              </select>
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                 Quotation Validity
               </label>
-              <select
-                value={validUntilDays}
-                onChange={(e) => setValidUntilDays(parseInt(e.target.value, 10))}
+              <SelectableWithOther
+                options={[
+                  { value: "3", label: "3 Days" },
+                  { value: "7", label: "7 Days (Standard)" },
+                  { value: "14", label: "14 Days" },
+                  { value: "30", label: "30 Days" },
+                ]}
+                value={String(validUntilDays)}
+                onChange={(val) => {
+                  const n = parseInt(val, 10);
+                  if (!Number.isNaN(n) && n > 0) setValidUntilDays(n);
+                }}
+                otherLabel="Other (Enter custom days)"
+                customPlaceholder="Enter validity in days (e.g. 5, 21)"
+                customInputType="number"
                 className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs text-[#1F2328] dark:text-[#FAF7F3] bg-white dark:bg-[#1F2328]"
-              >
-                <option value={3}>3 Days</option>
-                <option value={7}>7 Days (Standard)</option>
-                <option value={14}>14 Days</option>
-                <option value={30}>30 Days</option>
-              </select>
+              />
             </div>
 
             <div>

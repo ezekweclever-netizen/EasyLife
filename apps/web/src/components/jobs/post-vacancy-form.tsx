@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createJobVacancyAction } from "@/app/actions/jobs";
 import { Icon } from "@/components/site/icons";
+import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 
 export function PostVacancyForm() {
   const router = useRouter();
@@ -12,9 +13,12 @@ export function PostVacancyForm() {
   const [title, setTitle] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [category, setCategory] = useState("Electrical & Solar");
+  const [customCategory, setCustomCategory] = useState("");
   const [employmentType, setEmploymentType] = useState("full_time");
   const [workplaceType, setWorkplaceType] = useState("on_site");
   const [city, setCity] = useState("Port Harcourt");
+  const [customCity, setCustomCity] = useState("");
+  const [customState, setCustomState] = useState("");
   const [address, setAddress] = useState("");
   const [minSalary, setMinSalary] = useState("");
   const [maxSalary, setMaxSalary] = useState("");
@@ -41,13 +45,21 @@ export function PostVacancyForm() {
     formData.append("title", title.trim());
     if (companyName.trim()) formData.append("companyName", companyName.trim());
     formData.append("category", category);
+    if (category === "__custom__") {
+      formData.append("customCategory", customCategory.trim());
+    }
     formData.append("employmentType", employmentType);
     formData.append("workplaceType", workplaceType);
     formData.append("city", city);
-    let state = "Rivers State";
-    if (city === "Lagos") state = "Lagos State";
-    if (city === "Abuja") state = "Federal Capital Territory";
-    formData.append("state", state);
+    if (city === "__custom__") {
+      formData.append("customCity", customCity.trim());
+      formData.append("customState", customState.trim());
+    } else {
+      let state = "Rivers State";
+      if (city === "Lagos") state = "Lagos State";
+      if (city === "Abuja") state = "Federal Capital Territory";
+      formData.append("state", state);
+    }
     formData.append("address", address.trim());
     formData.append("minSalaryNaira", minSalary.trim());
     formData.append("maxSalaryNaira", maxSalary.trim());
@@ -143,7 +155,7 @@ export function PostVacancyForm() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Trade Category <span className="text-red-500">*</span>
+              Trade / Role Category <span className="text-red-500">*</span>
             </label>
             <select
               value={category}
@@ -157,32 +169,51 @@ export function PostVacancyForm() {
               <option value="Skilled Trades">Skilled Trades (Carpentry, Painting, Masonry)</option>
               <option value="Apprenticeship & Vocational">Apprenticeship &amp; Vocational</option>
               <option value="Facility Maintenance">Facility Maintenance</option>
+              <option value="__custom__">Other — Enter custom trade / role manually</option>
             </select>
+            {category === "__custom__" && (
+              <input
+                type="text"
+                required
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="e.g. CCTV & Security Systems, Welding, Logistics..."
+                className="w-full mt-2 px-4 py-2.5 rounded-xl border border-[#E8590C] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+              />
+            )}
+            {fieldErrors.category && (
+              <p className="text-xs text-red-600">{fieldErrors.category}</p>
+            )}
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
               Employment Type <span className="text-red-500">*</span>
             </label>
-            <select
+            <SelectableWithOther
               value={employmentType}
-              onChange={(e) => setEmploymentType(e.target.value)}
+              onChange={setEmploymentType}
+              options={[
+                { value: "full_time", label: "Full Time" },
+                { value: "part_time", label: "Part Time" },
+                { value: "contract", label: "Contract" },
+                { value: "freelance", label: "Freelance / Gig" },
+                { value: "apprenticeship", label: "Apprenticeship" },
+                { value: "internship", label: "Internship" },
+              ]}
+              otherLabel="Other (Enter employment type)"
+              customPlaceholder="e.g. Seasonal, Shift-Based, On-Call"
+              required
               className="w-full px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-            >
-              <option value="full_time">Full Time</option>
-              <option value="contract">Contract</option>
-              <option value="apprenticeship">Apprenticeship</option>
-              <option value="freelance">Freelance / Gig</option>
-              <option value="part_time">Part Time</option>
-            </select>
+            />
           </div>
         </div>
 
-        {/* Pilot City & Workplace Type */}
+        {/* City & Workplace Type */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Operating Pilot City <span className="text-red-500">*</span>
+              City / Location <span className="text-red-500">*</span>
             </label>
             <select
               value={city}
@@ -192,22 +223,49 @@ export function PostVacancyForm() {
               <option value="Port Harcourt">Port Harcourt (Rivers State)</option>
               <option value="Lagos">Lagos (Lagos State)</option>
               <option value="Abuja">Abuja (Federal Capital Territory)</option>
+              <option value="__custom__">Other City — Enter manually</option>
             </select>
+            {city === "__custom__" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                <input
+                  type="text"
+                  required
+                  value={customCity}
+                  onChange={(e) => setCustomCity(e.target.value)}
+                  placeholder="City (e.g. Enugu, Ibadan, Warri)"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#E8590C] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                />
+                <input
+                  type="text"
+                  required
+                  value={customState}
+                  onChange={(e) => setCustomState(e.target.value)}
+                  placeholder="State (e.g. Enugu State)"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                />
+              </div>
+            )}
+            {fieldErrors.city && (
+              <p className="text-xs text-red-600">{fieldErrors.city}</p>
+            )}
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
               Workplace Type
             </label>
-            <select
+            <SelectableWithOther
               value={workplaceType}
-              onChange={(e) => setWorkplaceType(e.target.value)}
+              onChange={setWorkplaceType}
+              options={[
+                { value: "on_site", label: "On-Site / Field Work" },
+                { value: "hybrid", label: "Hybrid" },
+                { value: "remote", label: "Remote" },
+              ]}
+              otherLabel="Other (Enter workplace arrangement)"
+              customPlaceholder="e.g. Mobile Field Crew, Rotating Sites"
               className="w-full px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-            >
-              <option value="on_site">On-Site / Field Work</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="remote">Remote</option>
-            </select>
+            />
           </div>
         </div>
 
@@ -260,18 +318,32 @@ export function PostVacancyForm() {
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
               Payment Period
             </label>
-            <select
+            <SelectableWithOther
               value={salaryPeriod}
-              onChange={(e) => setSalaryPeriod(e.target.value)}
+              onChange={setSalaryPeriod}
+              options={[
+                { value: "month", label: "Per Month" },
+                { value: "week", label: "Per Week" },
+                { value: "day", label: "Per Day" },
+                { value: "hour", label: "Per Hour" },
+                { value: "project", label: "Per Project" },
+              ]}
+              otherLabel="Other (Enter payment period)"
+              customPlaceholder="e.g. Per Milestone, Bi-weekly, Commission"
               className="w-full px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-            >
-              <option value="month">Per Month</option>
-              <option value="week">Per Week</option>
-              <option value="day">Per Day</option>
-              <option value="project">Per Project</option>
-            </select>
+            />
           </div>
         </div>
+
+        <label className="inline-flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={isNegotiable}
+            onChange={(e) => setIsNegotiable(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-[#E8590C] focus:ring-[#E8590C]"
+          />
+          <span>Pay / Salary is negotiable</span>
+        </label>
 
         {/* Role Description */}
         <div className="space-y-1.5">
