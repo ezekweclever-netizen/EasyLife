@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import type { DirectoryBusinessItem } from "@/lib/supabase/directories";
 import { ReportModal } from "@/components/directories/report-modal";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
 
 interface BusinessDirectoryClientProps {
   initialBusinesses: DirectoryBusinessItem[];
@@ -200,11 +201,11 @@ export function BusinessDirectoryClient({
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF7F3] dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 border border-[#E6E0D8] dark:border-[#2E343B]">
                       {biz.business_category || biz.industry || "Local Enterprise"}
                     </span>
-                    {biz.verification_status === "approved" && (
-                      <span className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold rounded-md">
-                        ✓ Verified Business
-                      </span>
-                    )}
+                    <VerifiedBadge
+                      category="business"
+                      active={Boolean(biz.paid_verified)}
+                      showLabel
+                    />
                   </div>
 
                   <div className="flex items-start gap-3">
@@ -216,12 +217,18 @@ export function BusinessDirectoryClient({
                       />
                     )}
                     <div className="min-w-0">
-                      <Link
-                        href={profileUrl}
-                        className="text-base font-bold text-slate-900 dark:text-white leading-snug group-hover:text-[#E8590C] transition-colors block"
-                      >
-                        {biz.name}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={profileUrl}
+                          className="text-base font-bold text-slate-900 dark:text-white leading-snug group-hover:text-[#E8590C] transition-colors truncate"
+                        >
+                          {biz.name}
+                        </Link>
+                        <VerifiedBadge
+                          category="business"
+                          active={Boolean(biz.paid_verified)}
+                        />
+                      </div>
                       {biz.description && (
                         <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
                           {biz.description}

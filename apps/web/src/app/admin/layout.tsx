@@ -78,16 +78,16 @@ export default async function AdminLayout({
       {/* Main Administrative Work Canvas */}
       <div className="flex-1 lg:pl-72 flex flex-col min-h-screen overflow-x-hidden">
         {/* Top Operational Status Header */}
-        <header className="h-14 bg-white dark:bg-[#1F2328] border-b border-slate-200 dark:border-[#2E343B] px-4 sm:px-8 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 bg-white dark:bg-[#1F2328] border-b border-slate-200 dark:border-[#2E343B] px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-30 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0 overflow-hidden">
             <div className="flex items-center gap-2 shrink-0">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider whitespace-nowrap">
                 Production Marketplace Core
               </span>
             </div>
-            <span className="hidden xl:inline-block text-slate-300 dark:text-slate-700">|</span>
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+            <span className="hidden 2xl:inline-block text-slate-300 dark:text-slate-700 shrink-0">|</span>
+            <span className="hidden 2xl:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
               Active Regional Hubs:
               <strong className="text-slate-800 dark:text-slate-200 font-semibold">Port Harcourt • Lagos • Abuja</strong>
             </span>

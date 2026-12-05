@@ -12,6 +12,135 @@ export type UserRole =
   | "employer"
   | "moderator";
 
+export type PrimaryAccountRole =
+  | "customer"
+  | "professional"
+  | "business"
+  | "employer"
+  | "admin";
+
+export type VerificationCategory = "professional" | "business" | "employer";
+
+export type PaidVerificationStatus =
+  | "not_applied"
+  | "awaiting_payment"
+  | "payment_failed"
+  | "under_review"
+  | "additional_info_required"
+  | "approved"
+  | "rejected"
+  | "expired"
+  | "suspended"
+  | "revoked";
+
+export type VerificationPaymentStatus =
+  | "initialized"
+  | "pending"
+  | "success"
+  | "failed"
+  | "abandoned"
+  | "mismatch_rejected";
+
+export type AdminVerificationDecision =
+  | "approve"
+  | "reject"
+  | "request_info"
+  | "suspend"
+  | "reinstate"
+  | "revoke";
+
+export interface VerificationPricingConfig {
+  category: VerificationCategory;
+  display_name: string;
+  badge_label: string;
+  price_kobo: number;
+  currency_code: "NGN";
+  validity_months: number;
+  is_enabled: boolean;
+  description: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VerificationApplicationRecord {
+  id: string;
+  reference_code: string;
+  user_id: string;
+  category: VerificationCategory;
+  status: PaidVerificationStatus;
+  is_renewal: boolean;
+  previous_application_id: string | null;
+  fee_kobo: number;
+  currency_code: "NGN";
+  validity_months: number;
+  application_notes: string | null;
+  additional_info_request: string | null;
+  additional_info_requested_at: string | null;
+  additional_info_requested_by: string | null;
+  additional_info_response: string | null;
+  additional_info_responded_at: string | null;
+  admin_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  approved_at: string | null;
+  rejected_at: string | null;
+  rejection_reason: string | null;
+  activated_at: string | null;
+  expires_at: string | null;
+  suspended_at: string | null;
+  suspended_by: string | null;
+  suspension_reason: string | null;
+  reinstated_at: string | null;
+  reinstated_by: string | null;
+  reinstatement_reason: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revocation_reason: string | null;
+  is_badge_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VerificationPaymentRecord {
+  id: string;
+  application_id: string;
+  user_id: string;
+  category: VerificationCategory;
+  reference: string;
+  paystack_transaction_id: string | null;
+  paystack_access_code: string | null;
+  authorization_url: string | null;
+  expected_amount_kobo: number;
+  paid_amount_kobo: number | null;
+  currency_code: "NGN";
+  paid_currency_code: string | null;
+  status: VerificationPaymentStatus;
+  gateway_response: string | null;
+  channel: string | null;
+  mismatch_reason: string | null;
+  paid_at: string | null;
+  verified_at: string | null;
+  reconciled_at: string | null;
+  webhook_event_id: string | null;
+  payment_transaction_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VerificationStatusHistoryRecord {
+  id: string;
+  application_id: string;
+  user_id: string;
+  from_status: PaidVerificationStatus | null;
+  to_status: PaidVerificationStatus;
+  actor_user_id: string | null;
+  actor_role: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
 export type JobEmploymentType =
   | "full_time"
   | "part_time"

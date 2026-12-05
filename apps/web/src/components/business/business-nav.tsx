@@ -10,31 +10,43 @@ import { RoleSwitcher } from "@/components/auth/role-switcher";
 interface BusinessNavProps {
   businessName: string;
   businessCity?: string;
+  portalRole?: "business" | "employer";
 }
 
 export function BusinessNav({
   businessName,
   businessCity = "Port Harcourt",
+  portalRole = "business",
 }: BusinessNavProps) {
   const pathname = usePathname();
+  const isEmployer = portalRole === "employer" || pathname?.startsWith("/business/jobs");
 
-  const links = [
-    { href: "/business", label: "Business Profile & Deals", icon: "🏢" },
-    { href: "/business/jobs", label: "Job Openings & Applicants", icon: "💼" },
-    { href: "/post-a-need", label: "Book a Repair Pro", icon: "🔧" },
-    { href: "/business-hub", label: "Public Directory", icon: "🌍" },
-  ];
+  const links = isEmployer
+    ? [
+        { href: "/business/jobs", label: "Job Openings & Applicants", icon: "💼" },
+        { href: "/jobs/post", label: "Post a Vacancy", icon: "➕" },
+        { href: "/business/jobs#get-verified", label: "Get Verified", icon: "✓" },
+        { href: "/jobs", label: "Public Jobs Board", icon: "🌍" },
+      ]
+    : [
+        { href: "/business", label: "Business Profile & Deals", icon: "🏢" },
+        { href: "/business#get-verified", label: "Get Verified", icon: "✓" },
+        { href: "/post-a-need", label: "Book a Repair Pro", icon: "🔧" },
+        { href: "/business-hub", label: "Public Directory", icon: "🌍" },
+      ];
+
+  const portalHome = isEmployer ? "/business/jobs" : "/business";
 
   return (
     <header className="border-b border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] sticky top-0 z-30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-18 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/business" className="flex items-center gap-3 min-w-0">
+            <Link href={portalHome} className="flex items-center gap-3 min-w-0">
               <EasyLifeLogo theme="light" size="sm" />
               <div className="hidden sm:block border-l border-[#E6E0D8] dark:border-[#2E343B] pl-3 min-w-0">
                 <span className="font-bold text-[#E8590C] text-xs uppercase tracking-wider block">
-                  Business Hub Portal
+                  {isEmployer ? "Employer Portal" : "Business Hub Portal"}
                 </span>
                 <span className="text-sm text-[#4A525C] dark:text-[#C3C8CF] font-medium truncate block">
                   {businessName} • {businessCity}
@@ -46,7 +58,7 @@ export function BusinessNav({
           <div className="flex items-center gap-2.5 shrink-0">
             <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#E8F5ED] text-[#2E7D4F] border border-[#A3D9B5]">
               <span className="w-2 h-2 rounded-full bg-[#2E7D4F]"></span>
-              Business Hub Active
+              {isEmployer ? "Employer Portal Active" : "Business Hub Active"}
             </span>
             <RoleSwitcher variant="header" />
             <ThemeToggle compact />

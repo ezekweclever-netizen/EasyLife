@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/site/icons";
 import { ReportModal } from "@/components/directories/report-modal";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
 import type { DirectoryBusinessDetail } from "@/lib/supabase/directories";
 
 interface BusinessProfileClientProps {
@@ -59,20 +60,22 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
                   {business.business_category || business.industry || "Local Enterprise"}
                 </span>
 
-                {business.verification_status === "approved" && (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                    ✓ Verified EasyLife Business
-                  </span>
-                )}
-
                 <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                   {business.city}
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-                {business.name}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                  {business.name}
+                </h1>
+                <VerifiedBadge
+                  category="business"
+                  active={Boolean(business.paid_verified)}
+                  showLabel
+                  size="md"
+                />
+              </div>
 
               <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 <span className="flex items-center gap-1.5 font-medium">

@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProfessionalById, getServiceCategories } from "@/lib/supabase/customer";
+import { getActiveVerificationBadgeForUser } from "@/lib/verification/public-badges";
 import { PublicShell } from "@/components/site/public-shell";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -20,8 +24,10 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${pro.business_name || pro.display_name} — EasyLife Verified Professional`,
-    description: pro.headline || `Accredited field technician in ${pro.primary_city || "Nigeria"}. Book verified repairs with escrow protection.`,
+    title: `${pro.business_name || pro.display_name} — EasyLife Professional`,
+    description:
+      pro.headline ||
+      `Service professional in ${pro.primary_city || "Nigeria"} on EasyLife.`,
   };
 }
 
@@ -68,6 +74,7 @@ export default async function ProfessionalProfilePage({
   const displayName = pro.display_name || pro.business_name || "EasyLife Professional";
   const initial = displayName[0]?.toUpperCase() || "P";
   const city = pro.primary_city || "Port Harcourt";
+  const paidBadge = await getActiveVerificationBadgeForUser(pro.user_id, "professional");
 
   return (
     <PublicShell>
@@ -79,21 +86,16 @@ export default async function ProfessionalProfilePage({
                 {initial}
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-white">
                     {displayName}
                   </h1>
-                  {(pro.verification_status === "approved" || pro.verification_status === "verified") && (
-                    <span
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] border border-[#E6E0D8] dark:border-teal-800"
-                      title="Verified Identity, Qualifications & Clean Background Record"
-                    >
-                      <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                      </svg>
-                      Verified Pro
-                    </span>
-                  )}
+                  <VerifiedBadge
+                    category="professional"
+                    active={Boolean(paidBadge)}
+                    showLabel
+                    size="md"
+                  />
                 </div>
 
                 <p className="text-sm font-medium text-[#475569] dark:text-slate-300">

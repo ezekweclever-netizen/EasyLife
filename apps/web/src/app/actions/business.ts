@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import type { BusinessPromotionRow } from "@easylife/shared-types";
 
@@ -76,20 +77,18 @@ function makeSlug(text: string): string {
 export async function createBusinessAccountAction(
   formData: FormData
 ): Promise<BusinessActionResult> {
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    return { ok: false, message: "Please sign in before registering your business." };
-  }
-
-  // Enforce Admin-only role restriction
-  const adminCheck = await verifyAdminSession();
-  if (adminCheck.ok) {
+  // Enforce One Account = One Primary Role: only 'business' accounts may create a Business Hub account
+  const roleGuard = await requirePrimaryRole(["business"]);
+  if (!roleGuard.ok) {
     return {
       ok: false,
       message:
-        "Administrator accounts must hold the Admin role only and cannot register a Business account. Please use a separate non-admin account.",
+        roleGuard.reason === "unauthenticated"
+          ? "Please sign in with a Business account before registering your business."
+          : `Only Business accounts can register a Business Hub listing. Your account holds the "${roleGuard.role || "other"}" primary role.`,
     };
   }
+  const auth = { user: roleGuard.user, accessToken: roleGuard.accessToken };
 
   const config = getSupabasePublicConfig();
   if (!config) {

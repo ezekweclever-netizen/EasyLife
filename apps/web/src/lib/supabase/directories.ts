@@ -1,9 +1,14 @@
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import {
+  getActiveVerificationBadgeForUser,
+  getActiveVerificationBadgesByUserIds,
+} from "@/lib/verification/public-badges";
 import type { BusinessRow, BusinessPromotionRow } from "@easylife/shared-types";
 import type { MatchedProfessionalItem } from "@/lib/supabase/matching";
 
 export interface DirectoryBusinessItem extends BusinessRow {
   owner_name?: string;
+  paid_verified?: boolean;
 }
 
 export interface DirectoryBusinessDetail extends DirectoryBusinessItem {
@@ -49,7 +54,15 @@ export async function getDirectoryBusinesses(
   const path = `/rest/v1/businesses?${queryParams.toString()}&select=*`;
   const res = await supabaseFetch<DirectoryBusinessItem[]>(config, path);
 
-  return res.ok && Array.isArray(res.data) ? res.data : [];
+  if (!res.ok || !Array.isArray(res.data)) return [];
+  const badgeMap = await getActiveVerificationBadgesByUserIds(
+    res.data.map((b) => b.owner_id),
+    "business"
+  );
+  return res.data.map((b) => ({
+    ...b,
+    paid_verified: badgeMap.has(b.owner_id),
+  }));
 }
 
 /**
@@ -74,7 +87,15 @@ export async function getDispatchRiders(
     }
   );
 
-  return res.ok && Array.isArray(res.data) ? res.data : [];
+  if (!res.ok || !Array.isArray(res.data)) return [];
+  const badgeMap = await getActiveVerificationBadgesByUserIds(
+    res.data.map((p) => p.user_id),
+    "professional"
+  );
+  return res.data.map((p) => ({
+    ...p,
+    paid_verified: badgeMap.has(p.user_id),
+  }));
 }
 
 /**
@@ -102,7 +123,15 @@ export async function getPropertyServiceAgents(
     }
   );
 
-  return res.ok && Array.isArray(res.data) ? res.data : [];
+  if (!res.ok || !Array.isArray(res.data)) return [];
+  const badgeMap = await getActiveVerificationBadgesByUserIds(
+    res.data.map((p) => p.user_id),
+    "professional"
+  );
+  return res.data.map((p) => ({
+    ...p,
+    paid_verified: badgeMap.has(p.user_id),
+  }));
 }
 
 /**
@@ -134,17 +163,21 @@ export async function getBusinessBySlugOrId(
 
   const business = res.data[0];
 
-  // Fetch active promotions for this business
-  const promoRes = await supabaseFetch<BusinessPromotionRow[]>(
-    config,
-    `/rest/v1/business_promotions?business_id=eq.${business.id}&is_active=eq.true&moderation_status=eq.approved&order=created_at.desc&limit=5`
-  );
+  // Fetch active promotions and live paid verification badge concurrently
+  const [promoRes, paidBadge] = await Promise.all([
+    supabaseFetch<BusinessPromotionRow[]>(
+      config,
+      `/rest/v1/business_promotions?business_id=eq.${business.id}&is_active=eq.true&moderation_status=eq.approved&order=created_at.desc&limit=5`
+    ),
+    getActiveVerificationBadgeForUser(business.owner_id, "business"),
+  ]);
 
   const promotions =
     promoRes.ok && Array.isArray(promoRes.data) ? promoRes.data : [];
 
   return {
     ...business,
+    paid_verified: Boolean(paidBadge),
     promotions,
   };
 }

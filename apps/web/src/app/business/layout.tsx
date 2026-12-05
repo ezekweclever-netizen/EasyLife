@@ -1,8 +1,7 @@
 import React from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/auth/session";
-import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 
 export default async function BusinessLayout({
   children,
@@ -12,15 +11,13 @@ export default async function BusinessLayout({
   const headerList = await headers();
   const pathname = headerList.get("x-pathname") || "/business";
 
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    redirect(`/login?next=${encodeURIComponent(pathname)}`);
-  }
-
-  // Enforce Admin-only role restriction: Admin accounts cannot operate Business/Employer portals
-  const adminCheck = await verifyAdminSession();
-  if (adminCheck.ok) {
-    redirect("/admin");
+  // Enforce strict One Account = One Primary Role dashboard separation:
+  // - /business/jobs* -> Employer portal ('employer' primary role ONLY)
+  // - /business*      -> Business Hub portal ('business' primary role ONLY)
+  const requiredRole = pathname.startsWith("/business/jobs") ? "employer" : "business";
+  const guard = await requirePrimaryRole([requiredRole], pathname);
+  if (!guard.ok) {
+    redirect(guard.redirectPath);
   }
 
   return <>{children}</>;

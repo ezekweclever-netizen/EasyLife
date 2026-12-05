@@ -5,6 +5,8 @@ import { PublicShell } from "@/components/site/public-shell";
 import { getBusinessBySlugOrId } from "@/lib/supabase/directories";
 import { BusinessProfileClient } from "@/components/business-hub/business-profile-client";
 
+export const dynamic = "force-dynamic";
+
 interface BusinessDetailPageProps {
   params: Promise<{ id: string }>;
 }
@@ -23,7 +25,9 @@ export async function generateMetadata({
 
   return {
     title: `${business.name} — ${business.business_category || business.industry || "Local Enterprise"} in ${business.city} | EasyLife`,
-    description: business.description?.slice(0, 160) || `Verified business profile for ${business.name} in ${business.city}, Nigeria.`,
+    description:
+      business.description?.slice(0, 160) ||
+      `Business profile for ${business.name} in ${business.city}, Nigeria on EasyLife.`,
   };
 }
 

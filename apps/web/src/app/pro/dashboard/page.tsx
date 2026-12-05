@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,7 +10,9 @@ import {
   getProEarningsSummary,
   calculateProfileCompletion,
 } from "@/lib/supabase/pro";
+import { getUserVerificationSummary } from "@/lib/verification/verification-service";
 import { VerificationBanner } from "@/components/pro/verification-banner";
+import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
 import { ProfileCompletionMeter } from "@/components/pro/profile-completion-meter";
 import { PerformanceStats } from "@/components/pro/performance-stats";
 import { QuotationModal } from "@/components/pro/quotation-modal";
@@ -26,29 +28,41 @@ export default async function ProDashboardPage() {
     redirect("/login?next=/pro/dashboard");
   }
 
-  const profile = await getProfessionalProfile(auth.user.id, auth.accessToken);
+  const [profile, verificationSummary] = await Promise.all([
+    getProfessionalProfile(auth.user.id, auth.accessToken),
+    getUserVerificationSummary(auth.user.id),
+  ]);
 
-  // If user has not created a professional profile yet, show onboarding invitation
+  // If user has not created a professional profile yet, show onboarding invitation + Get Verified
   if (!profile) {
     return (
-      <div className="max-w-2xl mx-auto py-12 text-center">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-2xl">
-          🛠️
+      <div className="space-y-8">
+        <div className="max-w-2xl mx-auto py-8 text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-2xl">
+            🛠️
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            Complete Your Professional Profile
+          </h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+            You are signed in, but you haven&apos;t registered your business or technical trade on EasyLife yet.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/pro/register"
+              className="inline-flex items-center px-6 py-3 rounded-xl bg-[#E8590C] text-white text-sm font-bold hover:bg-[#C84A06] shadow-sm transition"
+            >
+              Start Professional Registration →
+            </Link>
+          </div>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Complete Your Professional Profile
-        </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-          You are signed in, but you haven&apos;t registered your business or technical trade on EasyLife yet.
-        </p>
-        <div className="mt-6">
-          <Link
-            href="/pro/register"
-            className="inline-flex items-center px-6 py-3 rounded-xl bg-[#E8590C] text-white text-sm font-bold hover:bg-[#E8590C] shadow-sm transition"
-          >
-            Start Professional Registration →
-          </Link>
-        </div>
+
+        <Suspense fallback={null}>
+          <GetVerifiedPanel
+            initialSummary={verificationSummary}
+            portalLabel="Professional Verification"
+          />
+        </Suspense>
       </div>
     );
   }
@@ -113,6 +127,14 @@ export default async function ProDashboardPage() {
         rejectionReason={profile.rejection_reason}
         submittedAt={profile.submitted_for_verification_at}
       />
+
+      {/* 2B. Paid Verification Programme — Get Verified */}
+      <Suspense fallback={null}>
+        <GetVerifiedPanel
+          initialSummary={verificationSummary}
+          portalLabel="Professional Verification"
+        />
+      </Suspense>
 
       {/* 3. Performance Statistics */}
       <PerformanceStats

@@ -2,7 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PublicShell } from "@/components/site/public-shell";
-import { getAuthenticatedUser } from "@/lib/auth/session";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { PostVacancyForm } from "@/components/jobs/post-vacancy-form";
 
 export const metadata: Metadata = {
@@ -12,9 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default async function PostJobPage() {
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    redirect(`/login?next=${encodeURIComponent("/jobs/post")}`);
+  // Enforce One Account = One Primary Role: only 'employer' accounts may post vacancies
+  const guard = await requirePrimaryRole(["employer"], "/jobs/post");
+  if (!guard.ok) {
+    redirect(guard.redirectPath);
   }
 
   return (

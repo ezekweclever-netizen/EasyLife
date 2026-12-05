@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { paystackService } from "@/lib/payments/paystack-service";
+import {
+  isVerificationReference,
+  processVerificationWebhookEvent,
+} from "@/lib/verification/verification-service";
 
 /**
  * Paystack Webhook Handler
- * 
+ *
  * Strict requirements:
  * 1. Validates HMAC SHA512 signature in 'x-paystack-signature' against raw request body
- * 2. Processes events idempotently via PaystackPaymentService
- * 3. Never trusts unverified or frontend payment confirmations
- * 4. Responds with 200 OK to acknowledge receipt
+ * 2. Routes paid verification events (`EL-VER-*` or `metadata.payment_purpose === 'paid_verification'`)
+ *    idempotently via processVerificationWebhookEvent (moves to under_review ONLY — never auto-approves!)
+ * 3. Routes standard booking payment events idempotently via PaystackPaymentService
+ * 4. Never trusts unverified or frontend payment confirmations
+ * 5. Responds with 200 OK to acknowledge receipt
  */
 export async function POST(req: NextRequest) {
   try {
@@ -41,14 +47,33 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Process event idempotently
+    const reference: string | undefined = payload?.data?.reference;
+    const purpose: string | undefined = payload?.data?.metadata?.payment_purpose;
+
+    if (isVerificationReference(reference) || purpose === "paid_verification") {
+      const result = await processVerificationWebhookEvent(payload);
+      return NextResponse.json(
+        {
+          received: true,
+          domain: "paid_verification",
+          event: payload.event,
+          reference,
+          status: result.status,
+          idempotent: Boolean(result.idempotent),
+        },
+        { status: 200 }
+      );
+    }
+
+    // Standard booking payment event processing
     const result = await paystackService.processWebhookEvent(payload);
 
     return NextResponse.json(
       {
         received: true,
+        domain: "booking_payment",
         event: payload.event,
-        reference: payload.data?.reference,
+        reference,
         status: result.status,
       },
       { status: 200 }

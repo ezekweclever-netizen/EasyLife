@@ -134,26 +134,12 @@ export async function ensureOAuthUserProfile(
       safeRole !== "customer" &&
       existingProfile.primary_role === "customer"
     ) {
+      // Updating profiles.primary_role via service_role atomically synchronizes
+      // user_roles to the single authoritative primary role via DB trigger.
       await supabaseAdminFetch(`/rest/v1/profiles?id=eq.${user.id}`, {
         method: "PATCH",
         body: { primary_role: safeRole },
       });
-
-      await supabaseAdminFetch("/rest/v1/user_roles", {
-        method: "POST",
-        headers: { Prefer: "resolution=ignore-duplicates" },
-        body: {
-          user_id: user.id,
-          role: safeRole,
-          is_active: true,
-        },
-      });
-
-      // Remove the premature trigger-assigned 'customer' role on this brand-new non-customer signup
-      await supabaseAdminFetch(
-        `/rest/v1/user_roles?user_id=eq.${user.id}&role=eq.customer`,
-        { method: "DELETE" }
-      );
 
       if (safeRole === "employer") {
         await ensureEmployerProfileRow({

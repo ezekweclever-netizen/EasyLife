@@ -26,6 +26,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/users", label: "User Accounts", icon: "👥" },
       { href: "/admin/professionals", label: "Professionals", icon: "👷" },
+      { href: "/admin/paid-verifications", label: "Paid Verification", icon: "✓" },
       { href: "/admin/verifications", label: "ID Verifications", icon: "🛡️" },
       { href: "/admin/jobs", label: "Jobs & Vacancies", icon: "💼" },
       { href: "/admin/businesses", label: "Businesses", icon: "🏢" },

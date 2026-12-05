@@ -7,6 +7,8 @@ import { getCustomerProfile } from "@/lib/supabase/customer";
 import { getJobVacancyBySlugOrId } from "@/app/actions/jobs";
 import { JobDetailClient } from "@/components/jobs/job-detail-client";
 
+export const dynamic = "force-dynamic";
+
 interface JobDetailPageProps {
   params: Promise<{ id: string }>;
 }

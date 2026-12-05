@@ -66,6 +66,7 @@ export function ProHeader({
     { label: "Quotations", href: "/pro/quotations", icon: "file-text" },
     { label: "Messages", href: "/pro/messages", icon: "message-square" },
     { label: "Earnings", href: "/pro/earnings", icon: "wallet" },
+    { label: "Get Verified", href: "/pro/dashboard#get-verified", icon: "shield" },
     { label: "Profile", href: "/pro/profile", icon: "user" },
   ];
 

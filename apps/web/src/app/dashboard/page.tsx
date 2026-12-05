@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/auth/session";
-import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import {
   getCustomerProfile,
   getServiceCategories,
@@ -11,6 +10,8 @@ import {
 } from "@/lib/supabase/customer";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { WhatsAppFloatingButton } from "@/components/ui/whatsapp-floating-button";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
 import { getSimpleBookingStatus } from "@/lib/catalogue-display";
 
 export const metadata = {
@@ -29,16 +30,12 @@ export default async function CustomerDashboardPage({
 }: {
   searchParams: Promise<{ city?: string; q?: string }>;
 }) {
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    redirect("/login?next=/dashboard");
+  // Enforce One Account = One Primary Role: only 'customer' accounts may use /dashboard
+  const guard = await requirePrimaryRole(["customer"], "/dashboard");
+  if (!guard.ok) {
+    redirect(guard.redirectPath);
   }
-
-  // Enforce Admin-only role restriction: Admin accounts use /admin exclusively
-  const adminCheck = await verifyAdminSession();
-  if (adminCheck.ok) {
-    redirect("/admin");
-  }
+  const auth = { user: guard.user, accessToken: guard.accessToken };
 
   const resolvedParams = await searchParams;
   const requestedCity = resolvedParams.city?.trim() || "";
@@ -57,6 +54,10 @@ export default async function CustomerDashboardPage({
   const currentCity = requestedCity || profile?.city || "Port Harcourt";
   const recommendedPros =
     preloadedPros ?? (await getDiscoverableProfessionals({ city: currentCity, limit: 6 }));
+  const recommendedProBadges = await getActiveVerificationBadgesByUserIds(
+    recommendedPros.map((p) => p.user_id),
+    "professional"
+  );
 
   const activeBookings = bookings.filter((b) =>
     ["open", "matched", "quoted", "accepted", "scheduled", "in_progress"].includes(b.status)
@@ -364,13 +365,10 @@ export default async function CustomerDashboardPage({
                         <h3 className="font-bold text-base text-[#1F2328] dark:text-white truncate">
                           {pro.business_name || pro.display_name}
                         </h3>
-                        {(pro.verification_status === "approved" || pro.verification_status === "verified") && (
-                          <span className="text-[#E8590C] dark:text-[#F06A1F]" title="Verified Professional">
-                            <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                            </svg>
-                          </span>
-                        )}
+                        <VerifiedBadge
+                          category="professional"
+                          active={recommendedProBadges.has(pro.user_id)}
+                        />
                       </div>
                       <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
                         {pro.headline || (pro.years_of_experience ? `${pro.years_of_experience}+ years of verified field service` : "Verified EasyLife Service Professional")}

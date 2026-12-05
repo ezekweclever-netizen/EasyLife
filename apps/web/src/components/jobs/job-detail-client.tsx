@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/site/icons";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { ApplyJobModal } from "./apply-job-modal";
 import type { JobVacancyRow } from "@easylife/shared-types";
 
@@ -60,12 +61,18 @@ export function JobDetailClient({ vacancy, currentUser }: JobDetailClientProps) 
               {vacancy.title}
             </h1>
 
-            <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
-              Hiring Organization:{" "}
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400">
+              <span>Hiring Organization:</span>
               <span className="text-[#E8590C] font-bold">
-                {(vacancy as any).company_name || "Verified EasyLife Partner Employer"}
+                {(vacancy as any).company_name || "EasyLife Partner Employer"}
               </span>
-            </p>
+              <VerifiedBadge
+                category="employer"
+                active={Boolean((vacancy as any).employer_paid_verified)}
+                showLabel
+                size="sm"
+              />
+            </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
               <span className="flex items-center gap-1.5 font-medium">

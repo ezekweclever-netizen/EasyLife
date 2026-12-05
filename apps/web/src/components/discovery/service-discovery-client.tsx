@@ -9,6 +9,7 @@ import type {
 } from "@easylife/shared-types";
 import type { OperatingNeighbourhood, MatchedProfessionalItem } from "@/lib/supabase/matching";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
 
 export interface DiscoveryUnavailableNotice {
   kind: "service" | "category" | "subcategory";
@@ -842,13 +843,10 @@ export function ServiceDiscoveryClient({
                       <h3 className="font-bold text-sm text-[#1F2328] dark:text-[#FAF7F3] truncate">
                         {pro.business_name}
                       </h3>
-                      {pro.is_verified && (
-                        <span className="text-[#E8590C] shrink-0" title="Verified Professional">
-                          <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                          </svg>
-                        </span>
-                      )}
+                      <VerifiedBadge
+                        category="professional"
+                        active={Boolean(pro.paid_verified)}
+                      />
                     </div>
 
                     <p className="text-[11px] text-[#4A525C] dark:text-[#C3C8CF] truncate mt-0.5">

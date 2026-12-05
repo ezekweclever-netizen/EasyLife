@@ -58,11 +58,40 @@ export function isActorEmployer(actor: AuthenticatedActor): boolean {
   return (
     actor.isActive &&
     !actor.isSuspended &&
-    (actor.primaryRole === "employer" ||
-      actor.roles.includes("employer") ||
-      actor.primaryRole === "business" ||
-      actor.roles.includes("business"))
+    actor.primaryRole === "employer"
   );
+}
+
+/**
+ * Enforces One Account = One Primary Role across customer, professional,
+ * business, employer, and admin primary roles.
+ */
+export function validateSinglePrimaryRole(
+  primaryRole: UserRole,
+  roles: readonly UserRole[]
+): AuthorizationDecision {
+  const PRIMARY_SET = new Set<UserRole>([
+    "customer",
+    "professional",
+    "business",
+    "employer",
+    "admin",
+  ]);
+  if (!PRIMARY_SET.has(primaryRole)) {
+    return {
+      allowed: false,
+      reason: `INVALID_PRIMARY_ROLE: "${primaryRole}" is not an authorised primary account role.`,
+    };
+  }
+  const activePrimaryRoles = Array.from(new Set(roles.filter((r) => PRIMARY_SET.has(r))));
+  const conflicting = activePrimaryRoles.filter((r) => r !== primaryRole);
+  if (conflicting.length > 0) {
+    return {
+      allowed: false,
+      reason: `ONE_PRIMARY_ROLE_ONLY: Account holds primary_role "${primaryRole}" and cannot simultaneously hold "${conflicting.join(", ")}".`,
+    };
+  }
+  return { allowed: true, reason: "Single authoritative primary role verified." };
 }
 
 /**

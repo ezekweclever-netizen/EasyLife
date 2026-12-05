@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
 import type { ServiceCategoryItem } from "@/lib/supabase/customer";
 import type { ProfessionalDiscoverySort } from "@easylife/shared-types";
 
@@ -26,6 +27,7 @@ export interface MatchedProfessionalItem {
   years_of_experience: number;
   verification_status: string;
   is_verified: boolean;
+  paid_verified?: boolean;
   is_available: boolean;
   is_schedule_available: boolean;
   average_rating: number;
@@ -198,9 +200,19 @@ export async function searchAndMatchProfessionalsPaginated(
       ? Number(res.data[0].total_count)
       : 0;
 
+  const badgeMap = await getActiveVerificationBadgesByUserIds(
+    res.data.map((p) => p.user_id),
+    "professional"
+  );
+
+  const enrichedItems = res.data.map((p) => ({
+    ...p,
+    paid_verified: badgeMap.has(p.user_id),
+  }));
+
   return {
-    items: res.data,
-    totalCount: Number.isFinite(totalCount) ? totalCount : res.data.length,
+    items: enrichedItems,
+    totalCount: Number.isFinite(totalCount) ? totalCount : enrichedItems.length,
     limit,
     offset,
     hasError: false,

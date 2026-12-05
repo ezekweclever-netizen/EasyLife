@@ -11,6 +11,8 @@ import { BusinessDirectoryClient } from "@/components/directories/business-clien
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Business Hub & Verified Local Directory — EasyLife Nigeria",
   description:

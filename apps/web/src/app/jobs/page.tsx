@@ -6,8 +6,12 @@ import { PublicShell } from "@/components/site/public-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import type { JobVacancyRow } from "@easylife/shared-types";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Jobs & Opportunities — Skilled Trades, Gigs & Employment | EasyLife Nigeria",
@@ -58,10 +62,12 @@ export default async function JobsOpportunitiesPage({
     await searchParams;
 
   // Query live approved vacancies from Supabase (no hardcoded placeholder jobs)
-  let vacancies: Array<JobVacancyRow & { company_name?: string }> = [];
+  let vacancies: Array<
+    JobVacancyRow & { company_name?: string; employer_paid_verified?: boolean }
+  > = [];
   try {
     let queryPath =
-      "/rest/v1/job_vacancies?select=*,business:businesses(id,name,slug),employer:employer_profiles(id,company_name,slug)&status=eq.open&moderation_status=eq.approved&order=created_at.desc&limit=30";
+      "/rest/v1/job_vacancies?select=*,business:businesses(id,name,slug),employer:employer_profiles(id,user_id,company_name,slug)&status=eq.open&moderation_status=eq.approved&order=created_at.desc&limit=30";
 
     if (city !== "All") {
       queryPath += `&city=ilike.*${encodeURIComponent(city)}*`;
@@ -84,27 +90,40 @@ export default async function JobsOpportunitiesPage({
         JobVacancyRow & {
           company_name?: string;
           business?: { id: string; name: string; slug: string } | null;
-          employer?: { id: string; company_name: string; slug: string } | null;
+          employer?: { id: string; user_id?: string | null; company_name: string; slug: string } | null;
         }
       >
     >(queryPath);
 
     if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
-      vacancies = res.data.map((item) => ({
-        ...item,
-        company_name:
-          item.employer?.company_name ||
-          item.business?.name ||
-          item.company_name ||
-          "Verified EasyLife Partner Employer",
-      }));
+      const employerUserIds = res.data.map(
+        (item) => item.employer?.user_id || item.posted_by
+      );
+      const employerBadges = await getActiveVerificationBadgesByUserIds(
+        employerUserIds,
+        "employer"
+      );
+
+      vacancies = res.data.map((item) => {
+        const ownerUid = item.employer?.user_id || item.posted_by;
+        return {
+          ...item,
+          company_name:
+            item.employer?.company_name ||
+            item.business?.name ||
+            item.company_name ||
+            "EasyLife Partner Employer",
+          employer_paid_verified: Boolean(ownerUid && employerBadges.has(ownerUid)),
+        };
+      });
     }
   } catch (err) {
     console.warn("Could not fetch vacancies from DB:", err);
   }
 
-  const displayList: Array<Partial<JobVacancyRow> & { company_name?: string }> =
-    vacancies;
+  const displayList: Array<
+    Partial<JobVacancyRow> & { company_name?: string; employer_paid_verified?: boolean }
+  > = vacancies;
 
   return (
     <PublicShell>
@@ -302,8 +321,12 @@ export default async function JobsOpportunitiesPage({
                               {job.title}
                             </Link>
                           </h3>
-                          <p className="text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">
-                            {job.company_name || "Verified EasyLife Partner Employer"}
+                          <p className="text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] mt-0.5 flex items-center gap-1.5">
+                            <span>{job.company_name || "EasyLife Partner Employer"}</span>
+                            <VerifiedBadge
+                              category="employer"
+                              active={Boolean(job.employer_paid_verified)}
+                            />
                           </p>
                         </div>
 

@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
+import { getActiveVerificationBadgeForUser } from "@/lib/verification/public-badges";
 import { isValidEmail, normaliseNigerianPhone } from "@/lib/validation/forms";
 import type {
   JobVacancyRow,
@@ -36,7 +38,21 @@ export interface JobVacancyFormState {
  */
 export async function getJobVacancyBySlugOrId(
   slugOrId: string
-): Promise<(JobVacancyRow & { company_name?: string; business?: { id: string; name: string; slug: string; city?: string } | null; employer?: { id: string; company_name: string; slug: string; city?: string } | null }) | null> {
+): Promise<
+  | (JobVacancyRow & {
+      company_name?: string;
+      employer_paid_verified?: boolean;
+      business?: { id: string; name: string; slug: string; city?: string } | null;
+      employer?: {
+        id: string;
+        user_id?: string | null;
+        company_name: string;
+        slug: string;
+        city?: string;
+      } | null;
+    })
+  | null
+> {
   const config = getSupabasePublicConfig();
   if (!config) return null;
 
@@ -46,19 +62,38 @@ export async function getJobVacancyBySlugOrId(
     );
 
   const filter = isUuid ? `id=eq.${slugOrId}` : `slug=eq.${encodeURIComponent(slugOrId)}`;
-  const res = await supabaseFetch<Array<JobVacancyRow & { business?: { id: string; name: string; slug: string; city?: string } | null; employer?: { id: string; company_name: string; slug: string; city?: string } | null }>>(
+  const res = await supabaseFetch<
+    Array<
+      JobVacancyRow & {
+        business?: { id: string; name: string; slug: string; city?: string } | null;
+        employer?: {
+          id: string;
+          user_id?: string | null;
+          company_name: string;
+          slug: string;
+          city?: string;
+        } | null;
+      }
+    >
+  >(
     config,
-    `/rest/v1/job_vacancies?${filter}&select=*,business:businesses(id,name,slug,city),employer:employer_profiles(id,company_name,slug,city)&limit=1`
+    `/rest/v1/job_vacancies?${filter}&select=*,business:businesses(id,name,slug,city),employer:employer_profiles(id,user_id,company_name,slug,city)&limit=1`
   );
 
   if (res.ok && Array.isArray(res.data) && res.data[0]) {
     const item = res.data[0];
+    const employerOwnerUid = item.employer?.user_id || item.posted_by || null;
+    const paidBadge = employerOwnerUid
+      ? await getActiveVerificationBadgeForUser(employerOwnerUid, "employer")
+      : null;
+
     return {
       ...item,
       company_name:
         item.employer?.company_name ||
         item.business?.name ||
-        "Verified EasyLife Partner Employer",
+        "EasyLife Partner Employer",
+      employer_paid_verified: Boolean(paidBadge),
     };
   }
   return null;
@@ -299,23 +334,18 @@ export async function createJobVacancyAction(
   _prevState: JobVacancyFormState,
   formData: FormData
 ): Promise<JobVacancyFormState> {
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    return {
-      status: "error",
-      message: "Please log in to your employer or business account to post a vacancy.",
-    };
-  }
-
-  // Enforce Admin-only role restriction: Admin accounts cannot operate as Employers
-  const adminCheck = await verifyAdminSession();
-  if (adminCheck.ok) {
+  // Enforce One Account = One Primary Role: only 'employer' accounts may post job vacancies
+  const roleGuard = await requirePrimaryRole(["employer"]);
+  if (!roleGuard.ok) {
     return {
       status: "error",
       message:
-        "Administrator accounts have the Admin role only and cannot post employer vacancies. Please use a separate Employer or Business account.",
+        roleGuard.reason === "unauthenticated"
+          ? "Please log in to your Employer account to post a vacancy."
+          : `Only Employer accounts can post job vacancies. Your account holds the "${roleGuard.role || "other"}" primary role.`,
     };
   }
+  const auth = { user: roleGuard.user, accessToken: roleGuard.accessToken };
 
   const companyName = String(formData.get("companyName") || "").trim();
   const title = String(formData.get("title") || "").trim();

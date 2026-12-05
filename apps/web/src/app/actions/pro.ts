@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { storageService } from "@/lib/storage/storage-service";
 import type { DocumentType } from "@/lib/supabase/pro";
@@ -88,23 +89,18 @@ export async function registerProfessionalAction(
   _prevState: ProFormState,
   formData: FormData
 ): Promise<ProFormState> {
-  const auth = await getAuthenticatedUser();
-  if (!auth) {
-    return {
-      status: "error",
-      message: "Please sign in or create an EasyLife user account before completing professional onboarding.",
-    };
-  }
-
-  // Enforce Admin-only role restriction
-  const adminCheck = await verifyAdminSession();
-  if (adminCheck.ok) {
+  // Enforce One Account = One Primary Role: only 'professional' accounts may register a Professional profile
+  const roleGuard = await requirePrimaryRole(["professional"]);
+  if (!roleGuard.ok) {
     return {
       status: "error",
       message:
-        "Administrator accounts must hold the Admin role only and cannot register as a Professional. Please create a separate non-admin account.",
+        roleGuard.reason === "unauthenticated"
+          ? "Please sign in or create a Professional EasyLife account before completing professional onboarding."
+          : `Only Professional accounts can register a professional profile. Your account holds the "${roleGuard.role || "other"}" primary role.`,
     };
   }
+  const auth = { user: roleGuard.user, accessToken: roleGuard.accessToken };
 
   const config = getSupabasePublicConfig();
   if (!config) {

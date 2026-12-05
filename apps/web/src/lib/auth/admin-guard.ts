@@ -88,7 +88,8 @@ export async function verifyAdminSession(): Promise<AdminCheckResult | AdminChec
 }
 
 /**
- * Determines the primary destination route for an authenticated user based on their role.
+ * Determines the primary destination route for an authenticated user strictly
+ * from their single authoritative `profiles.primary_role`.
  */
 export async function resolveUserDashboardPath(
   userId: string,
@@ -96,21 +97,16 @@ export async function resolveUserDashboardPath(
 ): Promise<string> {
   const config = getSupabasePublicConfig();
 
-  // Check authoritative profile & user_roles concurrently
-  const [profileRes, rolesRes] = await Promise.all([
+  const profileRes =
     config && accessToken
-      ? supabaseFetch<Array<{ primary_role: string | null }>>(
+      ? await supabaseFetch<Array<{ primary_role: string | null }>>(
           config,
           `/rest/v1/profiles?id=eq.${userId}&limit=1&select=primary_role`,
           { accessToken }
         )
-      : supabaseAdminFetch<Array<{ primary_role: string | null }>>(
+      : await supabaseAdminFetch<Array<{ primary_role: string | null }>>(
           `/rest/v1/profiles?id=eq.${userId}&limit=1&select=primary_role`
-        ),
-    supabaseAdminFetch<Array<{ role: string }>>(
-      `/rest/v1/user_roles?user_id=eq.${userId}&is_active=eq.true&revoked_at=is.null&select=role`
-    ),
-  ]);
+        );
 
   const primaryRole =
     profileRes.ok && Array.isArray(profileRes.data) && profileRes.data[0]?.primary_role
@@ -121,15 +117,6 @@ export async function resolveUserDashboardPath(
   if (primaryRole === "professional") return "/pro/dashboard";
   if (primaryRole === "employer") return "/business/jobs";
   if (primaryRole === "business") return "/business";
-
-  // Secondary check in user_roles in case elevated role was added alongside customer
-  if (rolesRes.ok && Array.isArray(rolesRes.data)) {
-    const roles = rolesRes.data.map((r) => r.role);
-    if (roles.includes("admin") || roles.includes("moderator")) return "/admin";
-    if (roles.includes("professional")) return "/pro/dashboard";
-    if (roles.includes("business")) return "/business";
-    if (roles.includes("employer")) return "/business/jobs";
-  }
 
   return "/dashboard";
 }
