@@ -66,7 +66,7 @@ function generatePaymentReference(category: VerificationCategory): string {
 }
 
 function dashboardVerificationAnchor(category: VerificationCategory): string {
-  if (category === "professional") return "/pro/dashboard#get-verified";
+  if (category === "professional") return "/pro/profile?tab=verification#get-verified";
   if (category === "business") return "/business#get-verified";
   return "/business/jobs#get-verified";
 }

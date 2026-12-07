@@ -1,5 +1,6 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
@@ -12,33 +13,71 @@ import {
   getServiceCategories,
 } from "@/lib/supabase/customer";
 import { getOperatingNeighbourhoods } from "@/lib/supabase/matching";
-import { DocumentUploadCard } from "@/components/pro/document-upload-card";
-import { VerificationBanner } from "@/components/pro/verification-banner";
-import { ProProfileEditor } from "@/components/pro/pro-profile-editor";
-import { ProServicesManager } from "@/components/pro/pro-services-manager";
-import { ProLocationsAvailabilityManager } from "@/components/pro/pro-locations-availability-manager";
+import { getUserVerificationSummary } from "@/lib/verification/verification-service";
+import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
+import { ProProfileHub } from "@/components/pro/pro-profile-hub";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Professional Profile & Verification — EasyLife Pro",
-  description: "Manage your trade profile, service offerings, approved locations, working hours, and verification documents.",
+  title: "Profile & Settings — EasyLife Professional",
+  description: "Manage your photos, professional details, services, locations, availability, and verification.",
 };
 
-export default async function ProProfilePage() {
+interface ProProfilePageProps {
+  searchParams: Promise<{ tab?: string; verification_ref?: string; reference?: string; trxref?: string }>;
+}
+
+export default async function ProProfilePage({ searchParams }: ProProfilePageProps) {
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/pro/profile");
   }
 
-  const [profile, categories, catalogueTree, neighbourhoods] = await Promise.all([
+  const params = await searchParams;
+  const hasVerificationCallback = Boolean(
+    params?.verification_ref || params?.reference || params?.trxref
+  );
+
+  const [profile, verificationSummary] = await Promise.all([
     getProfessionalProfile(auth.user.id, auth.accessToken),
+    getUserVerificationSummary(auth.user.id),
+  ]);
+
+  // If no professional profile yet, still allow accessing Paid Verification + quick onboarding CTA
+  if (!profile) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-5">
+        <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 text-center space-y-3">
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            Complete Your Professional Profile
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Finish registration to manage your photos, services, and service locations.
+          </p>
+          <Link
+            href="/pro/register"
+            className="inline-flex items-center justify-center min-h-[46px] px-5 rounded-2xl bg-[#E8590C] text-white text-sm font-bold"
+          >
+            Complete Setup →
+          </Link>
+        </div>
+
+        <Suspense fallback={null}>
+          <GetVerifiedPanel
+            initialSummary={verificationSummary}
+            portalLabel="Professional Verification"
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  const [categories, catalogueTree, neighbourhoods] = await Promise.all([
     getServiceCategories(),
     getServiceCatalogueTree(false, auth.accessToken),
     getOperatingNeighbourhoods(),
   ]);
-
-  if (!profile) {
-    redirect("/pro/register");
-  }
 
   const catalogueServiceIds = (profile.services || [])
     .map((s) => s.service_id)
@@ -52,58 +91,24 @@ export default async function ProProfilePage() {
 
   const checklist = buildProviderRequiredDocumentChecklist(profile);
 
+  const validTabs = ["details", "services", "locations", "verification"] as const;
+  const requestedTab = params?.tab;
+  const initialTab = hasVerificationCallback
+    ? "verification"
+    : validTabs.includes(requestedTab as (typeof validTabs)[number])
+    ? (requestedTab as (typeof validTabs)[number])
+    : "details";
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      {/* Page Title */}
-      <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-[#E8590C]">
-          Account &amp; Vetting
-        </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-          Professional Profile &amp; Verification
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Manage your business details, service offerings and qualifications, approved service locations, weekly schedule, and KYC credentials.
-        </p>
-      </div>
-
-      {/* Verification Status Banner */}
-      <VerificationBanner
-        status={profile.verification_status}
-        rejectionReason={profile.rejection_reason}
-        submittedAt={profile.submitted_for_verification_at}
-      />
-
-      {/* Section 1: Editable Business Details & Availability Switch */}
-      <ProProfileEditor profile={profile} />
-
-      {/* Section 2: Service Offerings, Qualifications & Eligibility */}
-      <ProServicesManager
-        professionalId={profile.id}
-        services={profile.services || []}
-        categories={categories}
-        catalogueTree={catalogueTree}
-        eligibilities={eligibilities}
-        defaultYearsExperience={profile.years_of_experience}
-      />
-
-      {/* Section 3: Approved Service Locations & Weekly Working Hours */}
-      <ProLocationsAvailabilityManager
-        professionalId={profile.id}
-        primaryCity={profile.primary_city}
-        primaryState={profile.primary_state}
-        areas={profile.service_areas || []}
-        availability={profile.availability || []}
-        neighbourhoods={neighbourhoods}
-      />
-
-      {/* Section 4: Required Credentials Checklist & KYC Document Submission */}
-      <DocumentUploadCard
-        professionalId={profile.id}
-        verificationStatus={profile.verification_status}
-        existingDocuments={profile.documents || []}
-        checklist={checklist}
-      />
-    </div>
+    <ProProfileHub
+      profile={profile}
+      categories={categories}
+      catalogueTree={catalogueTree}
+      neighbourhoods={neighbourhoods}
+      eligibilities={eligibilities}
+      checklist={checklist}
+      verificationSummary={verificationSummary}
+      initialTab={initialTab}
+    />
   );
 }

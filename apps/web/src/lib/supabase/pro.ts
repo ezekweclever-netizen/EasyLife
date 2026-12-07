@@ -55,6 +55,7 @@ export interface ProfessionalProfile {
   email?: string;
   phone?: string | null;
   avatar_url?: string | null;
+  cover_image_url?: string | null;
   services?: ProfessionalServiceItem[];
   service_areas?: ProfessionalAreaItem[];
   availability?: ProfessionalAvailabilityItem[];
@@ -213,11 +214,27 @@ export interface ProJobRequestItem {
   is_assigned_to_pro?: boolean;
 }
 
+export interface ProWithdrawalItem {
+  id: string;
+  reference_code: string;
+  amount_kobo: number;
+  currency_code: string;
+  bank_name: string;
+  account_name: string;
+  account_number_masked: string;
+  status: "pending" | "processing" | "completed" | "rejected";
+  notes: string | null;
+  processed_at: string | null;
+  created_at: string;
+}
+
 export interface ProEarningsSummary {
   wallet_balance_kobo: number;
   in_escrow_kobo: number;
   total_earned_kobo: number;
   total_platform_fees_kobo: number;
+  withdrawn_kobo: number;
+  pending_withdrawals_kobo: number;
   completed_jobs_count: number;
   pending_quotations_count: number;
   transactions: Array<{
@@ -231,6 +248,7 @@ export interface ProEarningsSummary {
     net_kobo: number;
     status: "paid_to_wallet" | "in_escrow" | "pending_customer_signoff";
   }>;
+  withdrawals: ProWithdrawalItem[];
 }
 
 /**
@@ -664,20 +682,31 @@ export async function getProEarningsSummary(
       in_escrow_kobo: 0,
       total_earned_kobo: 0,
       total_platform_fees_kobo: 0,
+      withdrawn_kobo: 0,
+      pending_withdrawals_kobo: 0,
       completed_jobs_count: 0,
       pending_quotations_count: 0,
       transactions: [],
+      withdrawals: [],
     };
   }
 
-  // Fetch all bookings assigned to this pro
-  const res = await supabaseFetch<any[]>(
-    config,
-    `/rest/v1/bookings?professional_id=eq.${proId}&select=id,reference_code,title,city,lga_or_district,status,agreed_amount_kobo,created_at&order=created_at.desc`,
-    { accessToken }
-  );
+  // Fetch all bookings assigned to this pro and withdrawal history concurrently
+  const [res, withdrawalsRes] = await Promise.all([
+    supabaseFetch<any[]>(
+      config,
+      `/rest/v1/bookings?professional_id=eq.${proId}&select=id,reference_code,title,city,lga_or_district,status,agreed_amount_kobo,created_at&order=created_at.desc`,
+      { accessToken }
+    ),
+    supabaseFetch<ProWithdrawalItem[]>(
+      config,
+      `/rest/v1/professional_withdrawals?professional_id=eq.${proId}&select=*&order=created_at.desc&limit=50`,
+      { accessToken }
+    ),
+  ]);
 
   const bookings = res.ok && Array.isArray(res.data) ? res.data : [];
+  const withdrawals = withdrawalsRes.ok && Array.isArray(withdrawalsRes.data) ? withdrawalsRes.data : [];
 
   let completedJobsCount = 0;
   let totalEarnedKobo = 0;
@@ -738,17 +767,28 @@ export async function getProEarningsSummary(
     }
   }
 
-  // Available balance is completed net earnings
-  const walletBalanceKobo = totalEarnedKobo;
+  let withdrawnKobo = 0;
+  let pendingWithdrawalsKobo = 0;
+  for (const w of withdrawals) {
+    const amt = Number(w.amount_kobo || 0);
+    if (w.status === "completed") withdrawnKobo += amt;
+    else if (w.status === "pending" || w.status === "processing") pendingWithdrawalsKobo += amt;
+  }
+
+  // Available balance = completed net earnings minus completed/pending withdrawals
+  const walletBalanceKobo = Math.max(0, totalEarnedKobo - withdrawnKobo - pendingWithdrawalsKobo);
 
   return {
     wallet_balance_kobo: walletBalanceKobo,
     in_escrow_kobo: inEscrowKobo,
     total_earned_kobo: totalEarnedKobo,
     total_platform_fees_kobo: totalPlatformFeesKobo,
+    withdrawn_kobo: withdrawnKobo,
+    pending_withdrawals_kobo: pendingWithdrawalsKobo,
     completed_jobs_count: completedJobsCount,
     pending_quotations_count: 0,
     transactions,
+    withdrawals,
   };
 }
 

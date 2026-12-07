@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
@@ -8,12 +9,18 @@ import {
 } from "@/lib/supabase/pro";
 import { ProJobsManager } from "@/components/pro/pro-jobs-manager";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  title: "Service Requests & Job Management — EasyLife Pro",
-  description: "Browse verified service requests, submit quotations, and manage jobs.",
+  title: "Jobs — EasyLife Professional",
+  description: "View available job requests and active work.",
 };
 
-export default async function ProJobsPage() {
+interface ProJobsPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function ProJobsPage({ searchParams }: ProJobsPageProps) {
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/pro/jobs");
@@ -24,7 +31,10 @@ export default async function ProJobsPage() {
     redirect("/pro/register");
   }
 
-  const [openRequests, activeJobs, completedJobs] = await Promise.all([
+  const params = await searchParams;
+  const defaultTab = params?.tab === "active" ? "active" : "requests";
+
+  const [openRequests, activeJobs] = await Promise.all([
     getEligibleJobRequests(
       { city: profile.primary_city, proId: profile.id, statusFilter: "open" },
       auth.accessToken
@@ -33,32 +43,34 @@ export default async function ProJobsPage() {
       { proId: profile.id, statusFilter: "active" },
       auth.accessToken
     ),
-    getEligibleJobRequests(
-      { proId: profile.id, statusFilter: "completed" },
-      auth.accessToken
-    ),
   ]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-[#E8590C]">
-          Job Dispatch &amp; Operations
-        </span>
-        <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
-          Service Requests &amp; Active Jobs
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Review legitimate customer repair requests, prepare itemized quotations, update appointments, and request completion sign-off.
-        </p>
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Jobs &amp; Requests
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Respond to requests and manage active jobs.
+          </p>
+        </div>
+
+        <Link
+          href="/pro/quotations"
+          className="px-3.5 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#E8590C] transition-colors shrink-0"
+        >
+          My Quotes
+        </Link>
       </div>
 
       <ProJobsManager
         initialOpenRequests={openRequests}
         initialActiveJobs={activeJobs}
-        initialCompletedJobs={completedJobs}
         professionalId={profile.id}
         isVerified={profile.verification_status === "approved"}
+        defaultTab={defaultTab}
       />
     </div>
   );

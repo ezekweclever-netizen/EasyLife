@@ -1495,6 +1495,7 @@ export async function updateProJobStatusAction(formData: FormData): Promise<{ ok
 
   revalidatePath("/pro/dashboard");
   revalidatePath("/pro/jobs");
+  revalidatePath("/pro/bookings");
   revalidatePath(`/pro/jobs/${bookingId}`);
   revalidatePath(`/bookings/${bookingId}`);
 
@@ -1810,4 +1811,300 @@ export async function deleteProfessionalServiceAction(
   revalidatePath("/explore-services");
 
   return { ok: true, message: "Service removed from your active catalogue." };
+}
+
+/**
+ * Upload or replace a professional's profile cover photo.
+ */
+export async function uploadProCoverPhotoAction(
+  formData: FormData
+): Promise<{ ok: boolean; coverUrl?: string; error?: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, error: "Please sign in with your Professional account to upload a cover photo." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, error: "Database configuration unavailable." };
+  }
+
+  const professionalId = String(formData.get("professionalId") || "").trim();
+  const owner = await verifyOwnedProfessional(config, professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, error: "Professional profile not found." };
+  }
+
+  const file = formData.get("file") as File | null;
+  if (!file || typeof file === "string" || file.size === 0) {
+    return { ok: false, error: "Please choose an image file to upload." };
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    return { ok: false, error: "Cover photo must not exceed 4 MB." };
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    return { ok: false, error: "Only JPG, PNG, and WebP images are supported." };
+  }
+
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${guard.user.id}/cover-${Date.now()}.${extension}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  const uploadResult = await storageService.uploadFile({
+    bucketId: "portfolio-media",
+    path,
+    data: buffer,
+    mimeType: file.type,
+    userId: guard.user.id,
+    upsert: true,
+  });
+
+  if (!uploadResult.success || !uploadResult.url) {
+    return { ok: false, error: uploadResult.error || "Could not upload cover photo." };
+  }
+
+  const patchRes = await supabaseFetch(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}`,
+    {
+      method: "PATCH",
+      accessToken: guard.accessToken,
+      body: {
+        cover_image_url: uploadResult.url,
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
+
+  if (!patchRes.ok) {
+    return { ok: false, error: patchRes.message || "Could not save cover photo." };
+  }
+
+  revalidatePath("/pro/dashboard");
+  revalidatePath("/pro/profile");
+  revalidatePath(`/professionals/${owner.id}`);
+
+  return { ok: true, coverUrl: uploadResult.url };
+}
+
+/**
+ * Remove a professional's profile cover photo.
+ */
+export async function removeProCoverPhotoAction(
+  professionalId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, error: "Authentication required." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, error: "Database configuration unavailable." };
+  }
+
+  const owner = await verifyOwnedProfessional(config, professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, error: "Professional profile not found." };
+  }
+
+  const patchRes = await supabaseFetch(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}`,
+    {
+      method: "PATCH",
+      accessToken: guard.accessToken,
+      body: {
+        cover_image_url: null,
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
+
+  if (!patchRes.ok) {
+    return { ok: false, error: patchRes.message || "Could not remove cover photo." };
+  }
+
+  revalidatePath("/pro/dashboard");
+  revalidatePath("/pro/profile");
+  revalidatePath(`/professionals/${owner.id}`);
+
+  return { ok: true };
+}
+
+/**
+ * Accept or decline a direct booking request assigned to the authenticated professional.
+ */
+export async function respondToDirectBookingAction(input: {
+  bookingId: string;
+  professionalId: string;
+  decision: "accept" | "decline";
+  reason?: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, message: "Authentication required." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, message: "Database configuration unavailable." };
+  }
+
+  const owner = await verifyOwnedProfessional(config, input.professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, message: "Unauthorized: Professional profile not found." };
+  }
+
+  const bookingRes = await supabaseFetch<Array<{ id: string; status: string; professional_id: string | null }>>(
+    config,
+    `/rest/v1/bookings?id=eq.${encodeURIComponent(input.bookingId)}&limit=1&select=id,status,professional_id`,
+    { accessToken: guard.accessToken }
+  );
+
+  const booking = bookingRes.ok && Array.isArray(bookingRes.data) ? bookingRes.data[0] : null;
+  if (!booking) {
+    return { ok: false, message: "Booking request not found." };
+  }
+
+  const isAssignedToOwner = booking.professional_id === owner.id;
+  const isActionableStatus = ["pending_pro_response", "submitted", "open"].includes(booking.status);
+  if (!isActionableStatus) {
+    return { ok: false, message: `This booking is already "${booking.status.replace(/_/g, " ")}" and cannot be updated.` };
+  }
+
+  if (input.decision === "decline" && !isAssignedToOwner) {
+    return { ok: false, message: "You can only decline booking requests assigned directly to you." };
+  }
+
+  const nextBody: Record<string, unknown> =
+    input.decision === "accept"
+      ? {
+          professional_id: owner.id,
+          status: "confirmed",
+          updated_at: new Date().toISOString(),
+        }
+      : {
+          status: "cancelled",
+          cancellation_reason: input.reason?.trim() || "Declined by professional",
+          updated_at: new Date().toISOString(),
+        };
+
+  const patchRes = await supabaseFetch(
+    config,
+    `/rest/v1/bookings?id=eq.${encodeURIComponent(booking.id)}`,
+    {
+      method: "PATCH",
+      accessToken: guard.accessToken,
+      body: nextBody,
+    }
+  );
+
+  if (!patchRes.ok) {
+    return { ok: false, message: patchRes.message || "Could not update booking request." };
+  }
+
+  revalidatePath("/pro/dashboard");
+  revalidatePath("/pro/jobs");
+  revalidatePath("/pro/bookings");
+  revalidatePath(`/pro/jobs/${booking.id}`);
+  revalidatePath(`/bookings/${booking.id}`);
+
+  return {
+    ok: true,
+    message:
+      input.decision === "accept"
+        ? "Booking accepted! You can now start the job or message the customer."
+        : "Booking request declined.",
+  };
+}
+
+/**
+ * Request a bank withdrawal from the professional's available earnings balance.
+ */
+export async function requestProWithdrawalAction(input: {
+  professionalId: string;
+  amountNaira: number;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, message: "Authentication required." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, message: "Database configuration unavailable." };
+  }
+
+  const owner = await verifyOwnedProfessional(config, input.professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, message: "Professional profile not found." };
+  }
+
+  const amountNaira = Number(input.amountNaira);
+  const bankName = input.bankName.trim();
+  const accountName = input.accountName.trim();
+  const digits = input.accountNumber.replace(/\D/g, "");
+
+  if (!Number.isFinite(amountNaira) || amountNaira < 1000) {
+    return { ok: false, message: "Minimum withdrawal amount is ₦1,000." };
+  }
+  if (bankName.length < 2) {
+    return { ok: false, message: "Please enter your Nigerian bank name." };
+  }
+  if (accountName.length < 3) {
+    return { ok: false, message: "Please enter the account holder name." };
+  }
+  if (digits.length < 10 || digits.length > 12) {
+    return { ok: false, message: "Please enter a valid 10-digit Nigerian NUBAN account number." };
+  }
+
+  const amountKobo = Math.round(amountNaira * 100);
+
+  // Re-verify real available balance server-side
+  const { getProEarningsSummary } = await import("@/lib/supabase/pro");
+  const earnings = await getProEarningsSummary(owner.id, guard.accessToken);
+  if (amountKobo > earnings.wallet_balance_kobo) {
+    return {
+      ok: false,
+      message: `Requested amount exceeds your available balance (₦${Math.floor(earnings.wallet_balance_kobo / 100).toLocaleString("en-NG")}).`,
+    };
+  }
+
+  const maskedAccount = `${"*".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
+  const refCode = `EL-WDR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  const insRes = await supabaseFetch(config, "/rest/v1/professional_withdrawals", {
+    method: "POST",
+    accessToken: guard.accessToken,
+    headers: { Prefer: "return=representation" },
+    body: {
+      reference_code: refCode,
+      professional_id: owner.id,
+      user_id: guard.user.id,
+      amount_kobo: amountKobo,
+      currency_code: "NGN",
+      bank_name: bankName,
+      account_name: accountName,
+      account_number_masked: maskedAccount,
+      status: "pending",
+    },
+  });
+
+  if (!insRes.ok) {
+    return { ok: false, message: insRes.message || "Could not submit withdrawal request." };
+  }
+
+  revalidatePath("/pro/earnings");
+  revalidatePath("/pro/dashboard");
+
+  return {
+    ok: true,
+    message: `Withdrawal request ${refCode} for ₦${amountNaira.toLocaleString("en-NG")} submitted.`,
+  };
 }

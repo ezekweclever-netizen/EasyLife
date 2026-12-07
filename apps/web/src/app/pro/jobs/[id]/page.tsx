@@ -250,6 +250,7 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
 
           <JobStatusActions
             bookingId={job.id}
+            professionalId={profile.id}
             currentStatus={job.status}
             isAssignedToPro={Boolean(isAssigned)}
           />

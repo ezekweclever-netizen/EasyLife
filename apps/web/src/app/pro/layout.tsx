@@ -2,12 +2,13 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requirePrimaryRole } from "@/lib/auth/role-guard";
-import { getProfessionalProfile } from "@/lib/supabase/pro";
+import { getEligibleJobRequests, getProfessionalProfile } from "@/lib/supabase/pro";
 import { ProHeader } from "@/components/pro/pro-header";
+import { ProBottomNav } from "@/components/pro/pro-bottom-nav";
 
 export const metadata: Metadata = {
   title: "Professional Portal — EasyLife Nigeria",
-  description: "Manage service requests, quotations, escrow earnings, and verification.",
+  description: "Manage bookings, job requests, earnings, and verification on EasyLife.",
 };
 
 export default async function ProLayout({
@@ -24,18 +25,41 @@ export default async function ProLayout({
 
   const profile = await getProfessionalProfile(auth.user.id, auth.accessToken);
 
+  let pendingRequestsCount = 0;
+  let activeBookingsCount = 0;
+
+  if (profile) {
+    const [openRequests, activeJobs] = await Promise.all([
+      getEligibleJobRequests(
+        { city: profile.primary_city, proId: profile.id, statusFilter: "open" },
+        auth.accessToken
+      ),
+      getEligibleJobRequests(
+        { proId: profile.id, statusFilter: "active" },
+        auth.accessToken
+      ),
+    ]);
+    pendingRequestsCount = openRequests.length;
+    activeBookingsCount = activeJobs.length;
+  }
+
   return (
-    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#1F2328] text-slate-900 dark:text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#14171A] text-slate-900 dark:text-slate-100 flex flex-col font-sans overflow-x-hidden">
       <ProHeader
-        businessName={profile?.business_name || auth.user.email?.split("@")[0] || "Professional"}
-        verificationStatus={profile?.verification_status || "unsubmitted"}
-        primaryCity={profile?.primary_city || "Port Harcourt"}
-        avatarUrl={profile?.avatar_url}
-        activeJobsCount={profile?.completed_jobs_count}
+        businessName={profile?.business_name || guard.profile.full_name || auth.user.email?.split("@")[0] || "Professional"}
+        avatarUrl={profile?.avatar_url || guard.profile.avatar_url}
+        pendingRequestsCount={pendingRequestsCount}
+        activeBookingsCount={activeBookingsCount}
       />
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:py-8">
         {children}
       </main>
+
+      <ProBottomNav
+        pendingRequestsCount={pendingRequestsCount}
+        activeBookingsCount={activeBookingsCount}
+      />
     </div>
   );
 }

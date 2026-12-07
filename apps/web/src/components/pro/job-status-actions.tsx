@@ -2,10 +2,11 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { updateProJobStatusAction } from "@/app/actions/pro";
+import { respondToDirectBookingAction, updateProJobStatusAction } from "@/app/actions/pro";
 
 interface JobStatusActionsProps {
   bookingId: string;
+  professionalId?: string;
   currentStatus: string;
   isAssignedToPro: boolean;
   onStatusUpdated?: () => void;
@@ -13,6 +14,7 @@ interface JobStatusActionsProps {
 
 export function JobStatusActions({
   bookingId,
+  professionalId,
   currentStatus,
   isAssignedToPro,
   onStatusUpdated,
@@ -88,28 +90,67 @@ export function JobStatusActions({
     });
   };
 
+  const handleDirectDecision = (decision: "accept" | "decline") => {
+    if (!professionalId) return;
+    setMessage(null);
+    startTransition(async () => {
+      const res = await respondToDirectBookingAction({
+        bookingId,
+        professionalId,
+        decision,
+      });
+      setMessage({ type: res.ok ? "success" : "error", text: res.message });
+      if (res.ok) {
+        onStatusUpdated?.();
+        router.refresh();
+      }
+    });
+  };
+
   return (
     <div className="space-y-3">
       {message && (
         <div
-          className={`p-3 rounded-lg text-xs font-semibold ${
+          className={`p-3 rounded-xl text-xs font-semibold ${
             message.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 border border-emerald-200 dark:border-emerald-800"
-              : "bg-red-50 dark:bg-red-950/60 text-red-900 border border-red-200 dark:border-red-800"
+              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800"
+              : "bg-red-50 dark:bg-red-950/60 text-red-900 dark:text-red-200 border border-red-200 dark:border-red-800"
           }`}
         >
           {message.text}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {/* Direct booking request awaiting Accept / Decline */}
+        {currentStatus === "pending_pro_response" && professionalId && (
+          <>
+            <button
+              type="button"
+              onClick={() => handleDirectDecision("accept")}
+              disabled={isPending}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 transition shadow-xs cursor-pointer"
+            >
+              {isPending ? "Updating..." : "✓ Accept Booking"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDirectDecision("decline")}
+              disabled={isPending}
+              className="min-h-[44px] px-4 py-2.5 rounded-xl border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs sm:text-sm font-bold hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50 transition cursor-pointer"
+            >
+              Decline
+            </button>
+          </>
+        )}
+
         {/* If status is confirmed/accepted/scheduled, show Start Job */}
         {["confirmed", "accepted", "scheduled"].includes(currentStatus) && (
           <button
             type="button"
             onClick={handleStartJob}
             disabled={isPending}
-            className="px-4 py-2 rounded-lg bg-[#E8590C] text-white text-xs font-bold hover:bg-[#E8590C] disabled:opacity-50 transition shadow-xs"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E8590C] text-white text-xs sm:text-sm font-bold hover:bg-[#C84A06] disabled:opacity-50 transition shadow-xs cursor-pointer"
           >
             {isPending ? "Starting..." : "▶ Start Job"}
           </button>
@@ -121,7 +162,7 @@ export function JobStatusActions({
             type="button"
             onClick={() => setShowCompletionModal(true)}
             disabled={isPending}
-            className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 transition shadow-xs"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 transition shadow-xs cursor-pointer"
           >
             ✓ Mark Job as Done
           </button>
