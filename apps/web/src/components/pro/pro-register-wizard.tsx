@@ -7,9 +7,11 @@ import { PILOT_CITIES } from "@/lib/validation/forms";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import type { ServiceCategoryItem } from "@/lib/supabase/customer";
 import type { OperatingNeighbourhood } from "@/lib/supabase/matching";
+import { PROVIDER_TYPE_OPTIONS } from "@/lib/provider-types";
 import type {
   CatalogueCategoryNode,
   CatalogueServiceItem,
+  ProviderType,
 } from "@easylife/shared-types";
 
 interface ProRegisterWizardProps {
@@ -27,6 +29,7 @@ interface ServiceQualificationDraft {
   qualificationNotes: string;
   certificationReference: string;
   yearsExperienceInService: string;
+  minPriceNaira?: string;
 }
 
 const WEEKDAYS = [
@@ -53,9 +56,7 @@ export function ProRegisterWizard({
   const [currentStep, setCurrentStep] = useState(1);
 
   // Step 1 fields
-  const [providerType, setProviderType] = useState<
-    "trade_technician" | "dispatch_rider" | "property_agent" | "general_artisan"
-  >("trade_technician");
+  const [providerType, setProviderType] = useState<ProviderType>("trade_technician");
   const [agentDisclaimerAccepted, setAgentDisclaimerAccepted] = useState(false);
   const [vehicleType, setVehicleType] = useState("Motorcycle");
   const [businessName, setBusinessName] = useState("");
@@ -63,14 +64,17 @@ export function ProRegisterWizard({
   const [bio, setBio] = useState("");
   const [yearsExperience, setYearsExperience] = useState(3);
 
-  // Step 2: 3-tier catalogue & qualification state
+  // Step 2: 12-sector + 186-subcategory + 3-tier catalogue & qualification state
   const [activeMainCatId, setActiveMainCatId] = useState<string>(
     catalogueTree[0]?.id || categories[0]?.id || ""
   );
-  const [activeSubcatId, setActiveSubcatId] = useState<string>("all");
+  const [specialtySearch, setSpecialtySearch] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [serviceQualifications, setServiceQualifications] = useState<
+    Record<string, ServiceQualificationDraft>
+  >({});
+  const [categoryDetails, setCategoryDetails] = useState<
     Record<string, ServiceQualificationDraft>
   >({});
 
@@ -79,11 +83,11 @@ export function ProRegisterWizard({
   const [selectedNeighbourhoodIds, setSelectedNeighbourhoodIds] = useState<string[]>([]);
   const [lgaOrDistrict, setLgaOrDistrict] = useState("");
 
-  // Step 3: Schedule & fee
+  // Step 3: Schedule & fee (0 = Price on request)
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("18:00");
-  const [baseCalloutFee, setBaseCalloutFee] = useState(5000);
+  const [baseCalloutFee, setBaseCalloutFee] = useState(0);
 
   // Lookup map of all catalogue services
   const allCatalogueServicesMap = useMemo(() => {
@@ -106,21 +110,69 @@ export function ProRegisterWizard({
     [catalogueTree, activeMainCatId]
   );
 
-  const visibleServices = useMemo(() => {
-    if (!activeMainCategory) return [] as CatalogueServiceItem[];
-    if (activeSubcatId === "all") {
-      const items: CatalogueServiceItem[] = [...(activeMainCategory.direct_services || [])];
-      for (const sub of activeMainCategory.subcategories || []) {
-        items.push(...(sub.services || []));
+  // Flat lookup of all subcategories across the 12 parent sectors
+  const allSubcategoriesFlat = useMemo(() => {
+    const list: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      description: string | null;
+      keywords: string[];
+      parentId: string;
+      parentName: string;
+      parentSlug: string;
+      isIndustrial: boolean;
+      services: CatalogueServiceItem[];
+    }> = [];
+    for (const main of catalogueTree) {
+      const isIndustrial = main.slug === "industrial-engineering-specialist-technical";
+      for (const sub of main.subcategories || []) {
+        list.push({
+          id: sub.id,
+          name: sub.name,
+          slug: sub.slug,
+          description: sub.description ?? null,
+          keywords: Array.isArray(sub.keywords) ? sub.keywords : [],
+          parentId: main.id,
+          parentName: main.name,
+          parentSlug: main.slug,
+          isIndustrial,
+          services: sub.services || [],
+        });
       }
-      return items;
     }
-    if (activeSubcatId === "direct") {
-      return activeMainCategory.direct_services || [];
+    return list;
+  }, [catalogueTree]);
+
+  const subcategoryMap = useMemo(
+    () => new Map(allSubcategoriesFlat.map((s) => [s.id, s])),
+    [allSubcategoriesFlat]
+  );
+
+  const visibleSubcategories = useMemo(() => {
+    const q = specialtySearch.trim().toLowerCase();
+    if (q) {
+      return allSubcategoriesFlat.filter((sub) => {
+        const hay = [
+          sub.name,
+          sub.parentName,
+          sub.description || "",
+          ...sub.keywords,
+          ...sub.services.map((s) => s.name),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      });
     }
-    const sub = activeMainCategory.subcategories.find((s) => s.id === activeSubcatId);
-    return sub?.services || [];
-  }, [activeMainCategory, activeSubcatId]);
+    if (!activeMainCategory) return [];
+    return allSubcategoriesFlat.filter((sub) => sub.parentId === activeMainCategory.id);
+  }, [allSubcategoriesFlat, activeMainCategory, specialtySearch]);
+
+  const hasIndustrialSelection = useMemo(
+    () => selectedCategories.some((id) => subcategoryMap.get(id)?.isIndustrial),
+    [selectedCategories, subcategoryMap]
+  );
 
   const cityNeighbourhoods = useMemo(
     () => neighbourhoods.filter((n) => n.city.toLowerCase() === city.toLowerCase()),
@@ -171,10 +223,40 @@ export function ProRegisterWizard({
 
   const toggleCategory = (catId: string) => {
     if (selectedCategories.includes(catId)) {
-      setSelectedCategories(selectedCategories.filter((id) => id !== catId));
+      setSelectedCategories((prev) => prev.filter((id) => id !== catId));
     } else {
-      setSelectedCategories([...selectedCategories, catId]);
+      setSelectedCategories((prev) => [...prev, catId]);
+      setCategoryDetails((prev) => {
+        if (prev[catId]) return prev;
+        return {
+          ...prev,
+          [catId]: {
+            qualificationNotes: "",
+            certificationReference: "",
+            yearsExperienceInService: String(yearsExperience),
+            minPriceNaira: "",
+          },
+        };
+      });
     }
+  };
+
+  const updateCategoryDetailField = (
+    catId: string,
+    field: keyof ServiceQualificationDraft,
+    value: string
+  ) => {
+    setCategoryDetails((prev) => ({
+      ...prev,
+      [catId]: {
+        qualificationNotes: prev[catId]?.qualificationNotes || "",
+        certificationReference: prev[catId]?.certificationReference || "",
+        yearsExperienceInService:
+          prev[catId]?.yearsExperienceInService || String(yearsExperience),
+        minPriceNaira: prev[catId]?.minPriceNaira || "",
+        [field]: value,
+      },
+    }));
   };
 
   const toggleNeighbourhood = (id: string) => {
@@ -272,6 +354,37 @@ export function ProRegisterWizard({
       }
     }
 
+    const catDetailsPayload: Record<
+      string,
+      {
+        serviceTitle?: string;
+        minPriceNaira?: number | null;
+        qualificationNotes: string;
+        certificationReference: string;
+        yearsExperienceInService: number | null;
+      }
+    > = {};
+
+    for (const cId of selectedCategories) {
+      const draft = categoryDetails[cId];
+      const subMeta = subcategoryMap.get(cId);
+      const parsedYears = draft ? parseInt(draft.yearsExperienceInService, 10) : NaN;
+      const parsedPrice =
+        draft && draft.minPriceNaira && draft.minPriceNaira.trim() !== ""
+          ? parseFloat(draft.minPriceNaira)
+          : null;
+      catDetailsPayload[cId] = {
+        serviceTitle: subMeta?.name,
+        minPriceNaira:
+          parsedPrice !== null && !Number.isNaN(parsedPrice) && parsedPrice >= 0
+            ? parsedPrice
+            : null,
+        qualificationNotes: draft?.qualificationNotes?.trim() || "",
+        certificationReference: draft?.certificationReference?.trim() || "",
+        yearsExperienceInService: Number.isNaN(parsedYears) ? null : parsedYears,
+      };
+    }
+
     const formData = new FormData();
     formData.append("providerType", providerType);
     formData.append("agentDisclaimerAccepted", agentDisclaimerAccepted ? "true" : "false");
@@ -288,6 +401,7 @@ export function ProRegisterWizard({
     formData.append("startTime", startTime);
     formData.append("endTime", endTime);
     formData.append("serviceQualificationsJson", JSON.stringify(qualPayload));
+    formData.append("categoryDetailsJson", JSON.stringify(catDetailsPayload));
 
     for (const srvId of selectedServiceIds) {
       formData.append("serviceIds", srvId);
@@ -319,7 +433,7 @@ export function ProRegisterWizard({
     });
   };
 
-  const hasCatalogueServices = catalogueTree.length > 0 && allCatalogueServicesMap.size > 0;
+  const hasCatalogueTree = catalogueTree.length > 0 && allSubcategoriesFlat.length > 0;
 
   return (
     <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-slate-200 dark:border-[#2E343B] shadow-sm p-6 sm:p-10">
@@ -378,49 +492,26 @@ export function ProRegisterWizard({
 
             <div>
               <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100 mb-2">
-                Provider Type *
+                Provider Classification *
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {[
-                  {
-                    id: "trade_technician",
-                    label: "Trade Technician",
-                    desc: "Plumber, electrician, AC tech, generator mechanic, tiler, painter",
-                    badge: "Hands-on Trade",
-                  },
-                  {
-                    id: "dispatch_rider",
-                    label: "Delivery & Dispatch",
-                    desc: "Courier rider or vehicle operator offering point-to-point delivery",
-                    badge: "Logistics",
-                  },
-                  {
-                    id: "property_agent",
-                    label: "Property & Tenancy Consultant",
-                    desc: "Rental assistant, property sourcing agent, facility manager (Services only)",
-                    badge: "Advisory Only",
-                  },
-                  {
-                    id: "general_artisan",
-                    label: "Everyday Helper / Artisan",
-                    desc: "General errands, house moving helper, furniture assembly, event staff",
-                    badge: "Everyday Tasks",
-                  },
-                ].map((role) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {PROVIDER_TYPE_OPTIONS.map((role) => (
                   <button
                     key={role.id}
                     type="button"
-                    onClick={() => setProviderType(role.id as any)}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
+                    onClick={() => setProviderType(role.id)}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
                       providerType === role.id
                         ? "bg-teal-50 dark:bg-teal-950/60/70 border-[#E8590C] ring-2 ring-[#E8590C]/30 shadow-xs"
                         : "bg-white dark:bg-[#1F2328] border-slate-200 dark:border-[#2E343B] hover:border-slate-300 dark:border-slate-700"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">{role.label}</span>
+                    <div className="flex items-center justify-between gap-1.5 mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                        {role.label}
+                      </span>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                           providerType === role.id
                             ? "bg-[#E8590C] text-white"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
@@ -429,7 +520,9 @@ export function ProRegisterWizard({
                         {role.badge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{role.desc}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                      {role.description}
+                    </p>
                   </button>
                 ))}
               </div>
@@ -571,179 +664,193 @@ export function ProRegisterWizard({
           </div>
         )}
 
-        {/* STEP 2: 3-Tier Catalogue Services, Qualifications & Operating Hubs */}
+        {/* STEP 2: 12 Sectors, 186 Subcategories, Catalogue Services & Operating Hubs */}
         {currentStep === 2 && (
           <div className="space-y-6 animate-in fade-in duration-200">
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                2. Service Catalogue, Qualifications &amp; Approved Locations
+                2. Service Sectors, Subcategories &amp; Operating Locations
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Browse categories and subcategories to select eligible services, declare trade credentials, and pick approved neighbourhoods.
+                Pick one or more subcategories across EasyLife&apos;s 12 sectors, optionally declare certifications &amp; starting pricing, and choose your service locations.
               </p>
             </div>
 
-            {hasCatalogueServices ? (
+            {hasCatalogueTree ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    Main Categories * ({selectedServiceIds.length} individual services selected)
+                    Select Your Specialties * ({selectedCategories.length + selectedServiceIds.length} selected)
                   </label>
+                  <input
+                    type="search"
+                    value={specialtySearch}
+                    onChange={(e) => setSpecialtySearch(e.target.value)}
+                    placeholder="Search all 186 subcategories (e.g. Website, Accounting, Solar, Welding)..."
+                    className="w-full sm:w-80 h-9 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white placeholder:text-slate-400"
+                  />
                 </div>
 
-                {/* Main Category Tabs */}
-                <div className="flex flex-wrap gap-2">
-                  {catalogueTree.map((main) => {
-                    const countInMain =
-                      (main.direct_services || []).filter((s) => selectedServiceIds.includes(s.id)).length +
-                      (main.subcategories || []).reduce(
-                        (sum, sub) =>
-                          sum + (sub.services || []).filter((s) => selectedServiceIds.includes(s.id)).length,
-                        0
-                      );
-                    const isActive = activeMainCategory?.id === main.id;
-                    return (
-                      <button
-                        key={main.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveMainCatId(main.id);
-                          setActiveSubcatId("all");
-                        }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                          isActive
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : "bg-slate-50 dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2E343B] hover:border-slate-300 dark:border-slate-700"
-                        }`}
-                      >
-                        {main.name}
-                        {countInMain > 0 && (
-                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-teal-500 text-white">
-                            {countInMain}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Subcategory Filter Pills */}
-                {activeMainCategory &&
-                  (activeMainCategory.subcategories.length > 0 ||
-                    activeMainCategory.direct_services.length > 0) && (
-                    <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 dark:bg-[#1F2328] p-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B]">
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
-                        Subcategory:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveSubcatId("all")}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                          activeSubcatId === "all"
-                            ? "bg-[#E8590C] text-white"
-                            : "bg-white dark:bg-[#1F2328] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#2E343B] hover:bg-slate-100 dark:bg-slate-800"
-                        }`}
-                      >
-                        All in {activeMainCategory.name}
-                      </button>
-                      {activeMainCategory.subcategories.map((sub) => (
+                {/* Selected Specialties Quick Pills */}
+                {(selectedCategories.length > 0 || selectedServiceIds.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800">
+                    {selectedCategories.map((catId) => {
+                      const sub = subcategoryMap.get(catId);
+                      if (!sub) return null;
+                      return (
                         <button
-                          key={sub.id}
+                          key={catId}
                           type="button"
-                          onClick={() => setActiveSubcatId(sub.id)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                            activeSubcatId === sub.id
-                              ? "bg-[#E8590C] text-white"
-                              : "bg-white dark:bg-[#1F2328] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#2E343B] hover:bg-slate-100 dark:bg-slate-800"
+                          onClick={() => toggleCategory(catId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#1F2328] border border-[#E8590C]/40 text-[11px] font-semibold text-slate-800 dark:text-slate-100 hover:border-red-400"
+                          title="Click to remove"
+                        >
+                          <span>{sub.name}</span>
+                          <span className="text-[#E8590C] font-bold">×</span>
+                        </button>
+                      );
+                    })}
+                    {selectedServiceIds.map((srvId) => {
+                      const srv = allCatalogueServicesMap.get(srvId);
+                      if (!srv) return null;
+                      return (
+                        <button
+                          key={srvId}
+                          type="button"
+                          onClick={() => toggleService(srv)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#E8590C] text-white text-[11px] font-semibold"
+                          title="Click to remove"
+                        >
+                          <span>{srv.name}</span>
+                          <span className="font-bold">×</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 12 Parent Sector Tabs (hidden while global search active) */}
+                {!specialtySearch.trim() && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {catalogueTree.map((main) => {
+                      const subSelectedCount = (main.subcategories || []).filter((sub) =>
+                        selectedCategories.includes(sub.id)
+                      ).length;
+                      const srvSelectedCount =
+                        (main.direct_services || []).filter((s) =>
+                          selectedServiceIds.includes(s.id)
+                        ).length +
+                        (main.subcategories || []).reduce(
+                          (sum, sub) =>
+                            sum +
+                            (sub.services || []).filter((s) =>
+                              selectedServiceIds.includes(s.id)
+                            ).length,
+                          0
+                        );
+                      const countInMain = subSelectedCount + srvSelectedCount;
+                      const isActive = activeMainCategory?.id === main.id;
+                      return (
+                        <button
+                          key={main.id}
+                          type="button"
+                          onClick={() => setActiveMainCatId(main.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            isActive
+                              ? "bg-slate-900 dark:bg-[#E8590C] text-white border-slate-900 dark:border-[#E8590C]"
+                              : "bg-slate-50 dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2E343B] hover:border-slate-300 dark:border-slate-700"
                           }`}
                         >
-                          {sub.name} ({sub.services.length})
+                          {main.name}
+                          {countInMain > 0 && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-600 text-white">
+                              {countInMain}
+                            </span>
+                          )}
                         </button>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </div>
+                )}
 
-                {/* Services List + Inline Qualification Inputs */}
-                <div className="grid grid-cols-1 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
-                  {visibleServices.length === 0 ? (
+                {/* Subcategories & Nested Catalogue Services List */}
+                <div className="grid grid-cols-1 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                  {visibleSubcategories.length === 0 ? (
                     <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-[#2E343B] text-xs text-slate-500 dark:text-slate-400 text-center">
-                      No active catalogue services inside this subcategory yet.
+                      No subcategories match &ldquo;{specialtySearch}&rdquo;. Try another keyword.
                     </div>
                   ) : (
-                    visibleServices.map((srv) => {
-                      const isSelected = selectedServiceIds.includes(srv.id);
-                      const typeEligible =
-                        !srv.eligible_provider_types?.length ||
-                        srv.eligible_provider_types.includes(providerType);
-                      const expShortfall = (srv.min_years_experience || 0) > yearsExperience;
-                      const draft = serviceQualifications[srv.id] || {
+                    visibleSubcategories.map((sub) => {
+                      const isCatSelected = selectedCategories.includes(sub.id);
+                      const draft = categoryDetails[sub.id] || {
                         qualificationNotes: "",
                         certificationReference: "",
                         yearsExperienceInService: String(yearsExperience),
+                        minPriceNaira: "",
                       };
 
                       return (
                         <div
-                          key={srv.id}
+                          key={sub.id}
                           className={`rounded-xl border transition ${
-                            isSelected
-                              ? "bg-teal-50 dark:bg-teal-950/60/40 border-[#E8590C] ring-1 ring-[#E8590C]/40"
+                            isCatSelected
+                              ? "bg-teal-50/50 dark:bg-teal-950/30 border-[#E8590C] ring-1 ring-[#E8590C]/35"
                               : "bg-white dark:bg-[#1F2328] border-slate-200 dark:border-[#2E343B] hover:border-slate-300 dark:border-slate-700"
                           }`}
                         >
                           <label className="p-3.5 flex items-start justify-between gap-3 cursor-pointer">
-                            <div className="space-y-1">
+                            <div className="space-y-0.5 min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-xs font-bold text-slate-900 dark:text-white">
-                                  {srv.name}
+                                  {sub.name}
                                 </span>
-                                {srv.base_price_min_kobo > 0 && (
-                                  <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-semibold">
-                                    From ₦{Math.round(srv.base_price_min_kobo / 100).toLocaleString("en-NG")}
+                                {specialtySearch.trim() && (
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-semibold">
+                                    {sub.parentName}
                                   </span>
                                 )}
-                                {srv.requires_business_registration && (
-                                  <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-semibold">
-                                    CAC Cert Required
-                                  </span>
-                                )}
-                                {srv.min_years_experience > 0 && (
-                                  <span
-                                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                                      expShortfall
-                                        ? "bg-rose-50 text-rose-700 border-rose-200"
-                                        : "bg-slate-50 dark:bg-[#1F2328] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#2E343B]"
-                                    }`}
-                                  >
-                                    Min {srv.min_years_experience} yrs exp
-                                  </span>
-                                )}
-                                {!typeEligible && (
-                                  <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">
-                                    Requires: {srv.eligible_provider_types.join(", ")}
+                                {sub.isIndustrial && (
+                                  <span className="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[10px] font-semibold">
+                                    Specialist / Technical
                                   </span>
                                 )}
                               </div>
-                              {srv.short_description && (
-                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {srv.short_description}
+                              {sub.description && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                                  {sub.description}
                                 </p>
                               )}
                             </div>
 
                             <input
                               type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleService(srv)}
+                              checked={isCatSelected}
+                              onChange={() => toggleCategory(sub.id)}
                               className="mt-1 h-4 w-4 rounded text-[#E8590C] focus:ring-[#E8590C] border-slate-300 dark:border-slate-700 shrink-0"
                             />
                           </label>
 
-                          {isSelected && (
-                            <div className="px-3.5 pb-3.5 pt-2 border-t border-teal-200 dark:border-teal-800/70 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-white dark:bg-[#1F2328]/70 rounded-b-xl">
+                          {isCatSelected && (
+                            <div className="px-3.5 pb-3.5 pt-2 border-t border-teal-200/70 dark:border-teal-800/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-white/80 dark:bg-[#1F2328]/80 rounded-b-xl">
                               <div>
                                 <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
-                                  Years in This Service
+                                  Starting Price (₦, Optional)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="500"
+                                  value={draft.minPriceNaira || ""}
+                                  onChange={(e) =>
+                                    updateCategoryDetailField(sub.id, "minPriceNaira", e.target.value)
+                                  }
+                                  placeholder="Price on request"
+                                  className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
+                                  Years in Specialty
                                 </label>
                                 <input
                                   type="number"
@@ -751,8 +858,8 @@ export function ProRegisterWizard({
                                   max="70"
                                   value={draft.yearsExperienceInService}
                                   onChange={(e) =>
-                                    updateQualificationField(
-                                      srv.id,
+                                    updateCategoryDetailField(
+                                      sub.id,
                                       "yearsExperienceInService",
                                       e.target.value
                                     )
@@ -768,33 +875,62 @@ export function ProRegisterWizard({
                                   type="text"
                                   value={draft.certificationReference}
                                   onChange={(e) =>
-                                    updateQualificationField(
-                                      srv.id,
+                                    updateCategoryDetailField(
+                                      sub.id,
                                       "certificationReference",
                                       e.target.value
                                     )
                                   }
-                                  placeholder="e.g. NABTEB / NEMSA / COREN"
+                                  placeholder="e.g. COREN / ICAN / CompTIA / HSE"
                                   className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
                                 />
                               </div>
                               <div>
                                 <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">
-                                  Qualification / Equipment Notes
+                                  Scope / Qualification Notes
                                 </label>
                                 <input
                                   type="text"
                                   value={draft.qualificationNotes}
                                   onChange={(e) =>
-                                    updateQualificationField(
-                                      srv.id,
+                                    updateCategoryDetailField(
+                                      sub.id,
                                       "qualificationNotes",
                                       e.target.value
                                     )
                                   }
-                                  placeholder="e.g. Daikin/LG Inverter specialist"
+                                  placeholder="e.g. React/Next.js, CAC filings, ASME IX"
                                   className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
                                 />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Optional granular catalogue services inside this subcategory */}
+                          {sub.services.length > 0 && (
+                            <div className="px-3.5 pb-3 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Specific Catalogue Packages ({sub.services.length})
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {sub.services.map((srv) => {
+                                  const isSrvSelected = selectedServiceIds.includes(srv.id);
+                                  return (
+                                    <button
+                                      key={srv.id}
+                                      type="button"
+                                      onClick={() => toggleService(srv)}
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                                        isSrvSelected
+                                          ? "bg-[#E8590C] text-white border-[#E8590C]"
+                                          : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2E343B] hover:border-[#E8590C]"
+                                      }`}
+                                    >
+                                      {isSrvSelected ? "✓ " : "+ "}
+                                      {srv.name}
+                                    </button>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
@@ -1004,30 +1140,35 @@ export function ProRegisterWizard({
 
             <div>
               <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100 mb-1.5">
-                Base Call-out &amp; Diagnosis Fee (₦)
+                Base Call-out / Consultation Fee (₦ — Optional; set 0 for Price on Request)
               </label>
               <input
                 type="number"
                 min="0"
                 step="500"
                 value={baseCalloutFee}
-                onChange={(e) => setBaseCalloutFee(parseFloat(e.target.value) || 0)}
-                placeholder="5000"
-                className="w-48 h-11 px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
+                onChange={(e) => setBaseCalloutFee(Math.max(0, parseFloat(e.target.value) || 0))}
+                placeholder="0 (Price on request)"
+                className="w-56 h-11 px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white bg-white dark:bg-[#1F2328]"
               />
             </div>
 
             {/* Required Credentials Summary */}
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#1F2328] border border-slate-200 dark:border-[#2E343B] text-xs text-slate-700 dark:text-slate-200 space-y-2">
               <span className="font-bold text-slate-900 dark:text-white block">
-                Required Verification Checklist After Registration:
+                Verification &amp; Credentials Checklist After Registration:
               </span>
               <ul className="list-disc pl-5 space-y-1 text-[11px]">
                 <li>
                   <strong>Mandatory Government ID:</strong> NIN, Voter&apos;s Card, Driver&apos;s Licence, or International Passport
                 </li>
+                {hasIndustrialSelection && (
+                  <li className="text-purple-800 dark:text-purple-300">
+                    <strong>Specialist / Industrial Qualifications Recommended:</strong> Upload relevant trade licences, HSE/NDT/COREN certificates, or CAC registration on your Profile to boost client trust.
+                  </li>
+                )}
                 {requiredCredentialSummary.needsCac && (
-                  <li className="text-purple-900">
+                  <li className="text-purple-900 dark:text-purple-300">
                     <strong>CAC Business Certificate Required:</strong> Selected service(s) require RC/BN corporate registration proof
                   </li>
                 )}

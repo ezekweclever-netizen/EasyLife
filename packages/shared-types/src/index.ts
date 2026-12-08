@@ -332,7 +332,12 @@ export type ProviderType =
   | "trade_technician"
   | "dispatch_rider"
   | "property_agent"
-  | "general_artisan";
+  | "general_artisan"
+  | "freelancer"
+  | "technical_specialist"
+  | "consultant"
+  | "service_business"
+  | "agency";
 
 export type HealthcareFacilityType = "hospital" | "clinic" | "pharmacy";
 

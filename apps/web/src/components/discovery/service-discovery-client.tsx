@@ -10,6 +10,12 @@ import type {
 import type { OperatingNeighbourhood, MatchedProfessionalItem } from "@/lib/supabase/matching";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { Icon } from "@/components/site/icons";
+import { resolveCatalogueIcon } from "@/lib/catalogue-display";
+import {
+  PROVIDER_TYPE_OPTIONS,
+  getProviderTypeLabel,
+} from "@/lib/provider-types";
 
 export interface DiscoveryUnavailableNotice {
   kind: "service" | "category" | "subcategory";
@@ -89,6 +95,7 @@ export function ServiceDiscoveryClient({
   const [availableOnly, setAvailableOnly] = useState(defaultAvailable);
   const [providerType, setProviderType] = useState(defaultProviderType);
   const [sortBy, setSortBy] = useState<ProfessionalDiscoverySort>(defaultSort);
+  const [subFilterQuery, setSubFilterQuery] = useState("");
 
   // Sync client state when server-side search results or URL-driven defaults update
   useEffect(() => {
@@ -165,6 +172,30 @@ export function ServiceDiscoveryClient({
     () => availableSubcategories.find((s) => s.slug === subcategorySlug) || null,
     [availableSubcategories, subcategorySlug]
   );
+
+  const filteredSubcategoryPills = useMemo(() => {
+    const q = subFilterQuery.trim().toLowerCase();
+    if (!q) return availableSubcategories;
+    return availableSubcategories.filter((s) => {
+      const hay = [
+        s.name,
+        s.description || "",
+        ...(Array.isArray(s.keywords) ? s.keywords : []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [availableSubcategories, subFilterQuery]);
+
+  const activePostNeedHref = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (selectedCategoryNode) sp.set("category", selectedCategoryNode.id);
+    if (selectedSubcategoryNode) sp.set("subcategory", selectedSubcategoryNode.id);
+    if (city && city !== "All Cities") sp.set("city", city);
+    const qs = sp.toString();
+    return qs ? `/post-a-need?${qs}` : "/post-a-need";
+  }, [selectedCategoryNode, selectedSubcategoryNode, city]);
 
   const availableServices = useMemo(() => {
     if (selectedSubcategoryNode) {
@@ -266,6 +297,7 @@ export function ServiceDiscoveryClient({
     setKeyword("");
     setCategorySlug("");
     setSubcategorySlug("");
+    setSubFilterQuery("");
     setServiceSlug("");
     setCity("All Cities");
     setSelectedNeighbourhood("");
@@ -299,34 +331,192 @@ export function ServiceDiscoveryClient({
   }
 
   return (
-    <div className="space-y-8">
-      {/* Two-Tier Directory & Marketplace Switcher */}
-      <div className="bg-[#FAF7F3] dark:bg-[#1F2328] p-1.5 rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] flex items-center gap-1 overflow-x-auto text-xs font-bold text-[#4A525C] dark:text-[#C3C8CF]">
-        <Link
-          href="/services"
-          className="px-4 py-2 rounded-xl bg-white dark:bg-[#1F2328] text-[#1F2328] dark:text-[#FAF7F3] shadow-xs whitespace-nowrap"
+    <div className="space-y-7">
+      {/* 12-Sector Interactive Category Browser */}
+      {catalogueTree.length > 0 && (
+        <section
+          aria-label="Browse service categories"
+          className="space-y-4"
         >
-          🔧 Verified Professionals
-        </Link>
-        <Link
-          href="/services?view=catalogue"
-          className="px-4 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F2328] hover:text-[#1F2328] dark:hover:text-[#FAF7F3] transition whitespace-nowrap"
-        >
-          📚 Service Catalogue &amp; Pricing
-        </Link>
-        <Link
-          href="/business-hub"
-          className="px-4 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F2328] hover:text-[#1F2328] dark:hover:text-[#FAF7F3] transition whitespace-nowrap"
-        >
-          🏢 Business Hub
-        </Link>
-        <Link
-          href="/post-a-need"
-          className="px-4 py-2 rounded-xl bg-[#FCEBDD] text-[#E8590C] hover:bg-[#FCEBDD]/80 transition whitespace-nowrap ml-auto"
-        >
-          📝 Post a Need →
-        </Link>
-      </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+                Browse by Service Sector ({catalogueTree.length})
+              </h2>
+              <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
+                Select any sector to explore subcategories, find verified professionals, or post a need.
+              </p>
+            </div>
+            {categorySlug && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCategorySlug("");
+                  setSubcategorySlug("");
+                  setSubFilterQuery("");
+                  setServiceSlug("");
+                  applyFilters({ categorySlug: "", subcategorySlug: "", serviceSlug: "" });
+                }}
+                className="text-xs font-bold text-[#E8590C] hover:underline cursor-pointer"
+              >
+                Show All Sectors
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {catalogueTree.map((cat) => {
+              const isSelected = categorySlug === cat.slug;
+              const subCount = (cat.subcategories || []).length;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    const nextCat = isSelected ? "" : cat.slug;
+                    setCategorySlug(nextCat);
+                    setSubcategorySlug("");
+                    setSubFilterQuery("");
+                    setServiceSlug("");
+                    applyFilters({
+                      categorySlug: nextCat,
+                      subcategorySlug: "",
+                      serviceSlug: "",
+                    });
+                  }}
+                  className={`group text-left p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    isSelected
+                      ? "bg-[#FCEBDD]/70 dark:bg-[#2E2018] border-[#E8590C] ring-2 ring-[#E8590C]/25 shadow-xs"
+                      : "bg-white dark:bg-[#1F2328] border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected
+                          ? "bg-[#E8590C] text-white"
+                          : "bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C]"
+                      }`}
+                    >
+                      <Icon
+                        name={resolveCatalogueIcon(cat.icon_name, cat.slug)}
+                        className="h-4 w-4"
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-xs sm:text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] leading-snug line-clamp-2 group-hover:text-[#E8590C] transition-colors">
+                        {cat.name}
+                      </span>
+                      <span className="block text-[11px] text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">
+                        {subCount} {subCount === 1 ? "subcategory" : "subcategories"}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Sector Subcategories Drawer */}
+          {selectedCategoryNode && (
+            <div className="rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E8590C]/40 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#FCEBDD] text-[#E8590C]">
+                      <Icon
+                        name={resolveCatalogueIcon(
+                          selectedCategoryNode.icon_name,
+                          selectedCategoryNode.slug
+                        )}
+                        className="h-4 w-4"
+                      />
+                    </span>
+                    <h3 className="text-sm sm:text-base font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+                      {selectedCategoryNode.name}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-[#FAF7F3] dark:bg-slate-800 border border-[#E6E0D8] dark:border-[#2E343B] text-[10px] font-bold text-[#4A525C] dark:text-slate-300">
+                      {availableSubcategories.length} subcategories
+                    </span>
+                  </div>
+                  {selectedCategoryNode.description && (
+                    <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] mt-1">
+                      {selectedCategoryNode.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {availableSubcategories.length > 8 && (
+                    <input
+                      type="search"
+                      value={subFilterQuery}
+                      onChange={(e) => setSubFilterQuery(e.target.value)}
+                      placeholder={`Filter ${selectedCategoryNode.name.split(" ")[0]} subcategories...`}
+                      className="h-9 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#15181C] text-xs text-[#1F2328] dark:text-white w-full sm:w-56"
+                    />
+                  )}
+                  <Link
+                    href={activePostNeedHref}
+                    className="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs font-bold transition shadow-xs"
+                  >
+                    Post a Need in{" "}
+                    {selectedSubcategoryNode
+                      ? selectedSubcategoryNode.name
+                      : selectedCategoryNode.name.split("&")[0]?.trim()}{" "}
+                    →
+                  </Link>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubcategorySlug("");
+                    setServiceSlug("");
+                    applyFilters({ subcategorySlug: "", serviceSlug: "" });
+                  }}
+                  className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    !subcategorySlug
+                      ? "bg-[#1F2328] dark:bg-[#E8590C] text-white border-[#1F2328] dark:border-[#E8590C]"
+                      : "bg-[#FAF7F3] dark:bg-[#15181C] text-[#4A525C] dark:text-slate-300 border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
+                  }`}
+                >
+                  All in {selectedCategoryNode.name}
+                </button>
+                {filteredSubcategoryPills.map((sub) => {
+                  const isSubActive = subcategorySlug === sub.slug;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => {
+                        const nextSub = isSubActive ? "" : sub.slug;
+                        setSubcategorySlug(nextSub);
+                        setServiceSlug("");
+                        applyFilters({ subcategorySlug: nextSub, serviceSlug: "" });
+                      }}
+                      className={`min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        isSubActive
+                          ? "bg-[#E8590C] text-white border-[#E8590C] shadow-xs"
+                          : "bg-white dark:bg-[#15181C] text-[#1F2328] dark:text-slate-200 border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C] hover:text-[#E8590C]"
+                      }`}
+                    >
+                      {sub.name}
+                    </button>
+                  );
+                })}
+                {filteredSubcategoryPills.length === 0 && (
+                  <span className="text-xs text-slate-400 py-1">
+                    No subcategories match &ldquo;{subFilterQuery}&rdquo;.
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Search & Filter Header Form */}
       <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-6 shadow-xs space-y-4">
@@ -367,7 +557,7 @@ export function ServiceDiscoveryClient({
             onKeyDown={(e) => {
               if (e.key === "Enter") handleSearch();
             }}
-            placeholder="Search by fault, individual service, or specialist name (e.g. Inverter technician, borehole pump, AC repair)..."
+            placeholder="Search across all 12 sectors (e.g. Website developer, Solar inverter, Accountant, Plumber, Makeup, Welding)..."
             className="w-full pl-10 pr-28 py-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs sm:text-sm text-[#1F2328] dark:text-[#FAF7F3] placeholder-[#4A525C]/60 focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
           />
           <span className="absolute left-3 text-slate-400 text-base">🔍</span>
@@ -652,9 +842,12 @@ export function ServiceDiscoveryClient({
                 }}
                 className="h-8 px-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#1F2328] text-slate-900 dark:text-white"
               >
-                <option value="">All Providers</option>
-                <option value="individual">Independent Specialists</option>
-                <option value="company">Technical Firms</option>
+                <option value="">All Provider Types</option>
+                {PROVIDER_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -773,35 +966,49 @@ export function ServiceDiscoveryClient({
 
       {/* Results Grid */}
       {results.length === 0 ? (
-        <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-dashed border-[#E6E0D8] dark:border-[#2E343B] p-10 text-center max-w-xl mx-auto space-y-4">
-          <div className="w-16 h-16 rounded-full bg-[#FCEBDD] border border-[#E8590C]/30 text-2xl text-[#E8590C] mx-auto flex items-center justify-center">
-            📍
+        <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-dashed border-[#E6E0D8] dark:border-[#2E343B] p-8 sm:p-10 text-center max-w-xl mx-auto space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#FCEBDD] border border-[#E8590C]/30 text-[#E8590C] mx-auto flex items-center justify-center">
+            <Icon
+              name={
+                selectedCategoryNode
+                  ? resolveCatalogueIcon(
+                      selectedCategoryNode.icon_name,
+                      selectedCategoryNode.slug
+                    )
+                  : "search"
+              }
+              className="h-6 w-6"
+            />
           </div>
           <div>
             <h3 className="text-base font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-              No professionals found in {city} with these filters
+              {selectedSubcategoryNode
+                ? `No verified professionals listed in ${selectedSubcategoryNode.name}${city !== "All Cities" ? ` (${city})` : ""} yet`
+                : selectedCategoryNode
+                  ? `No verified professionals listed in ${selectedCategoryNode.name}${city !== "All Cities" ? ` (${city})` : ""} yet`
+                  : `No professionals found in ${city} with these filters`}
             </h3>
             <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] mt-1 leading-relaxed">
-              Try clearing your filters, or send a request and our verified pros will send you quotes directly.
+              Post your requirement with Post a Need and receive quotes as verified Nigerian professionals respond, or clear your filters to browse other sectors.
             </p>
           </div>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
             <Link
-              href={activeServiceBookingHref || `/book?city=${encodeURIComponent(city)}`}
+              href={activePostNeedHref}
               className="px-5 py-2.5 rounded-xl bg-[#E8590C] text-white text-xs font-bold hover:bg-[#C84A06] transition shadow-xs"
             >
-              Send Request
+              Post a Need →
             </Link>
             <Link
-              href="/post-a-need"
-              className="px-5 py-2.5 rounded-xl bg-[#1F2328] text-white text-xs font-bold hover:bg-[#15181C] transition shadow-xs"
+              href="/pro/register"
+              className="px-4 py-2.5 rounded-xl bg-[#1F2328] text-white text-xs font-bold hover:bg-[#15181C] transition shadow-xs"
             >
-              Post a Need →
+              Register as a Pro
             </Link>
             <button
               type="button"
               onClick={handleReset}
-              className="px-4 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#1F2328] dark:hover:text-[#FAF7F3] bg-white dark:bg-[#1F2328]"
+              className="px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#1F2328] dark:hover:text-[#FAF7F3] bg-white dark:bg-[#1F2328] cursor-pointer"
             >
               Clear Filters
             </button>
@@ -878,6 +1085,12 @@ export function ServiceDiscoveryClient({
                   <span className="px-2 py-0.5 rounded-md bg-[#FCEBDD] text-[#E8590C] font-semibold border border-[#E8590C]/30">
                     {pro.category_name}
                   </span>
+
+                  {pro.provider_type && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#4A525C] dark:text-slate-300 font-medium">
+                      {getProviderTypeLabel(pro.provider_type)}
+                    </span>
+                  )}
 
                   <span className="px-2 py-0.5 rounded-md bg-[#FAF7F3] dark:bg-[#1F2328] text-[#4A525C] dark:text-[#C3C8CF] font-medium">
                     📍 {pro.distance_km < 50 ? `${pro.distance_km.toFixed(1)} km away` : pro.primary_city}

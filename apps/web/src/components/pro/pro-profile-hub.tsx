@@ -19,6 +19,7 @@ import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
 import { ProCoverPhotoUploader } from "@/components/pro/pro-cover-photo-uploader";
 import { ProAvailabilityToggle } from "@/components/pro/pro-availability-toggle";
 import { ProProfileEditor } from "@/components/pro/pro-profile-editor";
+import { ProPortfolioManager } from "@/components/pro/pro-portfolio-manager";
 import { ProServicesManager } from "@/components/pro/pro-services-manager";
 import { ProLocationsAvailabilityManager } from "@/components/pro/pro-locations-availability-manager";
 import { DocumentUploadCard } from "@/components/pro/document-upload-card";
@@ -140,10 +141,14 @@ export function ProProfileHub({
         ))}
       </div>
 
-      {/* Tab 1: Personal & Professional Details + Quick Links & Sign Out */}
+      {/* Tab 1: Personal & Professional Details + Work Portfolio + Quick Links & Sign Out */}
       {activeTab === "details" && (
         <div className="space-y-5">
           <ProProfileEditor profile={profile} />
+          <ProPortfolioManager
+            professionalId={profile.id}
+            initialPhotos={profile.portfolio_photos}
+          />
 
           {/* Secondary Tools & Account Management (kept cleanly out of main Home clutter) */}
           <section className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 sm:p-5 space-y-3 shadow-2xs">

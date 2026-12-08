@@ -12,18 +12,21 @@ import {
   getDiscoverableProfessionals,
   getProfessionalById,
   getServiceCategories,
+  normalizeCatalogueSlugAlias,
 } from "@/lib/supabase/customer";
+import { searchAndMatchProfessionals } from "@/lib/supabase/matching";
 import { PostANeedWizard } from "@/components/booking/post-a-need-wizard";
 
 export const metadata: Metadata = {
   title: "Post a Need — Transparent Quotes from Verified Pros | EasyLife Nigeria",
   description:
-    "Describe any repair, maintenance, or everyday service problem in plain English and connect with verified local trade professionals across Port Harcourt, Lagos, and Abuja.",
+    "Describe any household, tech, creative, business, automotive, construction, education, beauty, logistics, event, agriculture, or industrial service need and receive clear quotes from verified Nigerian professionals.",
 };
 
 interface PostANeedPageProps {
   searchParams: Promise<{
     category?: string;
+    subcategory?: string;
     service?: string;
     pro?: string;
     city?: string;
@@ -38,6 +41,7 @@ export default async function PostANeedPage({
 }: PostANeedPageProps) {
   const {
     category,
+    subcategory,
     service,
     pro,
     city,
@@ -59,31 +63,82 @@ export default async function PostANeedPage({
     ]);
 
   const topCategories = allCategories.filter((c) => !c.parent_id);
+  const allSubcategories = allCategories.filter((c) => Boolean(c.parent_id));
   const categories = topCategories.length > 0 ? topCategories : allCategories;
 
+  const normalizedCatParam = category ? normalizeCatalogueSlugAlias(category) : "";
+  const normalizedSubParam = subcategory ? normalizeCatalogueSlugAlias(subcategory) : "";
+
   const matchedCategory = category
-    ? allCategories.find((c) => c.id === category || c.slug === category) || null
+    ? allCategories.find(
+        (c) =>
+          c.id === category ||
+          c.slug === category ||
+          c.slug === normalizedCatParam
+      ) || null
+    : null;
+
+  const matchedSubcategory = subcategory
+    ? allSubcategories.find(
+        (c) =>
+          c.id === subcategory ||
+          c.slug === subcategory ||
+          c.slug === normalizedSubParam
+      ) || null
     : null;
 
   const resolvedCategoryId =
     preSelectedService?.category_id ||
+    matchedSubcategory?.parent_id ||
     matchedCategory?.parent_id ||
     matchedCategory?.id ||
     undefined;
 
   const resolvedSubcategoryId =
     preSelectedService?.subcategory_id ||
+    matchedSubcategory?.id ||
     (matchedCategory?.parent_id ? matchedCategory.id : undefined);
 
   const resolvedTitle = title || preSelectedService?.name || undefined;
   const activeCity = city?.trim() || profile?.city || "Port Harcourt";
 
-  const preloadedPros = await getDiscoverableProfessionals({
-    city: activeCity,
-    categoryId: resolvedCategoryId,
-    verifiedOnly: true,
-    limit: 6,
-  });
+  const targetMatchCatId = resolvedSubcategoryId || resolvedCategoryId;
+  const preloadedPros = targetMatchCatId
+    ? (
+        await searchAndMatchProfessionals({
+          city: activeCity,
+          categoryId: targetMatchCatId,
+          verifiedOnly: true,
+          limit: 6,
+        })
+      ).map((m) => ({
+        professional_id: m.professional_id,
+        user_id: m.user_id,
+        display_name: m.business_name,
+        avatar_url: m.avatar_url,
+        business_name: m.business_name,
+        slug: m.slug,
+        headline: m.headline,
+        bio: m.bio,
+        years_of_experience: m.years_of_experience,
+        verification_status: m.verification_status,
+        verified_at: null,
+        base_callout_fee_kobo: m.base_callout_fee_kobo,
+        currency_code: "NGN",
+        average_rating: m.average_rating,
+        review_count: m.review_count,
+        completed_jobs_count: m.completed_jobs_count,
+        response_rate_pct: 0,
+        is_available: m.is_available,
+        primary_city: m.primary_city,
+        primary_state: m.primary_state,
+        provider_type: m.provider_type,
+      }))
+    : await getDiscoverableProfessionals({
+        city: activeCity,
+        verifiedOnly: true,
+        limit: 6,
+      });
 
   return (
     <PublicShell>
@@ -113,7 +168,7 @@ export default async function PostANeedPage({
               Tell Us What You Need, Get Honest Quotes
             </h1>
             <p className="mt-4 sm:mt-5 text-base sm:text-lg lg:text-xl text-[#FAF7F3] leading-relaxed max-w-2xl mx-auto drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-              Describe your repair in plain words. We match you with verified technicians in Port Harcourt, Lagos, and Abuja who send you clear price quotes.
+              Describe what you need across any of EasyLife&apos;s 12 service sectors — home maintenance, IT, digital &amp; creative, business, automotive, construction, education, beauty, logistics, events, agriculture, or industrial engineering — and receive clear quotes from verified Nigerian professionals.
             </p>
           </div>
         </div>
@@ -123,6 +178,7 @@ export default async function PostANeedPage({
         {/* Main Request Wizard */}
         <PostANeedWizard
           categories={categories}
+          subcategories={allSubcategories}
           initialCategory={resolvedCategoryId}
           initialSubcategory={resolvedSubcategoryId}
           initialService={preSelectedService}
@@ -160,10 +216,10 @@ export default async function PostANeedPage({
                 1
               </div>
               <h4 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                Describe the Problem
+                Describe Your Need
               </h4>
               <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
-                Tell us what needs fixing, select your city, and upload photos if you have them.
+                Pick a service sector and subcategory, explain what you need, choose your city, and attach photos or briefs.
               </p>
             </div>
 
@@ -175,7 +231,7 @@ export default async function PostANeedPage({
                 Receive Clear Quotes
               </h4>
               <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
-                Verified technicians send you price quotes showing parts and labour costs.
+                Verified professionals review your scope and send clear price quotes upfront.
               </p>
             </div>
 
@@ -184,7 +240,7 @@ export default async function PostANeedPage({
                 3
               </div>
               <h4 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                Choose Your Technician
+                Choose Your Professional
               </h4>
               <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
                 Compare ratings, reviews, and prices, then accept the quote you like.
@@ -199,7 +255,7 @@ export default async function PostANeedPage({
                 Pay Safely
               </h4>
               <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
-                Your payment is held safely until the technician finishes the job and you approve the work.
+                Your payment is held safely until the professional finishes the job and you approve the work.
               </p>
             </div>
           </div>

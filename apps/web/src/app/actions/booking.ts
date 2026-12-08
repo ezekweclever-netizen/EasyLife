@@ -6,6 +6,7 @@ import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { checkCatalogueServiceAvailability } from "@/lib/supabase/catalogue-availability";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { getDiscoverableProfessionals, type PublicProfessionalItem } from "@/lib/supabase/customer";
+import { searchAndMatchProfessionals } from "@/lib/supabase/matching";
 
 export interface BookingFormState {
   status: "idle" | "success" | "error";
@@ -49,13 +50,17 @@ export async function createBookingAction(
     };
   }
 
-  const EVERYDAY_TASKS_CATEGORY_ID = "10000000-0000-4000-8000-000000000017";
+  const HOME_MAINTENANCE_CATEGORY_ID = "10000000-0000-4000-8000-000000000021";
+  const EVERYDAY_TASKS_SUBCATEGORY_ID = "10000000-0000-4000-8000-000000000017";
   const rawCategoryId = String(formData.get("categoryId") || "").trim();
   const customCategory = String(formData.get("customCategory") || "").trim();
   const isCustomCategory = rawCategoryId === "__other__";
-  const categoryId = isCustomCategory ? EVERYDAY_TASKS_CATEGORY_ID : rawCategoryId;
+  const categoryId = isCustomCategory ? HOME_MAINTENANCE_CATEGORY_ID : rawCategoryId;
   const serviceId = String(formData.get("serviceId") || "").trim();
-  const subcategoryId = String(formData.get("subcategoryId") || "").trim();
+  const rawSubcategoryId = String(formData.get("subcategoryId") || "").trim();
+  const subcategoryId = isCustomCategory
+    ? EVERYDAY_TASKS_SUBCATEGORY_ID
+    : rawSubcategoryId;
   const title = String(formData.get("title") || "").trim();
   const description = String(formData.get("description") || "").trim();
   const city = String(formData.get("city") || "Port Harcourt").trim();
@@ -113,7 +118,7 @@ export async function createBookingAction(
   }
 
   if (!description || description.length < 15) {
-    fieldErrors.description = "Please provide at least 15 characters describing the problem or repair needed.";
+    fieldErrors.description = "Please provide at least 15 characters describing the service or work needed.";
   }
 
   if (!serviceAddress || serviceAddress.length < 5) {
@@ -364,6 +369,8 @@ export async function createBookingAction(
 
   revalidatePath("/dashboard");
   revalidatePath("/bookings");
+  revalidatePath("/pro/jobs");
+  revalidatePath("/admin/categories");
 
   return {
     status: "success",
@@ -420,6 +427,8 @@ export async function acceptQuotationAction(
 
   revalidatePath("/dashboard");
   revalidatePath("/bookings");
+  revalidatePath("/pro/jobs");
+  revalidatePath("/admin/categories");
   revalidatePath(`/bookings/${bookingId}`);
   revalidatePath("/pro/jobs");
   revalidatePath("/pro/quotations");
@@ -473,6 +482,8 @@ export async function declineQuotationAction(
 
   revalidatePath("/dashboard");
   revalidatePath("/bookings");
+  revalidatePath("/pro/jobs");
+  revalidatePath("/admin/categories");
   revalidatePath(`/bookings/${bookingId}`);
   revalidatePath("/pro/quotations");
 
@@ -632,6 +643,8 @@ export async function cancelBookingAction(
 
   revalidatePath("/dashboard");
   revalidatePath("/bookings");
+  revalidatePath("/pro/jobs");
+  revalidatePath("/admin/categories");
   revalidatePath(`/bookings/${bookingId}`);
   revalidatePath("/pro/jobs");
 
@@ -695,12 +708,51 @@ export async function updateBookingJobExecutionAction(
 export async function getMatchingProfessionalsAction(params: {
   city?: string;
   categoryId?: string;
+  subcategoryId?: string;
   limit?: number;
 }): Promise<PublicProfessionalItem[]> {
   try {
+    const targetCategoryId =
+      params.subcategoryId && params.subcategoryId !== "__other__"
+        ? params.subcategoryId
+        : params.categoryId && params.categoryId !== "__other__"
+          ? params.categoryId
+          : undefined;
+
+    if (targetCategoryId) {
+      const matched = await searchAndMatchProfessionals({
+        categoryId: targetCategoryId,
+        city: params.city,
+        verifiedOnly: true,
+        limit: params.limit || 6,
+      });
+      return matched.map((m) => ({
+        professional_id: m.professional_id,
+        user_id: m.user_id,
+        display_name: m.business_name,
+        avatar_url: m.avatar_url,
+        business_name: m.business_name,
+        slug: m.slug,
+        headline: m.headline,
+        bio: m.bio,
+        years_of_experience: m.years_of_experience,
+        verification_status: m.verification_status,
+        verified_at: null,
+        base_callout_fee_kobo: m.base_callout_fee_kobo,
+        currency_code: "NGN",
+        average_rating: m.average_rating,
+        review_count: m.review_count,
+        completed_jobs_count: m.completed_jobs_count,
+        response_rate_pct: 0,
+        is_available: m.is_available,
+        primary_city: m.primary_city,
+        primary_state: m.primary_state,
+        provider_type: m.provider_type,
+      }));
+    }
+
     return await getDiscoverableProfessionals({
       city: params.city,
-      categoryId: params.categoryId,
       verifiedOnly: true,
       limit: params.limit || 6,
     });

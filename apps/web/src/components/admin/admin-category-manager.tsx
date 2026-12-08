@@ -13,13 +13,26 @@ import {
 } from "@/app/actions/admin-categories";
 import type { AdminCategoryRecord } from "@/lib/supabase/admin-catalogue";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
+import { Icon } from "@/components/site/icons";
+import { resolveCatalogueIcon } from "@/lib/catalogue-display";
 
 interface AdminCategoryManagerProps {
   initialCategories: AdminCategoryRecord[];
 }
 
 const AVAILABLE_ICONS = [
-  { name: "wrench", label: "Wrench (Plumbing / Mechanical)" },
+  { name: "wrench", label: "Wrench (Home & Property Maintenance)" },
+  { name: "laptop", label: "Laptop (Technology & IT Services)" },
+  { name: "megaphone", label: "Megaphone (Digital Marketing & Creative)" },
+  { name: "briefcase", label: "Briefcase (Business & Professional Support)" },
+  { name: "car", label: "Car (Automotive & Transportation)" },
+  { name: "building", label: "Building (Construction, Interior & Engineering)" },
+  { name: "graduation-cap", label: "Graduation Cap (Education & Training)" },
+  { name: "scissors", label: "Scissors (Beauty, Fashion & Personal)" },
+  { name: "truck", label: "Truck (Logistics, Delivery & Moving)" },
+  { name: "calendar", label: "Calendar (Events & Hospitality)" },
+  { name: "leaf", label: "Leaf (Agriculture & Environmental)" },
+  { name: "factory", label: "Factory (Industrial & Specialist Technical)" },
   { name: "zap", label: "Zap / Lightning (Electrical)" },
   { name: "wind", label: "Wind (AC / HVAC)" },
   { name: "settings", label: "Gears (Generator / Repairs)" },
@@ -29,14 +42,9 @@ const AVAILABLE_ICONS = [
   { name: "shield", label: "Shield (Pest Control / Security)" },
   { name: "sun", label: "Sun (Solar / Renewable Energy)" },
   { name: "grid", label: "Grid (Tiling / Flooring)" },
-  { name: "car", label: "Car (Automotive)" },
-  { name: "truck", label: "Truck (Moving / Relocation)" },
   { name: "shirt", label: "Shirt (Laundry / Dry Cleaning)" },
-  { name: "scissors", label: "Scissors (Beauty & Grooming)" },
-  { name: "calendar", label: "Calendar (Events & Hospitality)" },
-  { name: "droplets", label: "Droplets (Borehole / Water)" },
-  { name: "cpu", label: "CPU / Appliances & Electronics" },
-  { name: "tool", label: "Toolbox (General Maintenance)" },
+  { name: "cpu", label: "CPU (Appliances & Electronics)" },
+  { name: "clipboard", label: "Clipboard (Everyday / Admin Services)" },
 ];
 
 type CategoryFilterMode =
@@ -67,16 +75,12 @@ export function AdminCategoryManager({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterMode, setFilterMode] =
     useState<CategoryFilterMode>("all_non_archived");
-  const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    for (const c of initialCategories) {
-      if (!c.parent_id) initial[c.id] = true;
-    }
-    return initial;
-  });
+  const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
+  const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [editingCategory, setEditingCategory] = useState<AdminCategoryRecord | null>(
     null
   );
@@ -134,6 +138,10 @@ export function AdminCategoryManager({
       (sum, c) => sum + c.service_count,
       0
     );
+    const totalRequests = nonArchivedMain.reduce(
+      (sum, c) => sum + c.booking_count,
+      0
+    );
     return {
       mainTotal: nonArchivedMain.length,
       mainActive: activeMain,
@@ -141,6 +149,7 @@ export function AdminCategoryManager({
       subActive: activeSubs,
       homepageCount,
       totalServices,
+      totalRequests,
     };
   }, [nonArchivedMain, nonArchivedSubs]);
 
@@ -257,11 +266,12 @@ export function AdminCategoryManager({
   };
 
   const openAddModal = (presetParentId = "") => {
+    setModalError(null);
     setEditingCategory(null);
     setFormName("");
     setFormSlug("");
     setFormDescription("");
-    setFormIcon("tool");
+    setFormIcon("wrench");
     setFormCommissionPct("10");
     const siblings = presetParentId
       ? subcategoriesByParent.get(presetParentId) ?? []
@@ -278,11 +288,12 @@ export function AdminCategoryManager({
   };
 
   const openEditModal = (cat: AdminCategoryRecord) => {
+    setModalError(null);
     setEditingCategory(cat);
     setFormName(cat.name);
     setFormSlug(cat.slug);
     setFormDescription(cat.description || "");
-    setFormIcon(cat.icon_name || "tool");
+    setFormIcon(cat.icon_name || "wrench");
     setFormCommissionPct(((cat.default_commission_bps || 1000) / 100).toString());
     setFormDisplayOrder(cat.display_order || 0);
     setFormParentId(cat.parent_id || "");
@@ -319,6 +330,7 @@ export function AdminCategoryManager({
   const handleSaveCategory = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
 
     const commissionNum = Number.parseFloat(formCommissionPct);
     const commissionBps = Number.isFinite(commissionNum)
@@ -359,8 +371,10 @@ export function AdminCategoryManager({
       }
 
       if (res.status === "error") {
+        setModalError(res.message);
         setFeedback({ type: "error", text: res.message });
       } else {
+        setModalError(null);
         setFeedback({ type: "success", text: res.message });
         setIsModalOpen(false);
         if (res.data) {
@@ -564,12 +578,17 @@ export function AdminCategoryManager({
 
         <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-slate-200 dark:border-[#2E343B] p-4 shadow-xs">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Catalogue Services
+            Services &amp; Requests
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
-              {kpis.totalServices}
-            </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2 flex-wrap">
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                {kpis.totalServices}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                • {kpis.totalRequests} {kpis.totalRequests === 1 ? "request" : "requests"}
+              </span>
+            </div>
             <Link
               href="/admin/services"
               className="text-xs font-bold text-[#E8590C] hover:underline"
@@ -724,18 +743,18 @@ export function AdminCategoryManager({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-[#1F2328] text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider border-b border-slate-200 dark:border-[#2E343B]">
                 <tr>
-                  <th className="py-3 px-4 w-24 text-center">Order</th>
-                  <th className="py-3 px-4 min-w-[260px]">
+                  <th className="py-3 px-2.5 w-16 text-center">Order</th>
+                  <th className="py-3 px-3">
                     Category / Subcategory
                   </th>
-                  <th className="py-3 px-4 min-w-[200px]">
+                  <th className="py-3 px-3 w-[190px]">
                     Keywords &amp; Stats
                   </th>
-                  <th className="py-3 px-4 text-center">Fee</th>
-                  <th className="py-3 px-4 text-center min-w-[240px]">
+                  <th className="py-3 px-2 w-14 text-center">Fee</th>
+                  <th className="py-3 px-2.5 text-center w-[165px]">
                     Visibility &amp; Status
                   </th>
-                  <th className="py-3 px-4 text-right min-w-[210px]">Actions</th>
+                  <th className="py-3 px-3 text-right w-[175px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800 dark:text-slate-100">
@@ -753,13 +772,17 @@ export function AdminCategoryManager({
                     const mainIndexInAll = nonArchivedMain.findIndex(
                       (m) => m.id === main.id
                     );
-                    const isExpanded = expandedParents[main.id] ?? true;
+                    const autoExpand =
+                      searchQuery.trim().length > 0 ||
+                      filterMode === "featured" ||
+                      filterMode === "popular";
+                    const isExpanded = autoExpand || (expandedParents[main.id] ?? false);
 
                     return (
                       <React.Fragment key={main.id}>
                         {/* MAIN CATEGORY ROW */}
                         <tr className="bg-white dark:bg-[#1F2328] hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328]/80 transition">
-                          <td className="py-3.5 px-4 text-center">
+                          <td className="py-3 px-2.5 text-center">
                             <div className="flex items-center justify-center gap-1.5 font-mono font-bold text-slate-600 dark:text-slate-300">
                               <span>#{main.display_order}</span>
                               <div className="flex flex-col">
@@ -801,8 +824,8 @@ export function AdminCategoryManager({
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-start gap-3">
+                          <td className="py-3 px-3">
+                            <div className="flex items-start gap-2.5">
                               <button
                                 type="button"
                                 onClick={() => toggleExpand(main.id)}
@@ -816,15 +839,27 @@ export function AdminCategoryManager({
                                 {isExpanded ? "▾" : "▸"}
                               </button>
 
-                              {main.image_url ? (
+                              {main.image_url && !brokenImageIds[main.id] ? (
                                 <img
                                   src={main.image_url}
                                   alt={main.name}
-                                  className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-[#2E343B] bg-slate-100 dark:bg-slate-800 shrink-0"
+                                  onError={() =>
+                                    setBrokenImageIds((prev) => ({
+                                      ...prev,
+                                      [main.id]: true,
+                                    }))
+                                  }
+                                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-[#2E343B] bg-slate-100 dark:bg-slate-800 shrink-0"
                                 />
                               ) : (
-                                <div className="w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#E8590C] flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
-                                  {main.icon_name || "tool"}
+                                <div
+                                  className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#E8590C] flex items-center justify-center shrink-0"
+                                  title={main.icon_name || "wrench"}
+                                >
+                                  <Icon
+                                    name={resolveCatalogueIcon(main.icon_name, main.slug)}
+                                    className="h-5 w-5"
+                                  />
                                 </div>
                               )}
 
@@ -847,7 +882,7 @@ export function AdminCategoryManager({
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-3">
                             <div className="flex flex-wrap gap-1 mb-1.5">
                               {(main.keywords || []).slice(0, 4).map((kw) => (
                                 <span
@@ -863,18 +898,41 @@ export function AdminCategoryManager({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                              {main.subcategory_count} subcats • {main.service_count} services •{" "}
-                              {main.professional_service_count} pros
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span>{main.subcategory_count} subcats</span>
+                              <span>•</span>
+                              <span>{main.service_count} services</span>
+                              <span>•</span>
+                              <span
+                                className={
+                                  main.professional_service_count > 0
+                                    ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                                    : undefined
+                                }
+                              >
+                                {main.professional_service_count}{" "}
+                                {main.professional_service_count === 1 ? "pro" : "pros"}
+                              </span>
+                              <span>•</span>
+                              <span
+                                className={
+                                  main.booking_count > 0
+                                    ? "font-semibold text-[#E8590C]"
+                                    : undefined
+                                }
+                              >
+                                {main.booking_count}{" "}
+                                {main.booking_count === 1 ? "request" : "requests"}
+                              </span>
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-4 text-center font-mono font-semibold text-slate-700 dark:text-slate-200">
+                          <td className="py-3 px-2 text-center font-mono font-semibold text-slate-700 dark:text-slate-200">
                             {(main.default_commission_bps / 100).toFixed(1)}%
                           </td>
 
-                          <td className="py-3.5 px-4">
-                            <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <td className="py-3 px-2.5">
+                            <div className="flex flex-wrap items-center justify-center gap-1">
                               <button
                                 type="button"
                                 disabled={isPending}
@@ -928,26 +986,26 @@ export function AdminCategoryManager({
                             </div>
                           </td>
 
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                          <td className="py-3 px-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1 flex-wrap">
                               <button
                                 type="button"
                                 onClick={() => openAddModal(main.id)}
-                                className="px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[11px] font-bold text-teal-800 dark:text-[#F06A1F] hover:bg-teal-100"
+                                className="px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[11px] font-bold text-teal-800 dark:text-[#F06A1F] hover:bg-teal-100"
                                 title="Add subcategory under this main category"
                               >
                                 + Sub
                               </button>
                               <Link
                                 href={`/admin/services?category=${main.id}`}
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2E343B] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
+                                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#2E343B] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
                               >
                                 Services
                               </Link>
                               <button
                                 type="button"
                                 onClick={() => openEditModal(main)}
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2E343B] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
+                                className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#2E343B] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
                               >
                                 Edit
                               </button>
@@ -955,7 +1013,7 @@ export function AdminCategoryManager({
                                 type="button"
                                 disabled={isPending}
                                 onClick={() => handleArchive(main)}
-                                className="px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/60 disabled:opacity-40"
+                                className="px-2 py-1 rounded-lg border border-red-200 dark:border-red-800 text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/60 disabled:opacity-40"
                               >
                                 Archive
                               </button>
@@ -979,7 +1037,7 @@ export function AdminCategoryManager({
                                 key={sub.id}
                                 className="bg-slate-50 dark:bg-[#1F2328]/65 hover:bg-teal-50 dark:bg-teal-950/60/30 transition"
                               >
-                                <td className="py-3 px-4 text-center">
+                                <td className="py-2.5 px-2.5 text-center">
                                   <div className="flex items-center justify-center gap-1.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                     <span>#{sub.display_order}</span>
                                     <div className="flex flex-col">
@@ -1021,20 +1079,32 @@ export function AdminCategoryManager({
                                   </div>
                                 </td>
 
-                                <td className="py-3 px-4">
-                                  <div className="flex items-start gap-2.5 pl-6">
+                                <td className="py-2.5 px-3">
+                                  <div className="flex items-start gap-2 pl-4">
                                     <span className="text-slate-300 font-mono text-sm mt-1">
                                       └─
                                     </span>
-                                    {sub.image_url ? (
+                                    {sub.image_url && !brokenImageIds[sub.id] ? (
                                       <img
                                         src={sub.image_url}
                                         alt={sub.name}
-                                        className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shrink-0"
+                                        onError={() =>
+                                          setBrokenImageIds((prev) => ({
+                                            ...prev,
+                                            [sub.id]: true,
+                                          }))
+                                        }
+                                        className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shrink-0"
                                       />
                                     ) : (
-                                      <div className="w-9 h-9 rounded-lg bg-white dark:bg-[#1F2328] border border-slate-200 dark:border-[#2E343B] text-slate-600 dark:text-slate-300 flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
-                                        {sub.icon_name || "tool"}
+                                      <div
+                                        className="w-8 h-8 rounded-lg bg-white dark:bg-[#1F2328] border border-slate-200 dark:border-[#2E343B] text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0"
+                                        title={sub.icon_name || "wrench"}
+                                      >
+                                        <Icon
+                                          name={resolveCatalogueIcon(sub.icon_name, sub.slug)}
+                                          className="h-4 w-4"
+                                        />
                                       </div>
                                     )}
                                     <div className="min-w-0">
@@ -1056,7 +1126,7 @@ export function AdminCategoryManager({
                                   </div>
                                 </td>
 
-                                <td className="py-3 px-4">
+                                <td className="py-2.5 px-3">
                                   <div className="flex flex-wrap gap-1 mb-1">
                                     {(sub.keywords || []).slice(0, 3).map((kw) => (
                                       <span
@@ -1067,17 +1137,39 @@ export function AdminCategoryManager({
                                       </span>
                                     ))}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                    {sub.service_count} services
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                    <span>{sub.service_count} services</span>
+                                    <span>•</span>
+                                    <span
+                                      className={
+                                        sub.professional_service_count > 0
+                                          ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                                          : undefined
+                                      }
+                                    >
+                                      {sub.professional_service_count}{" "}
+                                      {sub.professional_service_count === 1 ? "pro" : "pros"}
+                                    </span>
+                                    <span>•</span>
+                                    <span
+                                      className={
+                                        sub.booking_count > 0
+                                          ? "font-semibold text-[#E8590C]"
+                                          : undefined
+                                      }
+                                    >
+                                      {sub.booking_count}{" "}
+                                      {sub.booking_count === 1 ? "request" : "requests"}
+                                    </span>
                                   </div>
                                 </td>
 
-                                <td className="py-3 px-4 text-center font-mono text-slate-600 dark:text-slate-300">
+                                <td className="py-2.5 px-2 text-center font-mono text-slate-600 dark:text-slate-300">
                                   {(sub.default_commission_bps / 100).toFixed(1)}%
                                 </td>
 
-                                <td className="py-3 px-4">
-                                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                                <td className="py-2.5 px-2.5">
+                                  <div className="flex flex-wrap items-center justify-center gap-1">
                                     <button
                                       type="button"
                                       disabled={isPending}
@@ -1123,18 +1215,18 @@ export function AdminCategoryManager({
                                   </div>
                                 </td>
 
-                                <td className="py-3 px-4 text-right">
-                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                <td className="py-2.5 px-3 text-right">
+                                  <div className="inline-flex items-center justify-end gap-1 flex-wrap">
                                     <Link
                                       href={`/admin/services?category=${main.id}&subcategory=${sub.id}`}
-                                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
+                                      className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
                                     >
                                       Services
                                     </Link>
                                     <button
                                       type="button"
                                       onClick={() => openEditModal(sub)}
-                                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
+                                      className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-slate-800"
                                     >
                                       Edit
                                     </button>
@@ -1142,7 +1234,7 @@ export function AdminCategoryManager({
                                       type="button"
                                       disabled={isPending}
                                       onClick={() => handleArchive(sub)}
-                                      className="px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/60 disabled:opacity-40"
+                                      className="px-2 py-1 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-[#1F2328] text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:bg-red-950/60 disabled:opacity-40"
                                     >
                                       Archive
                                     </button>
@@ -1188,6 +1280,11 @@ export function AdminCategoryManager({
             </div>
 
             <form onSubmit={handleSaveCategory} className="space-y-4">
+              {modalError && (
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-800 dark:text-red-300">
+                  {modalError}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">

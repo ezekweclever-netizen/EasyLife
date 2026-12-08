@@ -36,14 +36,15 @@ export function ProServicesManager({
   const [isPending, startTransition] = useTransition();
   const [showAddForm, setShowAddForm] = useState(false);
 
-  // Add form state (3-tier cascade: Main Category -> Subcategory -> Individual Service)
+  // Add form state (12-sector + 186-subcategory + optional individual service cascade)
+  const [quickSearch, setQuickSearch] = useState("");
   const [selectedMainCatId, setSelectedMainCatId] = useState(
     catalogueTree[0]?.id || categories[0]?.id || ""
   );
   const [selectedSubcatId, setSelectedSubcatId] = useState("all");
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [serviceTitle, setServiceTitle] = useState("");
-  const [minPriceNaira, setMinPriceNaira] = useState("10000");
+  const [minPriceNaira, setMinPriceNaira] = useState("");
   const [maxPriceNaira, setMaxPriceNaira] = useState("");
   const [description, setDescription] = useState("");
   const [qualificationNotes, setQualificationNotes] = useState("");
@@ -94,10 +95,55 @@ export function ProServicesManager({
     [availableCatalogueServices, selectedServiceId]
   );
 
+  const quickSearchMatches = useMemo(() => {
+    const q = quickSearch.trim().toLowerCase();
+    if (!q) return [];
+    const results: Array<{
+      mainId: string;
+      mainName: string;
+      subId: string;
+      subName: string;
+    }> = [];
+    for (const main of catalogueTree) {
+      for (const sub of main.subcategories || []) {
+        const hay = [
+          sub.name,
+          main.name,
+          sub.description || "",
+          ...(Array.isArray(sub.keywords) ? sub.keywords : []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (hay.includes(q)) {
+          results.push({
+            mainId: main.id,
+            mainName: main.name,
+            subId: sub.id,
+            subName: sub.name,
+          });
+        }
+      }
+    }
+    return results.slice(0, 10);
+  }, [catalogueTree, quickSearch]);
+
   const handleSelectMainCategory = (mainId: string) => {
     setSelectedMainCatId(mainId);
     setSelectedSubcatId("all");
     setSelectedServiceId("");
+  };
+
+  const handleSelectSubcategory = (subId: string, mainOverride?: string) => {
+    if (mainOverride) {
+      setSelectedMainCatId(mainOverride);
+    }
+    setSelectedSubcatId(subId);
+    setSelectedServiceId("");
+    const mainNode = catalogueTree.find((c) => c.id === (mainOverride || selectedMainCatId));
+    const sub = mainNode?.subcategories.find((s) => s.id === subId);
+    if (sub) {
+      setServiceTitle(sub.name);
+    }
   };
 
   const handleSelectCatalogueService = (srvId: string) => {
@@ -145,8 +191,10 @@ export function ProServicesManager({
       if (res.ok) {
         setSelectedServiceId("");
         setServiceTitle("");
+        setMinPriceNaira("");
         setDescription("");
         setMaxPriceNaira("");
+        setQuickSearch("");
         setQualificationNotes("");
         setCertificationReference("");
         setIsPrimary(false);
@@ -267,61 +315,92 @@ export function ProServicesManager({
           className="p-4 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60/40 space-y-4"
         >
           {catalogueTree.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  1. Main Category *
+                  Quick Search All 186 Subcategories
                 </label>
-                <select
-                  value={selectedMainCatId}
-                  onChange={(e) => handleSelectMainCategory(e.target.value)}
+                <input
+                  type="search"
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  placeholder="Type a skill (e.g. Website, Accounting, Solar, Welding, Catering)..."
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
-                >
-                  {catalogueTree.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                />
+                {quickSearchMatches.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {quickSearchMatches.map((m) => (
+                      <button
+                        key={m.subId}
+                        type="button"
+                        onClick={() => {
+                          handleSelectSubcategory(m.subId, m.mainId);
+                          setQuickSearch("");
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#1F2328] border border-teal-300 dark:border-teal-700 text-[11px] font-semibold text-slate-800 dark:text-slate-100 hover:border-[#E8590C] cursor-pointer"
+                      >
+                        {m.subName}{" "}
+                        <span className="text-[10px] text-slate-400">({m.mainName})</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  2. Subcategory
-                </label>
-                <select
-                  value={selectedSubcatId}
-                  onChange={(e) => {
-                    setSelectedSubcatId(e.target.value);
-                    setSelectedServiceId("");
-                  }}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="all">All Subcategories ({availableCatalogueServices.length})</option>
-                  {availableSubcategories.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.name} ({sub.services.length})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    1. Parent Sector *
+                  </label>
+                  <select
+                    value={selectedMainCatId}
+                    onChange={(e) => handleSelectMainCategory(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
+                  >
+                    {catalogueTree.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  3. Individual Service
-                </label>
-                <select
-                  value={selectedServiceId}
-                  onChange={(e) => handleSelectCatalogueService(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
-                >
-                  <option value="">-- Select Catalogue Service or Custom --</option>
-                  {availableCatalogueServices.map((srv) => (
-                    <option key={srv.id} value={srv.id}>
-                      {srv.name}
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    2. Subcategory *
+                  </label>
+                  <select
+                    value={selectedSubcatId}
+                    onChange={(e) => handleSelectSubcategory(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
+                  >
+                    <option value="all">-- Select Subcategory ({availableSubcategories.length}) --</option>
+                    {availableSubcategories.map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.name}
+                        {sub.services.length > 0 ? ` (${sub.services.length} pkgs)` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    3. Specific Package (Optional)
+                  </label>
+                  <select
+                    value={selectedServiceId}
+                    onChange={(e) => handleSelectCatalogueService(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
+                  >
+                    <option value="">-- Use Subcategory or Custom Title --</option>
+                    {availableCatalogueServices.map((srv) => (
+                      <option key={srv.id} value={srv.id}>
+                        {srv.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           ) : (
@@ -376,15 +455,15 @@ export function ProServicesManager({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                Starting Price (₦ NGN)
+                Starting Price (₦ NGN, Optional)
               </label>
               <input
                 type="number"
                 min="0"
                 step="500"
-                required
                 value={minPriceNaira}
                 onChange={(e) => setMinPriceNaira(e.target.value)}
+                placeholder="Blank = Price on request"
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs text-slate-900 dark:text-white"
               />
             </div>
@@ -545,8 +624,11 @@ export function ProServicesManager({
 
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
                       <span className="text-[#E8590C] font-bold text-xs">
-                        ₦{minPrice.toLocaleString("en-NG")}
-                        {maxPrice ? ` – ₦${maxPrice.toLocaleString("en-NG")}` : "+"}
+                        {minPrice > 0
+                          ? `₦${minPrice.toLocaleString("en-NG")}${
+                              maxPrice ? ` – ₦${maxPrice.toLocaleString("en-NG")}` : "+"
+                            }`
+                          : "Price on request"}
                       </span>
                       {s.years_experience_in_service !== null &&
                         s.years_experience_in_service !== undefined && (

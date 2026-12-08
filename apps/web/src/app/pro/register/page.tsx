@@ -13,7 +13,8 @@ import { ProRegisterWizard } from "@/components/pro/pro-register-wizard";
 
 export const metadata: Metadata = {
   title: "Professional Onboarding & Registration — EasyLife Nigeria",
-  description: "Register your technical trade business or artisan practice on EasyLife.",
+  description:
+    "Register your professional practice, trade, freelance specialty, or service business across all 12 EasyLife service sectors in Nigeria.",
 };
 
 export default async function ProRegisterPage() {
@@ -44,13 +45,13 @@ export default async function ProRegisterPage() {
     <div className="max-w-4xl mx-auto py-6">
       <div className="mb-6 text-center">
         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#E8590C] text-xs font-semibold mb-3">
-          Technician &amp; Artisan Registration
+          Professional &amp; Service Provider Onboarding
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          Join Nigeria&apos;s Verified Service Network
+          Join Nigeria&apos;s Everyday Services Marketplace
         </h1>
-        <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
-          Select your specific trade services from our verified catalogue, declare qualifications, choose operating hubs across Port Harcourt, Lagos, and Abuja, and submit credentials for vetting.
+        <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+          Select your parent sectors and subcategories across household trades, IT, digital &amp; creative, business support, automotive, construction, education, beauty, logistics, events, agriculture, or industrial engineering.
         </p>
       </div>
 

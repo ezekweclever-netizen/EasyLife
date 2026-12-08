@@ -24,6 +24,11 @@ const VALID_PROVIDER_TYPES: ProviderType[] = [
   "dispatch_rider",
   "property_agent",
   "general_artisan",
+  "freelancer",
+  "technical_specialist",
+  "consultant",
+  "service_business",
+  "agency",
 ];
 
 function resolvePilotCityState(city: string): string {
@@ -126,6 +131,7 @@ export async function registerProfessionalAction(
     .filter((d) => !Number.isNaN(d) && d >= 0 && d <= 6);
   const workingDays = workingDaysRaw.length > 0 ? workingDaysRaw : [1, 2, 3, 4, 5, 6];
   const serviceQualificationsRaw = String(formData.get("serviceQualificationsJson") || "{}");
+  const categoryDetailsRaw = String(formData.get("categoryDetailsJson") || "{}");
   const startTime = String(formData.get("startTime") || "08:00").trim();
   const endTime = String(formData.get("endTime") || "18:00").trim();
   const rawProviderType = String(formData.get("providerType") || "trade_technician").trim();
@@ -155,6 +161,25 @@ export async function registerProfessionalAction(
     }
   } catch {
     serviceQualifications = {};
+  }
+
+  let categoryDetails: Record<
+    string,
+    {
+      serviceTitle?: string;
+      minPriceNaira?: number | null;
+      qualificationNotes?: string;
+      certificationReference?: string;
+      yearsExperienceInService?: number | null;
+    }
+  > = {};
+  try {
+    const parsed = JSON.parse(categoryDetailsRaw);
+    if (parsed && typeof parsed === "object") {
+      categoryDetails = parsed;
+    }
+  } catch {
+    categoryDetails = {};
   }
 
   // Field validations
@@ -365,23 +390,60 @@ export async function registerProfessionalAction(
     }
   }
 
-  // Fallback / broad category selection for any chosen category without specific service selection
-  for (const catId of categoryIds) {
-    if (coveredCategoryIds.has(catId) || existingCategoryOnlyIds.has(catId)) continue;
-    await supabaseFetch(config, "/rest/v1/professional_services", {
-      method: "POST",
-      accessToken: auth.accessToken,
-      headers: { Prefer: "resolution=ignore-duplicates" },
-      body: {
-        professional_id: proProfileId,
-        category_id: catId,
-        min_price_kobo: calloutFeeKobo,
-        currency_code: "NGN",
-        is_primary_skill: !primaryAssigned,
-        is_active: true,
-      },
-    });
-    primaryAssigned = true;
+  // Subcategory / category selections (supports all 12 sectors & 186 subcategories directly)
+  const remainingCatIds = categoryIds.filter(
+    (catId) => !coveredCategoryIds.has(catId) && !existingCategoryOnlyIds.has(catId)
+  );
+  if (remainingCatIds.length > 0) {
+    const catNamesRes = await supabaseFetch<Array<{ id: string; name: string }>>(
+      config,
+      `/rest/v1/service_categories?id=in.(${remainingCatIds.join(",")})&is_active=eq.true&deleted_at=is.null&select=id,name`,
+      { accessToken: auth.accessToken }
+    );
+    const catNameMap = new Map(
+      (catNamesRes.ok && Array.isArray(catNamesRes.data) ? catNamesRes.data : []).map((c) => [
+        c.id,
+        c.name,
+      ])
+    );
+
+    for (const catId of remainingCatIds) {
+      const catName = catNameMap.get(catId);
+      if (!catName) continue;
+      const details = categoryDetails[catId] || {};
+      const customMinKobo =
+        typeof details.minPriceNaira === "number" &&
+        Number.isFinite(details.minPriceNaira) &&
+        details.minPriceNaira >= 0
+          ? Math.round(details.minPriceNaira * 100)
+          : calloutFeeKobo;
+      const qualYears =
+        typeof details.yearsExperienceInService === "number" &&
+        !Number.isNaN(details.yearsExperienceInService)
+          ? Math.min(70, Math.max(0, Math.round(details.yearsExperienceInService)))
+          : yearsExperience;
+
+      const insertCatRes = await supabaseFetch(config, "/rest/v1/professional_services", {
+        method: "POST",
+        accessToken: auth.accessToken,
+        headers: { Prefer: "resolution=ignore-duplicates" },
+        body: {
+          professional_id: proProfileId,
+          category_id: catId,
+          service_title: details.serviceTitle?.trim() || catName,
+          min_price_kobo: customMinKobo,
+          currency_code: "NGN",
+          qualification_notes: details.qualificationNotes?.trim() || null,
+          certification_reference: details.certificationReference?.trim() || null,
+          years_experience_in_service: qualYears,
+          is_primary_skill: !primaryAssigned,
+          is_active: true,
+        },
+      });
+      if (insertCatRes.ok) {
+        primaryAssigned = true;
+      }
+    }
   }
 
   // 3. Insert approved operating locations / neighbourhoods
@@ -473,6 +535,7 @@ export async function registerProfessionalAction(
   revalidatePath("/pro/dashboard");
   revalidatePath("/pro/profile");
   revalidatePath("/pro/jobs");
+  revalidatePath("/services");
   revalidatePath("/explore-services");
 
   return {
@@ -561,6 +624,7 @@ export async function updateProfessionalProfileAction(input: {
   revalidatePath("/pro/profile");
   revalidatePath("/pro/dashboard");
   revalidatePath(`/professionals/${owner.id}`);
+  revalidatePath("/services");
   revalidatePath("/explore-services");
 
   return { ok: true, message: "Business profile updated successfully." };
@@ -1638,6 +1702,7 @@ export async function addProfessionalServiceAction(input: {
   revalidatePath("/pro/profile");
   revalidatePath("/pro/dashboard");
   revalidatePath(`/professionals/${owner.id}`);
+  revalidatePath("/services");
   revalidatePath("/explore-services");
 
   return {
@@ -1756,6 +1821,7 @@ export async function updateProfessionalServiceAction(input: {
   revalidatePath("/pro/profile");
   revalidatePath("/pro/dashboard");
   revalidatePath(`/professionals/${owner.id}`);
+  revalidatePath("/services");
   revalidatePath("/explore-services");
 
   return {
@@ -1808,6 +1874,7 @@ export async function deleteProfessionalServiceAction(
   revalidatePath("/pro/profile");
   revalidatePath("/pro/dashboard");
   revalidatePath(`/professionals/${owner.id}`);
+  revalidatePath("/services");
   revalidatePath("/explore-services");
 
   return { ok: true, message: "Service removed from your active catalogue." };
@@ -1932,6 +1999,155 @@ export async function removeProCoverPhotoAction(
   revalidatePath(`/professionals/${owner.id}`);
 
   return { ok: true };
+}
+
+/**
+ * Upload a real work portfolio photo to the professional's profile (max 8 photos, 4 MB each).
+ */
+export async function uploadProPortfolioPhotoAction(
+  formData: FormData
+): Promise<{ ok: boolean; photos?: string[]; error?: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, error: "Please sign in with your Professional account to upload portfolio photos." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, error: "Database configuration unavailable." };
+  }
+
+  const professionalId = String(formData.get("professionalId") || "").trim();
+  const owner = await verifyOwnedProfessional(config, professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, error: "Professional profile not found." };
+  }
+
+  const file = formData.get("file") as File | null;
+  if (!file || typeof file === "string" || file.size === 0) {
+    return { ok: false, error: "Please choose an image file to upload." };
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    return { ok: false, error: "Portfolio photo must not exceed 4 MB." };
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    return { ok: false, error: "Only JPG, PNG, and WebP images are supported." };
+  }
+
+  const curRes = await supabaseFetch<Array<{ portfolio_photos: string[] | null }>>(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}&limit=1&select=portfolio_photos`,
+    { accessToken: guard.accessToken }
+  );
+  const existingPhotos =
+    curRes.ok && Array.isArray(curRes.data) && Array.isArray(curRes.data[0]?.portfolio_photos)
+      ? curRes.data[0]!.portfolio_photos.filter((u): u is string => typeof u === "string" && u.length > 0)
+      : [];
+
+  if (existingPhotos.length >= 8) {
+    return { ok: false, error: "Maximum of 8 work portfolio photos reached. Remove one before adding another." };
+  }
+
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${guard.user.id}/portfolio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${extension}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  const uploadResult = await storageService.uploadFile({
+    bucketId: "portfolio-media",
+    path,
+    data: buffer,
+    mimeType: file.type,
+    userId: guard.user.id,
+    upsert: true,
+  });
+
+  if (!uploadResult.success || !uploadResult.url) {
+    return { ok: false, error: uploadResult.error || "Could not upload portfolio photo." };
+  }
+
+  const nextPhotos = [...existingPhotos, uploadResult.url];
+  const patchRes = await supabaseFetch(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}`,
+    {
+      method: "PATCH",
+      accessToken: guard.accessToken,
+      body: {
+        portfolio_photos: nextPhotos,
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
+
+  if (!patchRes.ok) {
+    return { ok: false, error: patchRes.message || "Could not save portfolio photo." };
+  }
+
+  revalidatePath("/pro/profile");
+  revalidatePath("/pro/dashboard");
+  revalidatePath(`/professionals/${owner.id}`);
+
+  return { ok: true, photos: nextPhotos };
+}
+
+/**
+ * Remove a work portfolio photo from the professional's profile.
+ */
+export async function removeProPortfolioPhotoAction(
+  professionalId: string,
+  photoUrl: string
+): Promise<{ ok: boolean; photos?: string[]; error?: string }> {
+  const guard = await requirePrimaryRole(["professional"]);
+  if (!guard.ok) {
+    return { ok: false, error: "Authentication required." };
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { ok: false, error: "Database configuration unavailable." };
+  }
+
+  const owner = await verifyOwnedProfessional(config, professionalId, guard.user.id, guard.accessToken);
+  if (!owner) {
+    return { ok: false, error: "Professional profile not found." };
+  }
+
+  const curRes = await supabaseFetch<Array<{ portfolio_photos: string[] | null }>>(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}&limit=1&select=portfolio_photos`,
+    { accessToken: guard.accessToken }
+  );
+  const existingPhotos =
+    curRes.ok && Array.isArray(curRes.data) && Array.isArray(curRes.data[0]?.portfolio_photos)
+      ? curRes.data[0]!.portfolio_photos.filter((u): u is string => typeof u === "string" && u.length > 0)
+      : [];
+
+  const nextPhotos = existingPhotos.filter((u) => u !== photoUrl);
+
+  const patchRes = await supabaseFetch(
+    config,
+    `/rest/v1/professional_profiles?id=eq.${owner.id}&user_id=eq.${guard.user.id}`,
+    {
+      method: "PATCH",
+      accessToken: guard.accessToken,
+      body: {
+        portfolio_photos: nextPhotos,
+        updated_at: new Date().toISOString(),
+      },
+    }
+  );
+
+  if (!patchRes.ok) {
+    return { ok: false, error: patchRes.message || "Could not remove portfolio photo." };
+  }
+
+  revalidatePath("/pro/profile");
+  revalidatePath("/pro/dashboard");
+  revalidatePath(`/professionals/${owner.id}`);
+
+  return { ok: true, photos: nextPhotos };
 }
 
 /**

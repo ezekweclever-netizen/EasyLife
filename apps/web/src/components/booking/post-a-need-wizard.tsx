@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useTransition } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,6 +23,7 @@ import type { CatalogueServiceItem } from "@easylife/shared-types";
 
 export interface PostANeedWizardProps {
   categories: ServiceCategoryItem[];
+  subcategories?: ServiceCategoryItem[];
   initialCategory?: string;
   initialSubcategory?: string;
   initialService?: CatalogueServiceItem | null;
@@ -79,6 +80,7 @@ const PILOT_CITIES_CONFIG = [
 
 export function PostANeedWizard({
   categories,
+  subcategories = [],
   initialCategory,
   initialSubcategory,
   initialService,
@@ -99,6 +101,7 @@ export function PostANeedWizard({
   );
   const [customCategory, setCustomCategory] = useState("");
   const [subcategoryId, setSubcategoryId] = useState(initialSubcategory || "");
+  const [serviceQuickSearch, setServiceQuickSearch] = useState("");
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [urgency, setUrgency] = useState<"normal" | "high" | "emergency">(
@@ -155,7 +158,52 @@ export function PostANeedWizard({
   const currentCityConfig =
     PILOT_CITIES_CONFIG.find((c) => c.name === city) || PILOT_CITIES_CONFIG[0]!;
 
-  // Refresh matching professionals when city or category changes
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const availableSubcategories = useMemo(() => {
+    if (!categoryId || categoryId === OTHER_OPTION_VALUE) return [];
+    return subcategories
+      .filter((s) => s.parent_id === categoryId)
+      .sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name));
+  }, [subcategories, categoryId]);
+
+  const selectedSubcategoryObj = useMemo(
+    () => subcategories.find((s) => s.id === subcategoryId) || null,
+    [subcategories, subcategoryId]
+  );
+
+  const quickSearchMatches = useMemo(() => {
+    const q = serviceQuickSearch.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return subcategories
+      .filter((sub) => {
+        const parentName = sub.parent_id ? categoryMap.get(sub.parent_id)?.name || "" : "";
+        const hay = [
+          sub.name,
+          parentName,
+          sub.description || "",
+          ...(Array.isArray(sub.keywords) ? sub.keywords : []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 10);
+  }, [subcategories, categoryMap, serviceQuickSearch]);
+
+  const returnToPostNeedHref = useMemo(() => {
+    const sp = new URLSearchParams();
+    if (categoryId && categoryId !== OTHER_OPTION_VALUE) sp.set("category", categoryId);
+    if (subcategoryId) sp.set("subcategory", subcategoryId);
+    if (city) sp.set("city", city);
+    const qs = sp.toString();
+    return qs ? `/post-a-need?${qs}` : "/post-a-need";
+  }, [categoryId, subcategoryId, city]);
+
+  // Refresh matching professionals when city, category, or subcategory changes
   useEffect(() => {
     let active = true;
     async function loadPros() {
@@ -164,6 +212,7 @@ export function PostANeedWizard({
         const pros = await getMatchingProfessionalsAction({
           city,
           categoryId: categoryId || undefined,
+          subcategoryId: subcategoryId || undefined,
           limit: 4,
         });
         if (active) {
@@ -179,7 +228,7 @@ export function PostANeedWizard({
     return () => {
       active = false;
     };
-  }, [city, categoryId]);
+  }, [city, categoryId, subcategoryId]);
 
   // File Upload Handler (JPEG, PNG, WebP, PDF up to 8MB each, max 5 files)
   // Immediately optimizes/compresses images in parallel so final broadcasting is fast.
@@ -507,9 +556,13 @@ export function PostANeedWizard({
             Your Request Has Been Sent!
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-            Verified technicians in {city} have been notified. You will
-            receive clear quotes with a breakdown of labour and materials
-            shortly.
+            Verified professionals in {city}
+            {selectedSubcategoryObj
+              ? ` for ${selectedSubcategoryObj.name}`
+              : selectedCategoryObj
+                ? ` for ${selectedCategoryObj.name}`
+                : ""}{" "}
+            have been notified. You will receive clear, transparent quotes shortly.
           </p>
         </div>
 
@@ -671,11 +724,126 @@ export function PostANeedWizard({
                 Step 1 of 4: Describe What You Need
               </span>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-1">
-                Tell us what needs fixing
+                Tell us what service you need
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Describe what happened in your own words. We will match you with the right verified specialist.
+                Choose from all 12 service sectors and 186 subcategories, or describe your need in your own words.
               </p>
+            </div>
+
+            {/* Service Sector & Subcategory Picker (with Quick Search across all 186 subcategories) */}
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 dark:bg-[#15181C]/70 border border-slate-200 dark:border-[#2E343B]">
+              {subcategories.length > 0 && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="need-quick-search"
+                    className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                  >
+                    Quick Search Any Service ({subcategories.length} Subcategories)
+                  </label>
+                  <input
+                    id="need-quick-search"
+                    type="search"
+                    value={serviceQuickSearch}
+                    onChange={(e) => setServiceQuickSearch(e.target.value)}
+                    placeholder="Type e.g. Website, Plumbing, Accounting, Solar, Welding, Catering, Tutoring..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                  />
+                  {quickSearchMatches.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {quickSearchMatches.map((sub) => {
+                        const parentName = sub.parent_id
+                          ? categoryMap.get(sub.parent_id)?.name
+                          : null;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              if (sub.parent_id) setCategoryId(sub.parent_id);
+                              setSubcategoryId(sub.id);
+                              setSelectedPro(null);
+                              setServiceQuickSearch("");
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#1F2328] border border-[#E8590C]/40 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-[#FCEBDD] hover:text-[#E8590C] transition cursor-pointer"
+                          >
+                            {sub.name}
+                            {parentName && (
+                              <span className="ml-1 text-[10px] text-slate-400">
+                                ({parentName.split("&")[0]?.trim()})
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="need-category"
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                  >
+                    Service Sector <span className="text-red-500">*</span>
+                  </label>
+                  <SelectableWithOther
+                    id="need-category"
+                    options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                    value={categoryId}
+                    onChange={(nextCatId) => {
+                      setCategoryId(nextCatId);
+                      setSubcategoryId((prevSub) => {
+                        const prevObj = subcategories.find((s) => s.id === prevSub);
+                        return prevObj && prevObj.parent_id === nextCatId ? prevSub : "";
+                      });
+                    }}
+                    separateCustomState
+                    customValue={customCategory}
+                    onCustomValueChange={setCustomCategory}
+                    otherLabel="Other (Enter your own category)"
+                    customPlaceholder="e.g. Bespoke Metal Fabrication, Marine Survey..."
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+                  />
+                  {fieldErrors.categoryId && (
+                    <p className="text-xs text-red-600 dark:text-red-400">
+                      {fieldErrors.categoryId}
+                    </p>
+                  )}
+                </div>
+
+                {categoryId !== OTHER_OPTION_VALUE && (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="need-subcategory"
+                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                    >
+                      Specific Subcategory (Optional)
+                    </label>
+                    <select
+                      id="need-subcategory"
+                      value={subcategoryId}
+                      disabled={availableSubcategories.length === 0}
+                      onChange={(e) => setSubcategoryId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C] disabled:opacity-55"
+                    >
+                      <option value="">
+                        {availableSubcategories.length > 0
+                          ? `General / Any in Sector (${availableSubcategories.length} options)`
+                          : "No subcategories available"}
+                      </option>
+                      {availableSubcategories.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Problem Description Textarea */}
@@ -685,7 +853,7 @@ export function PostANeedWizard({
                   htmlFor="problem-description"
                   className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                 >
-                  Problem or Repair Description <span className="text-red-500">*</span>
+                  Service Requirement / Project Description <span className="text-red-500">*</span>
                 </label>
                 <span className="text-xs text-slate-400">
                   {description.length} / 1000
@@ -696,7 +864,7 @@ export function PostANeedWizard({
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. My distribution box keeps tripping whenever the living room AC turns on. I also smell a faint electrical burn near the changeover switch..."
+                placeholder="Describe what you need clearly — e.g. e-commerce website with Paystack checkout, 5kVA inverter battery replacement, CAC business registration, AC servicing, or event catering..."
                 className="w-full px-4 py-3 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
               />
               {fieldErrors.description && (
@@ -719,40 +887,12 @@ export function PostANeedWizard({
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Electrical trip & inverter bypass repair"
+                placeholder="e.g. Company website design, inverter repair, or monthly bookkeeping"
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
               />
               {fieldErrors.title && (
                 <p className="text-xs text-red-600 dark:text-red-400">
                   {fieldErrors.title}
-                </p>
-              )}
-            </div>
-
-            {/* Service Category Select */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="need-category"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
-              >
-                Service Category <span className="text-red-500">*</span>
-              </label>
-              <SelectableWithOther
-                id="need-category"
-                options={categories.map((c) => ({ value: c.id, label: c.name }))}
-                value={categoryId}
-                onChange={setCategoryId}
-                separateCustomState
-                customValue={customCategory}
-                onCustomValueChange={setCustomCategory}
-                otherLabel="Other (Enter your own category)"
-                customPlaceholder="e.g. CCTV Installation, Gate Fabrication, Borehole Drilling..."
-                required
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
-              />
-              {fieldErrors.categoryId && (
-                <p className="text-xs text-red-600 dark:text-red-400">
-                  {fieldErrors.categoryId}
                 </p>
               )}
             </div>
@@ -1253,11 +1393,14 @@ export function PostANeedWizard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-xs">
-                    Trade Category
+                    Service Sector &amp; Subcategory
                   </span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    {categories.find((c) => c.id === categoryId)?.name ||
-                      "General Maintenance"}
+                    {categoryId === OTHER_OPTION_VALUE
+                      ? customCategory || "Custom Service"
+                      : categories.find((c) => c.id === categoryId)?.name ||
+                        "General Service"}
+                    {selectedSubcategoryObj ? ` → ${selectedSubcategoryObj.name}` : ""}
                   </span>
                 </div>
                 <div>
@@ -1374,13 +1517,13 @@ export function PostANeedWizard({
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Link
-                    href={`/login?next=${encodeURIComponent("/post-a-need")}`}
+                    href={`/login?next=${encodeURIComponent(returnToPostNeedHref)}`}
                     className="px-5 py-2.5 rounded-xl font-bold text-xs bg-[#E8590C] text-white hover:bg-[#C84A06] transition shadow-xs"
                   >
                     Log In to Existing Account
                   </Link>
                   <Link
-                    href={`/register?next=${encodeURIComponent("/post-a-need")}`}
+                    href={`/register?next=${encodeURIComponent(returnToPostNeedHref)}`}
                     className="px-5 py-2.5 rounded-xl font-bold text-xs border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#1F2328] text-slate-800 dark:text-slate-100 hover:bg-slate-50 transition"
                   >
                     Create Free Account
@@ -1444,7 +1587,7 @@ export function PostANeedWizard({
                 </button>
               ) : (
                 <Link
-                  href={`/login?next=${encodeURIComponent("/post-a-need")}`}
+                  href={`/login?next=${encodeURIComponent(returnToPostNeedHref)}`}
                   className="px-8 py-3 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shadow-md flex items-center gap-2"
                 >
                   <span>Log In to Send Request &rarr;</span>

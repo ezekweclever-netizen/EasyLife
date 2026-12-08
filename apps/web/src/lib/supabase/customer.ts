@@ -10,31 +10,76 @@ import type {
  * Legacy and shorthand slug aliases mapped onto canonical live catalogue slugs.
  */
 export const CANONICAL_SLUG_ALIASES: Record<string, string> = {
+  // Home & Property Maintenance shorthands & legacy homepage slugs
+  home: "home-property-maintenance",
+  maintenance: "home-property-maintenance",
   plumbing: "plumbing-water-systems",
+  "plumbing-services": "plumbing-water-systems",
   plumber: "plumbing-water-systems",
   electrical: "electrical-power-backup",
+  "electrical-services": "electrical-power-backup",
   electrician: "electrical-power-backup",
-  inverter: "electrical-power-backup",
+  inverter: "inverters-backup-surge-protection",
+  solar: "solar-installation",
   ac: "hvac-air-conditioning",
+  "ac-refrigeration-services": "hvac-air-conditioning",
   "air-conditioning": "hvac-air-conditioning",
   hvac: "hvac-air-conditioning",
   generator: "generator-maintenance",
+  "generator-services": "generator-maintenance",
   "generator-repairs": "generator-maintenance",
   "generator-servicing": "generator-maintenance",
   carpentry: "carpentry-doors-locks",
+  "carpentry-woodwork-services": "carpentry-doors-locks",
   cleaning: "cleaning-fumigation",
+  "cleaning-waste-services": "cleaning-fumigation",
   fumigation: "pest-control",
   painting: "painting-wall-finishing",
   appliances: "appliance-repair",
   tiling: "tiling-floor-installation",
-  auto: "auto-electrical-services",
-  moving: "moving-relocation-services",
-  laundry: "laundry-dry-cleaning",
-  beauty: "beauty-personal-care",
-  barber: "mobile-barbering-hair-styling",
-  events: "event-planning-services",
   errands: "everyday-tasks",
-  solar: "solar-installation",
+  // Technology & IT Services
+  tech: "technology-it-services",
+  it: "technology-it-services",
+  "it-services": "technology-it-services",
+  cctv: "cctv-installation-maintenance",
+  website: "website-development",
+  // Digital Marketing & Creative Services
+  marketing: "digital-marketing-creative-services",
+  creative: "digital-marketing-creative-services",
+  "digital-marketing-services": "digital-marketing-creative-services",
+  // Business & Professional Support
+  business: "business-professional-support",
+  accounting: "accounting-bookkeeping",
+  // Automotive & Transportation Services (renamed legacy parent preserved)
+  auto: "automotive-transportation-services",
+  "auto-electrical-services": "automotive-transportation-services",
+  mechanic: "vehicle-mechanical-repairs",
+  // Construction, Interior & Engineering Services
+  construction: "construction-interior-engineering-services",
+  interior: "interior-design",
+  // Education & Training
+  education: "education-training",
+  tutoring: "home-tutoring",
+  // Beauty, Fashion & Personal Services (renamed legacy parent preserved)
+  beauty: "beauty-fashion-personal-services",
+  "beauty-personal-care": "beauty-fashion-personal-services",
+  barber: "mobile-barbering-hair-styling",
+  laundry: "laundry-dry-cleaning",
+  // Logistics, Delivery & Moving Services (renamed legacy parent preserved)
+  logistics: "logistics-delivery-moving-services",
+  dispatch: "local-dispatch-services",
+  moving: "logistics-delivery-moving-services",
+  "moving-relocation-services": "logistics-delivery-moving-services",
+  // Events & Hospitality Services (renamed legacy parent preserved)
+  events: "events-hospitality-services",
+  "event-planning-services": "events-hospitality-services",
+  // Agriculture & Environmental Services
+  agriculture: "agriculture-environmental-services",
+  farming: "agriculture-environmental-services",
+  // Industrial, Engineering & Specialist Technical Services
+  industrial: "industrial-engineering-specialist-technical",
+  "oil-and-gas": "oil-gas-technical-support",
 };
 
 export function normalizeCatalogueSlugAlias(slug: string): string {
@@ -83,6 +128,15 @@ export interface PublicProfessionalItem {
   is_available: boolean;
   primary_city: string;
   primary_state: string;
+  cover_image_url?: string | null;
+  portfolio_photos?: string[] | null;
+  provider_type?: string | null;
+  availability?: Array<{
+    day_of_week: number | null;
+    start_time: string;
+    end_time: string;
+    is_available: boolean;
+  }>;
   services?: Array<{
     id: string;
     service_title?: string | null;
@@ -116,6 +170,8 @@ export interface CustomerBookingItem {
   customer_id: string;
   professional_id: string | null;
   category_id: string;
+  subcategory_id?: string | null;
+  subcategory?: { name: string; slug: string } | null;
   title: string;
   description: string;
   urgency: string;
@@ -998,10 +1054,10 @@ export async function getProfessionalById(
   if (res.ok && Array.isArray(res.data) && res.data.length > 0 && res.data[0]) {
     const pro = res.data[0];
 
-    const [servicesRes, areasRes, reviewsRes] = await Promise.all([
+    const [servicesRes, areasRes, reviewsRes, extraRes, availRes] = await Promise.all([
       supabaseFetch<any[]>(
         config,
-        `/rest/v1/professional_services?professional_id=eq.${pro.professional_id}&is_active=eq.true&deleted_at=is.null&select=id,service_title,min_price_kobo,max_price_kobo,description,is_primary_skill,service_categories(name,slug)`
+        `/rest/v1/professional_services?professional_id=eq.${pro.professional_id}&is_active=eq.true&deleted_at=is.null&select=id,service_title,min_price_kobo,max_price_kobo,description,is_primary_skill,qualification_notes,certification_reference,years_experience_in_service,service_categories(name,slug)`
       ),
       supabaseFetch<any[]>(
         config,
@@ -1010,6 +1066,27 @@ export async function getProfessionalById(
       supabaseFetch<any[]>(
         config,
         `/rest/v1/reviews?professional_id=eq.${pro.professional_id}&is_published=eq.true&moderation_status=eq.approved&select=id,rating,title,comment,professional_response,responded_at,created_at&order=created_at.desc&limit=10`
+      ),
+      supabaseFetch<
+        Array<{
+          cover_image_url: string | null;
+          portfolio_photos: string[] | null;
+          provider_type: string | null;
+        }>
+      >(
+        config,
+        `/rest/v1/professional_profiles?id=eq.${pro.professional_id}&limit=1&select=cover_image_url,portfolio_photos,provider_type`
+      ),
+      supabaseFetch<
+        Array<{
+          day_of_week: number | null;
+          start_time: string;
+          end_time: string;
+          is_available: boolean;
+        }>
+      >(
+        config,
+        `/rest/v1/professional_availability?professional_id=eq.${pro.professional_id}&order=day_of_week.asc&select=day_of_week,start_time,end_time,is_available`
       ),
     ]);
 
@@ -1024,6 +1101,15 @@ export async function getProfessionalById(
       areasRes.ok && Array.isArray(areasRes.data) ? areasRes.data : [];
     pro.reviews =
       reviewsRes.ok && Array.isArray(reviewsRes.data) ? reviewsRes.data : [];
+    if (extraRes.ok && Array.isArray(extraRes.data) && extraRes.data[0]) {
+      pro.cover_image_url = extraRes.data[0].cover_image_url ?? null;
+      pro.portfolio_photos = Array.isArray(extraRes.data[0].portfolio_photos)
+        ? extraRes.data[0].portfolio_photos.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : [];
+      pro.provider_type = extraRes.data[0].provider_type ?? null;
+    }
+    pro.availability =
+      availRes.ok && Array.isArray(availRes.data) ? availRes.data : [];
 
     return pro;
   }
@@ -1048,7 +1134,7 @@ export async function getCustomerBookingsPaginated(
   const queryParts = [
     `customer_id=eq.${userId}`,
     "deleted_at=is.null",
-    "select=id,reference_code,customer_id,professional_id,category_id,title,description,urgency,status,city,state,lga_or_district,service_address,preferred_date,preferred_time_slot,scheduled_start_at,scheduled_end_at,accepted_quotation_id,agreed_amount_kobo,currency_code,pro_completion_notes,cancellation_reason,created_at,updated_at,service_categories!bookings_category_id_fkey(name,slug,icon_name)",
+    "select=id,reference_code,customer_id,professional_id,category_id,subcategory_id,title,description,urgency,status,city,state,lga_or_district,service_address,preferred_date,preferred_time_slot,scheduled_start_at,scheduled_end_at,accepted_quotation_id,agreed_amount_kobo,currency_code,pro_completion_notes,cancellation_reason,created_at,updated_at,service_categories!bookings_category_id_fkey(name,slug,icon_name)",
     "order=created_at.desc",
     `limit=${limit}`,
     `offset=${offset}`,
@@ -1072,16 +1158,23 @@ export async function getCustomerBookingsPaginated(
     return { items: [], totalCount: 0 };
   }
 
-  const items: CustomerBookingItem[] = res.data.map((row) => ({
-    ...row,
-    category: row.service_categories
-      ? {
-          name: row.service_categories.name,
-          slug: row.service_categories.slug,
-          icon_name: row.service_categories.icon_name,
-        }
-      : null,
-  }));
+  const allCats = await getServiceCategories();
+  const catById = new Map(allCats.map((c) => [c.id, c]));
+
+  const items: CustomerBookingItem[] = res.data.map((row) => {
+    const subObj = row.subcategory_id ? catById.get(row.subcategory_id) : null;
+    return {
+      ...row,
+      category: row.service_categories
+        ? {
+            name: row.service_categories.name,
+            slug: row.service_categories.slug,
+            icon_name: row.service_categories.icon_name,
+          }
+        : null,
+      subcategory: subObj ? { name: subObj.name, slug: subObj.slug } : null,
+    };
+  });
 
   return {
     items,

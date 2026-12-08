@@ -12,7 +12,8 @@ import { CustomerHeader } from "@/components/customer/customer-header";
 import { WhatsAppFloatingButton } from "@/components/ui/whatsapp-floating-button";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
-import { getSimpleBookingStatus } from "@/lib/catalogue-display";
+import { getSimpleBookingStatus, resolveCatalogueIcon } from "@/lib/catalogue-display";
+import { Icon } from "@/components/site/icons";
 
 export const metadata = {
   title: "Customer Dashboard — EasyLife",
@@ -60,7 +61,18 @@ export default async function CustomerDashboardPage({
   );
 
   const activeBookings = bookings.filter((b) =>
-    ["open", "matched", "quoted", "accepted", "scheduled", "in_progress"].includes(b.status)
+    [
+      "submitted",
+      "open",
+      "pending_pro_response",
+      "matched",
+      "quoted",
+      "accepted",
+      "confirmed",
+      "scheduled",
+      "in_progress",
+      "pro_marked_complete",
+    ].includes(b.status)
   );
   const completedBookings = bookings.filter((b) => b.status === "completed");
   const unreadNotifications = notifications.filter((n) => !n.is_read);
@@ -84,9 +96,9 @@ export default async function CustomerDashboardPage({
         {/* 1. WELCOME SECTION & QUICK STATS */}
         <section className="bg-gradient-to-r from-[#1F2328] to-[#2E353D] rounded-2xl p-6 sm:p-8 text-white shadow-sm relative overflow-hidden">
           <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#1F2328]/10 backdrop-blur text-xs font-medium text-[#FCEBDD]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur text-xs font-medium text-[#FCEBDD]">
               <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse" />
-              EasyLife Pilot Services Active in {currentCity}
+              EasyLife Services Active in {currentCity}
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -99,7 +111,7 @@ export default async function CustomerDashboardPage({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href={`/post-a-need?city=${encodeURIComponent(currentCity)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-white dark:bg-[#1F2328] text-[#E8590C] hover:bg-[#FCEBDD] transition-colors shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-white text-[#E8590C] hover:bg-[#FCEBDD] transition-colors shadow-sm"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -108,7 +120,7 @@ export default async function CustomerDashboardPage({
               </Link>
               <Link
                 href={`/services?city=${encodeURIComponent(currentCity)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-white dark:bg-[#1F2328]/10 text-white hover:bg-white dark:bg-[#1F2328]/20 transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-white/10 text-white hover:bg-white/20 border border-white/15 transition-colors"
               >
                 Browse Services
               </Link>
@@ -117,19 +129,19 @@ export default async function CustomerDashboardPage({
 
           {/* Quick Metrics Bar */}
           <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 relative z-10">
-            <div className="bg-white dark:bg-[#1F2328]/5 rounded-xl p-3">
+            <div className="bg-white/10 rounded-xl p-3">
               <span className="text-xs text-[#FCEBDD]">Active Requests</span>
               <p className="text-2xl font-extrabold text-white">{activeBookings.length}</p>
             </div>
-            <div className="bg-white dark:bg-[#1F2328]/5 rounded-xl p-3">
+            <div className="bg-white/10 rounded-xl p-3">
               <span className="text-xs text-[#FCEBDD]">Completed Jobs</span>
               <p className="text-2xl font-extrabold text-white">{completedBookings.length}</p>
             </div>
-            <div className="bg-white dark:bg-[#1F2328]/5 rounded-xl p-3">
+            <div className="bg-white/10 rounded-xl p-3">
               <span className="text-xs text-[#FCEBDD]">Service City</span>
               <p className="text-base font-bold text-white truncate">{currentCity}</p>
             </div>
-            <div className="bg-white dark:bg-[#1F2328]/5 rounded-xl p-3">
+            <div className="bg-white/10 rounded-xl p-3">
               <span className="text-xs text-[#FCEBDD]">Payment Security</span>
               <p className="text-sm font-bold text-[#34D399] flex items-center gap-1">
                 <span>🛡️ Escrow Protected</span>
@@ -229,14 +241,11 @@ export default async function CustomerDashboardPage({
                 className="group p-4 bg-white dark:bg-[#1F2328] rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C] dark:hover:border-teal-500 hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-lg bg-[#FCEBDD] dark:bg-teal-950/60 text-[#E8590C] dark:text-teal-300 flex items-center justify-center font-bold text-lg group-hover:bg-[#E8590C] group-hover:text-white transition-colors">
-                    {cat.slug.includes("plumb") ? "🔧" :
-                     cat.slug.includes("elect") ? "⚡" :
-                     cat.slug.includes("hvac") || cat.slug.includes("ac") ? "❄️" :
-                     cat.slug.includes("gen") ? "⚙️" :
-                     cat.slug.includes("carp") ? "🔨" :
-                     cat.slug.includes("clean") ? "✨" :
-                     cat.slug.includes("paint") ? "🎨" : "🔌"}
+                  <div className="w-10 h-10 rounded-lg bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] flex items-center justify-center group-hover:bg-[#E8590C] group-hover:text-white transition-colors">
+                    <Icon
+                      name={resolveCatalogueIcon(cat.icon_name, cat.slug)}
+                      className="w-5 h-5"
+                    />
                   </div>
                   <h3 className="font-bold text-sm sm:text-base text-[#1F2328] dark:text-white group-hover:text-[#E8590C] dark:group-hover:text-[#E8590C] transition-colors line-clamp-1">
                     {cat.name}

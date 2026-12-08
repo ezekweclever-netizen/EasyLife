@@ -37,7 +37,12 @@ export type IconName =
   | "shirt"
   | "scissors"
   | "check-circle"
-  | "sun";
+  | "sun"
+  | "laptop"
+  | "megaphone"
+  | "graduation-cap"
+  | "leaf"
+  | "factory";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
   home: (
@@ -233,6 +238,39 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <line x1="21" y1="12" x2="23" y2="12" />
       <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
       <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <line x1="2" y1="20" x2="22" y2="20" />
+    </>
+  ),
+  megaphone: (
+    <>
+      <path d="M3 11v2a1 1 0 0 0 1 1h2l4 5h2l-2-5h3l7 4V6l-7 4H4a1 1 0 0 0-1 1z" />
+    </>
+  ),
+  "graduation-cap": (
+    <>
+      <polygon points="12 3 2 8 12 13 22 8 12 3" />
+      <path d="M6 10.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5" />
+      <line x1="22" y1="8" x2="22" y2="15" />
+    </>
+  ),
+  leaf: (
+    <>
+      <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
+      <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+    </>
+  ),
+  factory: (
+    <>
+      <path d="M2 20h20" />
+      <path d="M3 20V8l5 4V8l5 4V4h7v16" />
+      <line x1="17" y1="8" x2="17" y2="8.01" />
+      <line x1="17" y1="12" x2="17" y2="12.01" />
+      <line x1="17" y1="16" x2="17" y2="16.01" />
     </>
   ),
 };

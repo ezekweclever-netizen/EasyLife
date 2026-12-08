@@ -46,7 +46,7 @@ import type {
 export const metadata: Metadata = {
   title: "Find Services & Verified Professionals — EasyLife Nigeria",
   description:
-    "Discover verified technicians, electricians, plumbers, generator engineers, and artisans in Port Harcourt, Lagos, and Abuja. Compare ratings, callout fees, and book with escrow protection.",
+    "Discover and hire verified professionals across 12 everyday Nigerian service sectors — Home Maintenance, Technology & IT, Digital & Creative, Business Support, Automotive, Construction, Education, Beauty, Logistics, Events, Agriculture, and Industrial Engineering.",
 };
 
 const VALID_SORT_MODES = new Set<ProfessionalDiscoverySort>([
@@ -405,13 +405,13 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24 flex flex-col items-center justify-center text-center">
           <div className="max-w-3xl mx-auto text-center flex flex-col items-center justify-center">
             <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#E8590C] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-              Accredited Trades &amp; Professional Marketplace
+              12 Sectors • Everyday Services Marketplace
             </p>
             <h1 className="mt-3 text-3xl sm:text-5xl lg:text-[3.3rem] font-bold tracking-tight leading-[1.12] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-              Find &amp; Book Verified Service Professionals
+              Find &amp; Hire Trusted Service Professionals
             </h1>
             <p className="mt-4 sm:mt-5 text-base sm:text-lg lg:text-xl text-[#FAF7F3] leading-relaxed max-w-2xl mx-auto drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-              Connect with accredited artisans, technicians, and trade specialists across Port Harcourt, Lagos, and Abuja. Browse by trade, filter by neighbourhood, or explore standardised service scopes.
+              Explore verified Nigerian professionals across household maintenance, IT &amp; tech, digital &amp; creative, business support, automotive, construction, education, beauty, logistics, events, agriculture, and industrial engineering.
             </p>
 
             <div className="mt-8 w-full flex flex-col items-center justify-center">
@@ -423,31 +423,28 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                 />
               </div>
 
-              {/* Core Approved Trade Chips */}
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-5 text-xs text-teal-100 max-w-3xl mx-auto">
-                <span className="font-bold text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">Approved Core Trades:</span>
-                {[
-                  { label: "Plumbing", slug: "plumbing-water-systems" },
-                  { label: "Electrical", slug: "electrical-power-backup" },
-                  { label: "HVAC & AC", slug: "hvac-air-conditioning" },
-                  { label: "Generators", slug: "generator-maintenance" },
-                  { label: "Carpentry", slug: "carpentry-doors-locks" },
-                  { label: "Cleaning", slug: "cleaning-fumigation" },
-                  { label: "Painting", slug: "painting-wall-finishing" },
-                  { label: "Appliance Repair", slug: "appliance-repair" },
-                ].map((catItem) => (
+              {/* Dynamic 12-Sector Quick Chips */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-5 text-xs text-teal-100 max-w-4xl mx-auto">
+                <span className="font-bold text-white/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
+                  Explore Sectors:
+                </span>
+                {catalogueTree.map((catItem) => (
                   <Link
-                    key={catItem.slug}
+                    key={catItem.id}
                     href={`/services?cat=${encodeURIComponent(catItem.slug)}${
                       city !== "All Cities" ? `&city=${encodeURIComponent(city)}` : ""
                     }`}
-                    className={`px-3 py-1 rounded-full font-semibold transition ${
-                      normalizedCat === catItem.slug
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold transition ${
+                      selectedCategory?.id === catItem.id
                         ? "bg-[#E8590C] text-white shadow-xs"
-                        : "bg-black/40 hover:bg-black/60 text-white border border-white/20"
+                        : "bg-black/45 hover:bg-black/65 text-white border border-white/20"
                     }`}
                   >
-                    {catItem.label}
+                    <Icon
+                      name={resolveCatalogueIcon(catItem.icon_name, catItem.slug)}
+                      className="h-3.5 w-3.5"
+                    />
+                    <span>{catItem.name.split("&")[0]?.trim()}</span>
                   </Link>
                 ))}
               </div>
@@ -461,9 +458,14 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#E6E0D8] dark:border-[#2E343B]">
           <div className="bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-1 rounded-2xl inline-flex items-center gap-1 text-xs font-bold">
             <Link
-              href={`/services${trimmedQuery ? `?q=${encodeURIComponent(trimmedQuery)}` : ""}${
-                normalizedCat ? `&cat=${encodeURIComponent(normalizedCat)}` : ""
-              }`}
+              href={(() => {
+                const sp = new URLSearchParams();
+                if (trimmedQuery) sp.set("q", trimmedQuery);
+                if (normalizedCat) sp.set("cat", normalizedCat);
+                if (normalizedSub) sp.set("sub", normalizedSub);
+                const qs = sp.toString();
+                return qs ? `/services?${qs}` : "/services";
+              })()}
               className={`px-4 py-2.5 rounded-xl transition ${
                 !isCatalogueView
                   ? "bg-white dark:bg-[#1F2328] text-[#1F2328] dark:text-[#FAF7F3] shadow-xs"
@@ -473,16 +475,19 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
               🔧 Verified Professionals ({proMatchRes.totalCount})
             </Link>
             <Link
-              href={`/services?view=catalogue${
-                trimmedQuery ? `&q=${encodeURIComponent(trimmedQuery)}` : ""
-              }${normalizedCat ? `&cat=${encodeURIComponent(normalizedCat)}` : ""}`}
+              href={(() => {
+                const sp = new URLSearchParams({ view: "catalogue" });
+                if (trimmedQuery) sp.set("q", trimmedQuery);
+                if (normalizedCat) sp.set("cat", normalizedCat);
+                return `/services?${sp.toString()}`;
+              })()}
               className={`px-4 py-2.5 rounded-xl transition ${
                 isCatalogueView
                   ? "bg-white dark:bg-[#1F2328] text-[#1F2328] dark:text-[#FAF7F3] shadow-xs"
                   : "text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#1F2328] dark:hover:text-[#FAF7F3]"
               }`}
             >
-              📚 Standard Service Catalogue
+              📚 All Categories &amp; Directory ({tree.length})
             </Link>
           </div>
 
@@ -615,12 +620,12 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
               </div>
             </form>
 
-            {/* Catalogue Results */}
-            {paginatedCatalogueSearch && paginatedCatalogueSearch.items.length > 0 ? (
+            {/* Catalogue Results — Matching Standardised Packages (if any) */}
+            {paginatedCatalogueSearch && paginatedCatalogueSearch.items.length > 0 && (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                    Standardised Services ({totalCatalogueMatches})
+                    Standardised Service Packages ({totalCatalogueMatches})
                   </h3>
                   <Link
                     href={`/services?${trimmedQuery ? `q=${encodeURIComponent(trimmedQuery)}` : ""}`}
@@ -760,14 +765,57 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                   </nav>
                 )}
               </div>
-            ) : (
-              /* Fallback 3-Tier Category Tree View */
-              <div className="space-y-10">
+            )}
+
+            {/* Complete 12-Sector & 186-Subcategory Full Service Directory */}
+            {(() => {
+              const qLower = trimmedQuery.toLowerCase();
+              const filteredTree = tree
+                .filter((c) => !selectedCategory || c.id === selectedCategory.id)
+                .map((catItem) => {
+                  const catHay = [
+                    catItem.name,
+                    catItem.description || "",
+                    ...(catItem.keywords || []),
+                  ]
+                    .join(" ")
+                    .toLowerCase();
+                  const catMatches = !qLower || catHay.includes(qLower);
+                  const matchingSubs = (catItem.subcategories || []).filter((subItem) => {
+                    if (!qLower || catMatches) return true;
+                    const subHay = [
+                      subItem.name,
+                      subItem.description || "",
+                      ...(subItem.keywords || []),
+                    ]
+                      .join(" ")
+                      .toLowerCase();
+                    return subHay.includes(qLower);
+                  });
+                  return {
+                    ...catItem,
+                    subcategories: matchingSubs,
+                    keep: catMatches || matchingSubs.length > 0,
+                  };
+                })
+                .filter((c) => c.keep);
+
+              return (
+              <div className="space-y-8">
+                <div className="space-y-2">
+                  <h3 className="text-lg font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+                    Complete Service Directory ({filteredTree.length} Sectors)
+                  </h3>
+                  <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
+                    Browse every parent sector and subcategory available on EasyLife Nigeria.
+                  </p>
+                </div>
+
                 <nav
                   aria-label="Catalogue category jump links"
                   className="flex flex-wrap gap-2 pb-4 border-b border-[#E6E0D8] dark:border-[#2E343B]"
                 >
-                  {tree.map((catNode) => (
+                  {filteredTree.map((catNode) => (
                     <a
                       key={catNode.id}
                       href={`#cat-${catNode.slug}`}
@@ -782,8 +830,24 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                   ))}
                 </nav>
 
-                <div className="space-y-10">
-                  {tree.map((catItem) => {
+                {filteredTree.length === 0 ? (
+                  <div className="rounded-2xl bg-white dark:bg-[#1F2328] border border-dashed border-[#E6E0D8] dark:border-[#2E343B] p-8 text-center space-y-3">
+                    <p className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
+                      No categories matched &ldquo;{trimmedQuery}&rdquo;
+                    </p>
+                    <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
+                      Can&apos;t find your exact service? Describe what you need via Post a Need.
+                    </p>
+                    <Link
+                      href="/post-a-need"
+                      className="inline-flex px-4 py-2 rounded-xl bg-[#E8590C] text-white text-xs font-bold"
+                    >
+                      Post a Need →
+                    </Link>
+                  </div>
+                ) : (
+                <div className="space-y-8">
+                  {filteredTree.map((catItem) => {
                     const subCount = (catItem.subcategories || []).length;
                     const serviceCount =
                       (catItem.direct_services || []).length +
@@ -796,9 +860,9 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                       <section
                         key={catItem.id}
                         id={`cat-${catItem.slug}`}
-                        className="scroll-mt-24 rounded-3xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-6 sm:p-8 shadow-xs space-y-6"
+                        className="scroll-mt-24 rounded-3xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-7 shadow-xs space-y-5"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E6E0D8] dark:border-[#2E343B]">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E6E0D8] dark:border-[#2E343B]">
                           <div className="flex items-start gap-3.5">
                             <span className="h-12 w-12 rounded-2xl bg-[#FCEBDD] text-[#E8590C] border border-[#E8590C]/30 flex items-center justify-center shrink-0">
                               <Icon
@@ -808,7 +872,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                             </span>
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-xl sm:text-2xl font-bold text-[#1F2328] dark:text-[#FAF7F3]">
+                                <h3 className="text-lg sm:text-xl font-bold text-[#1F2328] dark:text-[#FAF7F3]">
                                   {catItem.name}
                                 </h3>
                                 {catItem.is_featured && (
@@ -818,58 +882,71 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                                 )}
                               </div>
                               {catItem.description && (
-                                <p className="text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-1 max-w-3xl">
+                                <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-1 max-w-3xl">
                                   {catItem.description}
                                 </p>
                               )}
                               <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] mt-1 font-medium">
-                                {subCount} subcategor{subCount === 1 ? "y" : "ies"} • {serviceCount} service{serviceCount === 1 ? "" : "s"}
+                                {subCount} subcategor{subCount === 1 ? "y" : "ies"}
+                                {serviceCount > 0
+                                  ? ` • ${serviceCount} standard package${serviceCount === 1 ? "" : "s"}`
+                                  : ""}
                               </p>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <Link
                               href={`/services?cat=${encodeURIComponent(catItem.slug)}`}
-                              className="rounded-xl bg-[#FCEBDD] text-[#E8590C] hover:bg-[#FCEBDD]/80 px-4 py-2 text-xs font-bold transition-colors"
+                              className="rounded-xl bg-[#FCEBDD] text-[#E8590C] hover:bg-[#FCEBDD]/80 px-3.5 py-2 text-xs font-bold transition-colors"
                             >
-                              Match Pros in Category →
+                              Find Pros →
                             </Link>
                             <Link
-                              href={`/book?category=${encodeURIComponent(catItem.id)}`}
-                              className="rounded-xl bg-[#E8590C] hover:bg-[#C84A06] px-4 py-2 text-xs font-bold text-white transition-colors"
+                              href={`/post-a-need?category=${encodeURIComponent(catItem.id)}`}
+                              className="rounded-xl bg-[#E8590C] hover:bg-[#C84A06] px-3.5 py-2 text-xs font-bold text-white transition-colors"
                             >
-                              Book
+                              Post a Need
                             </Link>
                           </div>
                         </div>
 
-                        {/* Subcategories list */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {/* Subcategories grid */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                           {(catItem.subcategories || []).map((subItem) => (
                             <div
                               key={subItem.id}
-                              className="p-4 rounded-2xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] space-y-2"
+                              className="p-4 rounded-2xl bg-[#FAF7F3] dark:bg-[#15181C] border border-[#E6E0D8] dark:border-[#2E343B] flex flex-col justify-between gap-2.5 hover:border-[#E8590C] transition-colors"
                             >
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                                  {subItem.name}
-                                </h4>
-                                <span className="text-[10px] font-bold text-[#4A525C] dark:text-[#C3C8CF]">
-                                  {(subItem.services || []).length} services
-                                </span>
+                              <div>
+                                <div className="flex items-start justify-between gap-2">
+                                  <h4 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] leading-snug">
+                                    {subItem.name}
+                                  </h4>
+                                  {(subItem.services || []).length > 0 && (
+                                    <span className="text-[10px] font-bold text-[#4A525C] dark:text-[#C3C8CF] shrink-0">
+                                      {(subItem.services || []).length} pkgs
+                                    </span>
+                                  )}
+                                </div>
+                                {subItem.description && (
+                                  <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] line-clamp-2 mt-1">
+                                    {subItem.description}
+                                  </p>
+                                )}
                               </div>
-                              {subItem.description && (
-                                <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] line-clamp-2">
-                                  {subItem.description}
-                                </p>
-                              )}
-                              <div className="pt-2 flex items-center justify-between text-xs">
+                              <div className="pt-2 border-t border-[#E6E0D8]/70 dark:border-[#2E343B] flex items-center justify-between gap-2 text-xs">
                                 <Link
                                   href={`/services?cat=${encodeURIComponent(catItem.slug)}&sub=${encodeURIComponent(subItem.slug)}`}
                                   className="font-bold text-[#E8590C] hover:underline"
                                 >
                                   Find Specialists →
+                                </Link>
+                                <Link
+                                  href={`/post-a-need?category=${encodeURIComponent(catItem.id)}&subcategory=${encodeURIComponent(subItem.id)}`}
+                                  className="font-semibold text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#E8590C]"
+                                >
+                                  Post a Need
                                 </Link>
                               </div>
                             </div>
@@ -879,8 +956,10 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                     );
                   })}
                 </div>
+                )}
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </div>

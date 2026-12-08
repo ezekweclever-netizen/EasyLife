@@ -32,8 +32,14 @@ function mapCategoryDbError(message: string): string {
   if (lower.includes("hierarchy_error:")) {
     return message.replace(/^.*hierarchy_error:\s*/i, "");
   }
-  if (lower.includes("service_categories_slug") || lower.includes("duplicate key")) {
+  if (lower.includes("service_categories_name_unique")) {
+    return "A category or subcategory with that name already exists.";
+  }
+  if (lower.includes("service_categories_slug")) {
     return "A category or subcategory with that URL slug already exists.";
+  }
+  if (lower.includes("duplicate key")) {
+    return "A category or subcategory with that name or URL slug already exists.";
   }
   return message || "Failed to save category.";
 }
@@ -257,6 +263,20 @@ export async function updateCategoryAction(
     return { status: "error", message: "Category record not found." };
   }
 
+  if (parentId) {
+    const parentRes = await supabaseAdminFetch<
+      Array<{ id: string; parent_id: string | null; deleted_at: string | null }>
+    >(`/rest/v1/service_categories?id=eq.${parentId}&limit=1&select=id,parent_id,deleted_at`);
+    const targetParent =
+      parentRes.ok && Array.isArray(parentRes.data) ? parentRes.data[0] : null;
+    if (!targetParent || targetParent.deleted_at || targetParent.parent_id) {
+      return {
+        status: "error",
+        message: "Selected parent must be an active top-level main category.",
+      };
+    }
+  }
+
   const resolvedSlug = slugifyCatalogueText(rawSlug || existing.slug || name);
   if (!resolvedSlug) {
     return { status: "error", message: "Please provide a valid URL slug." };
@@ -331,6 +351,18 @@ export async function updateCategoryAction(
   }
 
   const updated = res.data[0];
+
+  // If a subcategory was moved to a different main category, keep linked services aligned
+  if (parentId && existing.parent_id !== parentId) {
+    await supabaseAdminFetch(`/rest/v1/services?subcategory_id=eq.${id}`, {
+      method: "PATCH",
+      body: {
+        category_id: parentId,
+        updated_by: adminCheck.user.id,
+        updated_at: new Date().toISOString(),
+      },
+    });
+  }
 
   await recordCatalogueAuditLog({
     actorUserId: adminCheck.user.id,

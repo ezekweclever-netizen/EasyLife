@@ -6,6 +6,9 @@ import { getProfessionalById, getServiceCategories } from "@/lib/supabase/custom
 import { getActiveVerificationBadgeForUser } from "@/lib/verification/public-badges";
 import { PublicShell } from "@/components/site/public-shell";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { getProviderTypeLabel } from "@/lib/provider-types";
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export const dynamic = "force-dynamic";
 
@@ -75,16 +78,44 @@ export default async function ProfessionalProfilePage({
   const initial = displayName[0]?.toUpperCase() || "P";
   const city = pro.primary_city || "Port Harcourt";
   const paidBadge = await getActiveVerificationBadgeForUser(pro.user_id, "professional");
+  const portfolioPhotos = Array.isArray(pro.portfolio_photos)
+    ? pro.portfolio_photos.filter(Boolean)
+    : [];
+  const providerClassification = getProviderTypeLabel(pro.provider_type);
+  const realWeeklyHours = (pro.availability || []).filter(
+    (a) => typeof a.day_of_week === "number" && a.day_of_week >= 0 && a.day_of_week <= 6
+  );
 
   return (
     <PublicShell>
       <div className="bg-[#FAF7F3] dark:bg-[#1F2328] border-b border-[#E6E0D8] dark:border-[#2E343B]">
+        {pro.cover_image_url && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+            <div className="h-40 sm:h-52 w-full rounded-2xl overflow-hidden border border-[#E6E0D8] dark:border-[#2E343B] bg-slate-900">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={pro.cover_image_url}
+                alt={`${displayName} cover`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        )}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-5">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[#E8590C] text-white font-black text-3xl flex items-center justify-center shadow-md shrink-0">
-                {initial}
-              </div>
+              {pro.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={pro.avatar_url}
+                  alt={displayName}
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-white dark:border-[#2E343B] shadow-md shrink-0"
+                />
+              ) : (
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[#E8590C] text-white font-black text-3xl flex items-center justify-center shadow-md shrink-0">
+                  {initial}
+                </div>
+              )}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-white">
@@ -96,10 +127,13 @@ export default async function ProfessionalProfilePage({
                     showLabel
                     size="md"
                   />
+                  <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-[#E6E0D8] dark:border-[#2E343B] text-[11px] font-bold text-[#475569] dark:text-slate-300">
+                    {providerClassification}
+                  </span>
                 </div>
 
                 <p className="text-sm font-medium text-[#475569] dark:text-slate-300">
-                  {pro.headline || "Accredited Field Maintenance Specialist"}
+                  {pro.headline || providerClassification}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#64748B] dark:text-slate-400 pt-0.5">
@@ -160,7 +194,7 @@ export default async function ProfessionalProfilePage({
               <h2 className="text-lg font-bold text-[#1F2328] dark:text-white">About This Professional</h2>
               <p className="text-sm text-[#475569] dark:text-slate-300 leading-relaxed whitespace-pre-line">
                 {pro.bio ||
-                  `${displayName} is an accredited service technician operating across ${city}. Certified in residential and commercial maintenance with background clearance and technical competency vetting.`}
+                  `${displayName} provides ${providerClassification.toLowerCase()} services in ${city}.`}
               </p>
             </section>
 
@@ -168,34 +202,30 @@ export default async function ProfessionalProfilePage({
             <section className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 space-y-4 shadow-xs">
               <h2 className="text-lg font-bold text-[#1F2328] dark:text-white">Experience &amp; Verification</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#FAF7F3] dark:border-slate-800">
+                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-slate-800">
                   <span className="text-xs text-[#64748B] dark:text-slate-400 block">Industry Experience</span>
                   <span className="text-lg font-bold text-[#1F2328] dark:text-white">
-                    {pro.years_of_experience ? `${pro.years_of_experience} Years` : "3+ Years"}
+                    {pro.years_of_experience && pro.years_of_experience > 0
+                      ? `${pro.years_of_experience} ${pro.years_of_experience === 1 ? "Year" : "Years"}`
+                      : "Declared on inquiry"}
                   </span>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#FAF7F3] dark:border-slate-800">
+                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-slate-800">
                   <span className="text-xs text-[#64748B] dark:text-slate-400 block">Completed Jobs</span>
                   <span className="text-lg font-bold text-[#1F2328] dark:text-white">
-                    {pro.completed_jobs_count || 0} Verified Jobs
+                    {pro.completed_jobs_count || 0} Completed
                   </span>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#FAF7F3] dark:border-slate-800">
-                  <span className="text-xs text-[#64748B] dark:text-slate-400 block">Verification Tier</span>
-                  <span className="text-sm font-bold text-[#E8590C] flex items-center gap-1">
-                    <span>🛡️ Tier 2 Verified</span>
+                <div className="p-3.5 rounded-xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-slate-800">
+                  <span className="text-xs text-[#64748B] dark:text-slate-400 block">Verification Status</span>
+                  <span className="text-sm font-bold text-[#E8590C] flex items-center gap-1 mt-1">
+                    {paidBadge
+                      ? "✓ EasyLife Verified Badge Active"
+                      : pro.verification_status === "approved"
+                        ? "✓ Profile Vetted"
+                        : "Standard Provider Profile"}
                   </span>
                 </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#FCEBDD] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] space-y-1.5 text-xs text-[#E8590C]">
-                <p className="font-bold">Verified Background Credentials:</p>
-                <ul className="list-disc list-inside space-y-0.5 text-[#4A525C] dark:text-teal-200">
-                  <li>National Identity Number (NIN) verified with NIMC database</li>
-                  <li>Residential &amp; workshop address physically inspected</li>
-                  <li>Practical technical trade assessment completed</li>
-                  <li>Zero unresolved customer disputes on the platform</li>
-                </ul>
               </div>
             </section>
 
@@ -236,12 +266,29 @@ export default async function ProfessionalProfilePage({
                               {svc.description}
                             </p>
                           )}
+                          {((svc as any).certification_reference || (svc as any).qualification_notes) && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {(svc as any).certification_reference && (
+                                <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#E6E0D8] dark:border-slate-700 text-[10px] font-mono text-[#475569] dark:text-slate-300">
+                                  Cert: {(svc as any).certification_reference}
+                                </span>
+                              )}
+                              {(svc as any).qualification_notes && (
+                                <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+                                  {(svc as any).qualification_notes}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div className="pt-2 border-t border-[#E6E0D8] dark:border-slate-800 flex items-center justify-between text-xs">
-                          <span className="text-[#64748B] dark:text-slate-400">Estimated Base Rate:</span>
+                          <span className="text-[#64748B] dark:text-slate-400">Starting Estimate:</span>
                           <span className="font-bold text-[#E8590C]">
-                            ₦{minNaira.toLocaleString("en-NG")}
-                            {maxNaira ? ` – ₦${maxNaira.toLocaleString("en-NG")}` : "+"}
+                            {minNaira > 0
+                              ? `₦${minNaira.toLocaleString("en-NG")}${
+                                  maxNaira ? ` – ₦${maxNaira.toLocaleString("en-NG")}` : "+"
+                                }`
+                              : "Price on request"}
                           </span>
                         </div>
                       </div>
@@ -255,29 +302,42 @@ export default async function ProfessionalProfilePage({
               )}
             </section>
 
-            {/* Portfolio Samples */}
+            {/* Real Work Portfolio */}
             <section className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 space-y-4 shadow-xs">
-              <h2 className="text-lg font-bold text-[#1F2328] dark:text-white">Work Portfolio &amp; Past Installations</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="border border-[#E6E0D8] dark:border-slate-800 rounded-xl overflow-hidden bg-[#FAF7F3] dark:bg-[#1F2328]">
-                  <div className="h-32 bg-[#E6E0D8] dark:bg-slate-800 flex items-center justify-center text-3xl">
-                    📸
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-xs font-bold text-[#1F2328] dark:text-white">Inspection &amp; Milestone Photo Proof</p>
-                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">Service coverage across {city}, {pro.primary_state || "Nigeria"}</p>
-                  </div>
-                </div>
-                <div className="border border-[#E6E0D8] dark:border-slate-800 rounded-xl overflow-hidden bg-[#FAF7F3] dark:bg-[#1F2328]">
-                  <div className="h-32 bg-[#E6E0D8] dark:bg-slate-800 flex items-center justify-center text-3xl">
-                    🔧
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-xs font-bold text-[#1F2328] dark:text-white">Quality-Checked Installations &amp; Repairs</p>
-                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">Protected by EasyLife Customer Sign-Off PIN</p>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-bold text-[#1F2328] dark:text-white">
+                  Work Portfolio ({portfolioPhotos.length})
+                </h2>
               </div>
+              {portfolioPhotos.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {portfolioPhotos.map((photoUrl, index) => (
+                    <a
+                      key={`${photoUrl}-${index}`}
+                      href={photoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block border border-[#E6E0D8] dark:border-slate-800 rounded-xl overflow-hidden bg-[#FAF7F3] dark:bg-slate-900 aspect-4/3"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photoUrl}
+                        alt={`${displayName} portfolio sample ${index + 1}`}
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
+                      />
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-5 rounded-xl bg-[#FAF7F3] dark:bg-slate-900/40 border border-dashed border-[#E6E0D8] dark:border-slate-800 text-center">
+                  <p className="text-xs font-semibold text-[#475569] dark:text-slate-300">
+                    No portfolio photos uploaded yet.
+                  </p>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">
+                    You can request work samples directly when booking or messaging {displayName}.
+                  </p>
+                </div>
+              )}
             </section>
 
             {/* Customer Reviews & Feedback */}
@@ -379,27 +439,43 @@ export default async function ProfessionalProfilePage({
 
             {/* Working Hours */}
             <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 space-y-3 shadow-xs">
-              <h3 className="text-sm font-bold text-[#1F2328] dark:text-white uppercase tracking-wider">
-                Working Hours &amp; Availability
-              </h3>
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-[#FAF7F3] dark:border-slate-800">
-                  <span className="text-[#64748B] dark:text-slate-400">Monday – Friday</span>
-                  <span className="font-semibold text-[#1F2328] dark:text-white">8:00 AM – 6:00 PM</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#FAF7F3] dark:border-slate-800">
-                  <span className="text-[#64748B] dark:text-slate-400">Saturday</span>
-                  <span className="font-semibold text-[#1F2328] dark:text-white">9:00 AM – 5:00 PM</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-[#FAF7F3] dark:border-slate-800">
-                  <span className="text-[#64748B] dark:text-slate-400">Sunday</span>
-                  <span className="font-semibold text-amber-700 dark:text-amber-300">Emergency Callout Only</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-[#64748B] dark:text-slate-400">Emergency 24/7</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">✓ Supported</span>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#1F2328] dark:text-white uppercase tracking-wider">
+                  Working Hours &amp; Availability
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    pro.is_available
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {pro.is_available ? "Available" : "Offline"}
+                </span>
               </div>
+              {realWeeklyHours.length > 0 ? (
+                <div className="space-y-1.5 text-xs">
+                  {realWeeklyHours.map((slot) => (
+                    <div
+                      key={String(slot.day_of_week)}
+                      className="flex justify-between py-1 border-b border-[#FAF7F3] dark:border-slate-800 last:border-b-0"
+                    >
+                      <span className="text-[#64748B] dark:text-slate-400">
+                        {DAY_NAMES[slot.day_of_week ?? 0]}
+                      </span>
+                      <span className="font-semibold text-[#1F2328] dark:text-white">
+                        {slot.is_available
+                          ? `${slot.start_time.slice(0, 5)} – ${slot.end_time.slice(0, 5)}`
+                          : "Closed"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#64748B] dark:text-slate-400">
+                  Exact appointment windows are confirmed directly upon booking request.
+                </p>
+              )}
             </div>
 
             {/* EasyLife Escrow Guarantee Pill */}

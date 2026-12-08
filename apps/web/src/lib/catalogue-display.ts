@@ -37,9 +37,28 @@ const VALID_ICON_NAMES = new Set<IconName>([
   "scissors",
   "check-circle",
   "sun",
+  "laptop",
+  "megaphone",
+  "graduation-cap",
+  "leaf",
+  "factory",
 ]);
 
 const SLUG_ICON_MAP: Record<string, IconName> = {
+  // 12 Canonical Parent Sectors (A–L)
+  "home-property-maintenance": "wrench",
+  "technology-it-services": "laptop",
+  "digital-marketing-creative-services": "megaphone",
+  "business-professional-support": "briefcase",
+  "automotive-transportation-services": "car",
+  "construction-interior-engineering-services": "building",
+  "education-training": "graduation-cap",
+  "beauty-fashion-personal-services": "scissors",
+  "logistics-delivery-moving-services": "truck",
+  "events-hospitality-services": "calendar",
+  "agriculture-environmental-services": "leaf",
+  "industrial-engineering-specialist-technical": "factory",
+  // Legacy & subcategory slug fallbacks
   "plumbing-water-systems": "wrench",
   "electrical-power-backup": "zap",
   "hvac-air-conditioning": "wind",

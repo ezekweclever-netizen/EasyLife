@@ -56,6 +56,7 @@ export interface ProfessionalProfile {
   phone?: string | null;
   avatar_url?: string | null;
   cover_image_url?: string | null;
+  portfolio_photos?: string[] | null;
   services?: ProfessionalServiceItem[];
   service_areas?: ProfessionalAreaItem[];
   availability?: ProfessionalAvailabilityItem[];

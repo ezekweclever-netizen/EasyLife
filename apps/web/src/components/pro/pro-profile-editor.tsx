@@ -11,17 +11,14 @@ import type { ProfessionalProfile } from "@/lib/supabase/pro";
 import type { ProviderType } from "@easylife/shared-types";
 import { ProfilePhotoUploader } from "@/components/ui/profile-photo-uploader";
 import { SelectableWithOther } from "@/components/ui/selectable-with-other";
+import {
+  PROVIDER_TYPE_LABELS,
+  getProviderTypeLabel,
+} from "@/lib/provider-types";
 
 interface ProProfileEditorProps {
   profile: ProfessionalProfile;
 }
-
-const PROVIDER_TYPE_LABELS: Record<string, string> = {
-  trade_technician: "Trade Technician",
-  dispatch_rider: "Delivery & Dispatch",
-  property_agent: "Property & Tenancy Consultant",
-  general_artisan: "Everyday Helper / Artisan",
-};
 
 export function ProProfileEditor({ profile }: ProProfileEditorProps) {
   const router = useRouter();
@@ -283,8 +280,7 @@ export function ProProfileEditor({ profile }: ProProfileEditorProps) {
             <div>
               <span className="text-slate-500 dark:text-slate-400 font-medium block">Provider Classification</span>
               <span className="text-sm font-semibold text-slate-900 dark:text-white mt-1 block">
-                {PROVIDER_TYPE_LABELS[profile.provider_type || "trade_technician"] ||
-                  profile.provider_type}
+                {getProviderTypeLabel(profile.provider_type)}
               </span>
             </div>
 
@@ -310,9 +306,11 @@ export function ProProfileEditor({ profile }: ProProfileEditorProps) {
             </div>
 
             <div>
-              <span className="text-slate-500 dark:text-slate-400 font-medium block">Base Call-out Diagnosis Fee</span>
+              <span className="text-slate-500 dark:text-slate-400 font-medium block">Base Call-out / Consultation Fee</span>
               <span className="text-sm font-bold text-[#E8590C] mt-1 block">
-                ₦{Math.round((profile.base_callout_fee_kobo || 0) / 100).toLocaleString("en-NG")}
+                {profile.base_callout_fee_kobo && profile.base_callout_fee_kobo > 0
+                  ? `₦${Math.round(profile.base_callout_fee_kobo / 100).toLocaleString("en-NG")}`
+                  : "Price on request"}
               </span>
             </div>
           </div>

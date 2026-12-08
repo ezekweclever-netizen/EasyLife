@@ -1,13 +1,15 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
   getCatalogueServiceBySlugOrId,
   getCustomerProfile,
   getServiceCatalogueTree,
+  normalizeCatalogueSlugAlias,
 } from "@/lib/supabase/customer";
+import { getProviderTypeLabel } from "@/lib/provider-types";
 import { checkCatalogueServiceAvailability } from "@/lib/supabase/catalogue-availability";
 import { searchAndMatchProfessionals } from "@/lib/supabase/matching";
 import { CustomerHeader } from "@/components/customer/customer-header";
@@ -34,7 +36,15 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
 const PROVIDER_TYPE_LABELS: Record<string, string> = {
   individual: "Independent Trade Specialists",
   company: "Registered Technical Firms",
-  dispatch_rider: "Verified Dispatch Couriers",
+  trade_technician: getProviderTypeLabel("trade_technician"),
+  freelancer: getProviderTypeLabel("freelancer"),
+  technical_specialist: getProviderTypeLabel("technical_specialist"),
+  consultant: getProviderTypeLabel("consultant"),
+  service_business: getProviderTypeLabel("service_business"),
+  agency: getProviderTypeLabel("agency"),
+  general_artisan: getProviderTypeLabel("general_artisan"),
+  dispatch_rider: getProviderTypeLabel("dispatch_rider"),
+  property_agent: getProviderTypeLabel("property_agent"),
   property_consultant: "Licensed Property Consultants",
   healthcare_provider: "Accredited Healthcare Providers",
   business_vendor: "Verified Commercial Vendors",
@@ -53,6 +63,30 @@ export async function generateMetadata({
   const { slug } = await params;
   const service = await getCatalogueServiceBySlugOrId(slug);
   if (!service) {
+    const normalized = normalizeCatalogueSlugAlias(slug);
+    const tree = await getServiceCatalogueTree(false);
+    const matchedMain = tree.find((c) => c.slug === normalized || c.slug === slug);
+    if (matchedMain) {
+      return {
+        title: `${matchedMain.name} — EasyLife Services Nigeria`,
+        description:
+          matchedMain.description ||
+          `Explore verified ${matchedMain.name} professionals across Nigeria on EasyLife.`,
+      };
+    }
+    for (const main of tree) {
+      const matchedSub = main.subcategories.find(
+        (s) => s.slug === normalized || s.slug === slug
+      );
+      if (matchedSub) {
+        return {
+          title: `${matchedSub.name} (${main.name}) — EasyLife Services Nigeria`,
+          description:
+            matchedSub.description ||
+            `Find verified ${matchedSub.name} specialists on EasyLife Nigeria.`,
+        };
+      }
+    }
     const availability = await checkCatalogueServiceAvailability(slug);
     if (availability.status === "paused" || availability.status === "unavailable") {
       return {
@@ -93,6 +127,25 @@ export default async function ServiceDetailPage({
   ]);
 
   if (!service) {
+    // Gracefully route parent sector slugs & subcategory slugs directly into Find Services
+    const normalized = normalizeCatalogueSlugAlias(slug);
+    const matchedMain = tree.find((c) => c.slug === normalized || c.slug === slug);
+    if (matchedMain) {
+      const qs = new URLSearchParams({ cat: matchedMain.slug });
+      if (normalizedCity !== "All Cities") qs.set("city", normalizedCity);
+      redirect(`/services?${qs.toString()}`);
+    }
+    for (const main of tree) {
+      const matchedSub = main.subcategories.find(
+        (s) => s.slug === normalized || s.slug === slug
+      );
+      if (matchedSub) {
+        const qs = new URLSearchParams({ cat: main.slug, sub: matchedSub.slug });
+        if (normalizedCity !== "All Cities") qs.set("city", normalizedCity);
+        redirect(`/services?${qs.toString()}`);
+      }
+    }
+
     const availability = await checkCatalogueServiceAvailability(slug);
     if (availability.status !== "paused" && availability.status !== "unavailable") {
       notFound();

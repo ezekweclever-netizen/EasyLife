@@ -63,7 +63,7 @@ export function ServiceSearchForm({
   id = "service-search",
   defaultQuery = "",
   tone = "dark",
-  placeholder = "e.g. generator, AC repair, plumbing...",
+  placeholder = "Search services (e.g. plumber, website, solar, accountant, tutor, catering)...",
 }: {
   id?: string;
   defaultQuery?: string;

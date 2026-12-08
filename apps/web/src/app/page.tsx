@@ -15,6 +15,8 @@ import {
 } from "@/components/site/sections";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
+import { getHomepageCatalogueData } from "@/lib/supabase/customer";
+import { resolveCatalogueIcon } from "@/lib/catalogue-display";
 
 export default async function HomePage({
   searchParams,
@@ -29,6 +31,9 @@ export default async function HomePage({
     }
     redirect(`/auth/callback?${qs.toString()}`);
   }
+
+  const catalogueSummary = await getHomepageCatalogueData();
+  const homepageSectors = catalogueSummary.mainCategories.filter((c) => c.show_on_homepage);
 
   const customerSteps = [
     {
@@ -144,70 +149,104 @@ export default async function HomePage({
       {/* 3. 3-Step Sticky Purpose Card Stack (Find Services, Jobs & Opportunities, Business Hub) */}
       <StackedCategoriesSection />
 
-      {/* 3b. Quick Category Grid: Core Everyday Trade Services */}
+      {/* 3b. Quick Category Grid: All 12 Everyday Service Sectors */}
       <Section id="core-services" tone="white">
         <SectionHeading
           id="services-heading"
-          eyebrow="Verified Services"
-          title="Popular Everyday Services"
-          description="Find verified pros in Port Harcourt, Lagos, and Abuja. Clear prices and safe payments."
+          eyebrow="12 Everyday Service Sectors"
+          title="Explore Services Across Every Need"
+          description="Discover verified professionals across home maintenance, tech & IT, creative, business, automotive, construction, education, beauty, logistics, events, agriculture, and industrial engineering."
           align="center"
         />
-        <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
-          {[
-            {
-              title: "Plumbing & Borehole",
-              href: "/services?cat=plumbing-services",
-              icon: "wrench" as const,
-              count: "Vetted Pros",
-            },
-            {
-              title: "Electrical & Solar",
-              href: "/services?cat=electrical-services",
-              icon: "zap" as const,
-              count: "Certified Technicians",
-            },
-            {
-              title: "AC & Refrigeration",
-              href: "/services?cat=ac-refrigeration-services",
-              icon: "wind" as const,
-              count: "Deep Servicing",
-            },
-            {
-              title: "Generator Servicing",
-              href: "/services?cat=generator-services",
-              icon: "settings" as const,
-              count: "Perkins / Firman",
-            },
-            {
-              title: "Carpentry & Woodwork",
-              href: "/services?cat=carpentry-woodwork-services",
-              icon: "hammer" as const,
-              count: "Cabinet & Doors",
-            },
-            {
-              title: "Home & Deep Cleaning",
-              href: "/services?cat=cleaning-waste-services",
-              icon: "sparkles" as const,
-              count: "Post-Construction",
-            },
-            {
-              title: "Apartment Relocation",
-              href: "/post-a-need?category=moving",
-              icon: "truck" as const,
-              count: "Haulage Trucks",
-            },
-            {
-              title: "Painting & Screeding",
-              href: "/services?cat=painting-wall-services",
-              icon: "paintbrush" as const,
-              count: "Interior / Exterior",
-            },
-          ].map((cat) => (
+        <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          {(homepageSectors.length > 0
+            ? homepageSectors.map((sector) => ({
+                title: sector.name,
+                href: `/services?cat=${encodeURIComponent(sector.slug)}`,
+                icon: resolveCatalogueIcon(sector.icon_name, sector.slug),
+                count: `${sector.subcategory_count} ${
+                  sector.subcategory_count === 1 ? "subcategory" : "subcategories"
+                }`,
+              }))
+            : [
+                {
+                  title: "Home & Property Maintenance",
+                  href: "/services?cat=home-property-maintenance",
+                  icon: "wrench" as const,
+                  count: "20+ subcategories",
+                },
+                {
+                  title: "Technology & IT Services",
+                  href: "/services?cat=technology-it-services",
+                  icon: "laptop" as const,
+                  count: "24 subcategories",
+                },
+                {
+                  title: "Digital Marketing & Creative Services",
+                  href: "/services?cat=digital-marketing-creative-services",
+                  icon: "megaphone" as const,
+                  count: "17 subcategories",
+                },
+                {
+                  title: "Business & Professional Support",
+                  href: "/services?cat=business-professional-support",
+                  icon: "briefcase" as const,
+                  count: "16 subcategories",
+                },
+                {
+                  title: "Automotive & Transportation Services",
+                  href: "/services?cat=automotive-transportation-services",
+                  icon: "car" as const,
+                  count: "14 subcategories",
+                },
+                {
+                  title: "Construction, Interior & Engineering",
+                  href: "/services?cat=construction-interior-engineering-services",
+                  icon: "building" as const,
+                  count: "16 subcategories",
+                },
+                {
+                  title: "Education & Training",
+                  href: "/services?cat=education-training",
+                  icon: "graduation-cap" as const,
+                  count: "14 subcategories",
+                },
+                {
+                  title: "Beauty, Fashion & Personal Services",
+                  href: "/services?cat=beauty-fashion-personal-services",
+                  icon: "scissors" as const,
+                  count: "14 subcategories",
+                },
+                {
+                  title: "Logistics, Delivery & Moving",
+                  href: "/services?cat=logistics-delivery-moving-services",
+                  icon: "truck" as const,
+                  count: "10 subcategories",
+                },
+                {
+                  title: "Events & Hospitality Services",
+                  href: "/services?cat=events-hospitality-services",
+                  icon: "calendar" as const,
+                  count: "14 subcategories",
+                },
+                {
+                  title: "Agriculture & Environmental Services",
+                  href: "/services?cat=agriculture-environmental-services",
+                  icon: "leaf" as const,
+                  count: "11 subcategories",
+                },
+                {
+                  title: "Industrial & Specialist Technical",
+                  href: "/services?cat=industrial-engineering-specialist-technical",
+                  icon: "factory" as const,
+                  count: "15 subcategories",
+                },
+              ]
+          ).map((cat) => (
             <Link
               key={cat.title}
               href={cat.href}
-              className="group p-5 rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] hover:bg-white dark:hover:bg-[#1F2328] hover:border-[#E8590C] dark:hover:border-[#E8590C] hover:shadow-md transition-all flex flex-col justify-between"
+              className="group p-4 sm:p-5 rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#1F2328] hover:bg-white dark:hover:bg-[#1F2328] hover:border-[#E8590C] dark:hover:border-[#E8590C] hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="w-11 h-11 rounded-xl bg-[#FCEBDD] text-[#E8590C] flex items-center justify-center mb-3 group-hover:scale-105 transition-transform border border-[#E8590C]/30">
@@ -226,7 +265,7 @@ export default async function HomePage({
         </div>
         <div className="mt-8 text-center">
           <ButtonLink href="/services" size="md">
-            View All Service Categories &rarr;
+            Explore All 12 Service Sectors &rarr;
           </ButtonLink>
         </div>
       </Section>

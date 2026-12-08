@@ -121,6 +121,7 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
                       {booking.category && (
                         <span className="px-2.5 py-0.5 rounded-md bg-[#FAF7F3] dark:bg-slate-800 text-[#475569] dark:text-slate-300 font-medium">
                           {booking.category.name}
+                          {booking.subcategory ? ` → ${booking.subcategory.name}` : ""}
                         </span>
                       )}
                       {booking.urgency === "emergency" && (
