@@ -1,479 +1,570 @@
+import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requirePrimaryRole } from "@/lib/auth/role-guard";
+import { getAuthenticatedUser } from "@/lib/auth/session";
 import {
-  getCustomerProfile,
-  getServiceCategories,
   getCustomerBookings,
+  getCustomerProfile,
   getDiscoverableProfessionals,
-  getCustomerNotifications,
+  getHomepageCatalogueData,
+  type CustomerBookingItem,
 } from "@/lib/supabase/customer";
-import { CustomerHeader } from "@/components/customer/customer-header";
-import { WhatsAppFloatingButton } from "@/components/ui/whatsapp-floating-button";
-import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
-import { getSimpleBookingStatus, resolveCatalogueIcon } from "@/lib/catalogue-display";
+import { CustomerHeader } from "@/components/customer/customer-header";
+import { MessageProButton } from "@/components/booking/message-pro-button";
+import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { Icon } from "@/components/site/icons";
+import { getSimpleBookingStatus, resolveCatalogueIcon } from "@/lib/catalogue-display";
 
-export const metadata = {
-  title: "Customer Dashboard — EasyLife",
-  description: "Request verified pros, compare clear quotes, and track your bookings.",
+export const metadata: Metadata = {
+  title: "Home — EasyLife Customer",
+  description:
+    "Find trusted professionals, manage your bookings, and message verified technicians on EasyLife Nigeria.",
 };
 
-const NIGERIAN_DISTRICTS: Record<string, string[]> = {
-  "Port Harcourt": ["GRA Phase 2", "Peter Odili Road", "Trans-Amadi", "Woji", "Rumuola", "Old GRA", "Choba", "Ada George"],
-  Lagos: ["Lekki Phase 1", "Victoria Island", "Ikoyi", "Ikeja GRA", "Maryland", "Surulere", "Yaba", "Ajah"],
-  Abuja: ["Maitama", "Wuse 2", "Garki", "Jabi", "Gwarinpa", "Asokoro", "Guzape", "Apo"],
-};
+interface DashboardPageProps {
+  searchParams: Promise<{
+    city?: string;
+  }>;
+}
 
-export default async function CustomerDashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ city?: string; q?: string }>;
-}) {
-  // Enforce One Account = One Primary Role: only 'customer' accounts may use /dashboard
-  const guard = await requirePrimaryRole(["customer"], "/dashboard");
-  if (!guard.ok) {
-    redirect(guard.redirectPath);
+const ACTIVE_STATUSES = new Set([
+  "draft",
+  "submitted",
+  "open",
+  "pending_pro_response",
+  "matched",
+  "quoted",
+  "accepted",
+  "confirmed",
+  "scheduled",
+  "in_progress",
+  "pro_marked_complete",
+]);
+
+function getPaymentBadge(booking: CustomerBookingItem): { label: string; className: string } {
+  const ps = (booking.payment_status || "").toLowerCase();
+  if (ps === "paid" || ps === "held_in_escrow" || ps === "escrow_held") {
+    return {
+      label: "Paid (Escrow)",
+      className:
+        "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
+    };
   }
-  const auth = { user: guard.user, accessToken: guard.accessToken };
+  if (ps === "released" || ps === "settled" || ps === "completed") {
+    return {
+      label: "Paid",
+      className:
+        "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
+    };
+  }
+  if (ps === "refunded") {
+    return {
+      label: "Refunded",
+      className:
+        "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700",
+    };
+  }
+  if (booking.agreed_amount_kobo && booking.agreed_amount_kobo > 0) {
+    return {
+      label: "Payment Pending",
+      className:
+        "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800",
+    };
+  }
+  return {
+    label: "Awaiting Quote",
+    className:
+      "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700",
+  };
+}
 
-  const resolvedParams = await searchParams;
-  const requestedCity = resolvedParams.city?.trim() || "";
+function formatBookingDate(booking: CustomerBookingItem): string {
+  if (booking.scheduled_start_at) {
+    return new Date(booking.scheduled_start_at).toLocaleDateString("en-NG", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Africa/Lagos",
+    });
+  }
+  if (booking.preferred_date) {
+    return booking.preferred_time_slot
+      ? `${booking.preferred_date} · ${booking.preferred_time_slot}`
+      : booking.preferred_date;
+  }
+  return new Date(booking.created_at).toLocaleDateString("en-NG", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  });
+}
 
-  // Concurrently fetch profile, top-level categories, bookings, notifications, and (when city param known) pros
-  const [profile, categories, bookings, notifications, preloadedPros] = await Promise.all([
-    getCustomerProfile(auth.user.id, auth.accessToken),
-    getServiceCategories({ topLevelOnly: true }),
-    getCustomerBookings(auth.user.id, auth.accessToken),
-    getCustomerNotifications(auth.user.id, auth.accessToken),
-    requestedCity
-      ? getDiscoverableProfessionals({ city: requestedCity, limit: 6 })
-      : Promise.resolve(null),
-  ]);
+export default async function CustomerDashboardPage({ searchParams }: DashboardPageProps) {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    redirect("/login?next=/dashboard");
+  }
 
-  const currentCity = requestedCity || profile?.city || "Port Harcourt";
-  const recommendedPros =
-    preloadedPros ?? (await getDiscoverableProfessionals({ city: currentCity, limit: 6 }));
-  const recommendedProBadges = await getActiveVerificationBadgesByUserIds(
-    recommendedPros.map((p) => p.user_id),
+  const { city: cityParam } = await searchParams;
+  const profile = await getCustomerProfile(auth.user.id, auth.accessToken);
+  const selectedCity = cityParam || profile?.city || "Port Harcourt";
+
+  const [catalogueSummary, cityPros, allBookings, unreadNotifCount, unreadMsgCount] =
+    await Promise.all([
+      getHomepageCatalogueData(),
+      getDiscoverableProfessionals({ city: selectedCity, limit: 6 }),
+      getCustomerBookings(auth.user.id, auth.accessToken, "all", 12),
+      getUnreadNotificationCount(auth.user.id, auth.accessToken),
+      getUnreadMessageCount(auth.user.id, auth.accessToken),
+    ]);
+
+  const pros =
+    cityPros.length > 0
+      ? cityPros
+      : await getDiscoverableProfessionals({ limit: 6 });
+
+  const paidBadges = await getActiveVerificationBadgesByUserIds(
+    pros.map((p) => p.user_id).filter(Boolean),
     "professional"
   );
 
-  const activeBookings = bookings.filter((b) =>
-    [
-      "submitted",
-      "open",
-      "pending_pro_response",
-      "matched",
-      "quoted",
-      "accepted",
-      "confirmed",
-      "scheduled",
-      "in_progress",
-      "pro_marked_complete",
-    ].includes(b.status)
-  );
-  const completedBookings = bookings.filter((b) => b.status === "completed");
-  const unreadNotifications = notifications.filter((n) => !n.is_read);
+  const popularCategories = catalogueSummary.mainCategories.slice(0, 8);
+  const activeBookings = allBookings.filter((b) => ACTIVE_STATUSES.has(b.status));
+  const recentBookings = allBookings.filter((b) => !ACTIVE_STATUSES.has(b.status)).slice(0, 3);
 
-  const customerName = profile?.display_name || profile?.full_name || auth.user.email?.split("@")[0] || "Valued Customer";
-  const districts = NIGERIAN_DISTRICTS[currentCity] || NIGERIAN_DISTRICTS["Port Harcourt"] || [];
+  const firstName =
+    (profile?.display_name || profile?.full_name || auth.user.email?.split("@")[0] || "there").split(
+      " "
+    )[0] || "there";
+  const avatarInitial = (firstName.charAt(0) || "C").toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#1F2328] pb-24 md:pb-12 text-[#1F2328] dark:text-slate-100">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
       <CustomerHeader
         user={{
           id: auth.user.id,
           email: auth.user.email,
-          fullName: profile?.full_name,
+          fullName: profile?.full_name ?? undefined,
+          avatarUrl: profile?.avatar_url ?? null,
+          primaryRole: profile?.primary_role ?? "customer",
         }}
-        unreadNotificationsCount={unreadNotifications.length}
-        selectedCity={currentCity}
+        unreadNotificationsCount={unreadNotifCount}
+        unreadMessagesCount={unreadMsgCount}
+        selectedCity={selectedCity}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* 1. WELCOME SECTION & QUICK STATS */}
-        <section className="bg-gradient-to-r from-[#1F2328] to-[#2E353D] rounded-2xl p-6 sm:p-8 text-white shadow-sm relative overflow-hidden">
-          <div className="relative z-10 max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur text-xs font-medium text-[#FCEBDD]">
-              <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse" />
-              EasyLife Services Active in {currentCity}
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome back, {customerName}! 👋
-            </h1>
-            <p className="text-[#FCEBDD] text-sm sm:text-base leading-relaxed">
-              Book verified local pros, compare clear quotes, and pay safely when the job is done.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                href={`/post-a-need?city=${encodeURIComponent(currentCity)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-white text-[#E8590C] hover:bg-[#FCEBDD] transition-colors shadow-sm"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-                Send a Request
-              </Link>
-              <Link
-                href={`/services?city=${encodeURIComponent(currentCity)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm bg-white/10 text-white hover:bg-white/20 border border-white/15 transition-colors"
-              >
-                Browse Services
-              </Link>
-            </div>
-          </div>
-
-          {/* Quick Metrics Bar */}
-          <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4 relative z-10">
-            <div className="bg-white/10 rounded-xl p-3">
-              <span className="text-xs text-[#FCEBDD]">Active Requests</span>
-              <p className="text-2xl font-extrabold text-white">{activeBookings.length}</p>
-            </div>
-            <div className="bg-white/10 rounded-xl p-3">
-              <span className="text-xs text-[#FCEBDD]">Completed Jobs</span>
-              <p className="text-2xl font-extrabold text-white">{completedBookings.length}</p>
-            </div>
-            <div className="bg-white/10 rounded-xl p-3">
-              <span className="text-xs text-[#FCEBDD]">Service City</span>
-              <p className="text-base font-bold text-white truncate">{currentCity}</p>
-            </div>
-            <div className="bg-white/10 rounded-xl p-3">
-              <span className="text-xs text-[#FCEBDD]">Payment Security</span>
-              <p className="text-sm font-bold text-[#34D399] flex items-center gap-1">
-                <span>🛡️ Escrow Protected</span>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. SEARCH BAR & LOCATION SELECTOR */}
-        <section className="bg-white dark:bg-[#1F2328] rounded-2xl p-4 sm:p-6 shadow-sm border border-[#E6E0D8] dark:border-[#2E343B] space-y-4">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-7">
+        {/* 1. Welcome & Search App Card */}
+        <section className="rounded-3xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-6 shadow-xs space-y-5">
+          {/* Welcome Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-[#1F2328] dark:text-white">
-                Find a Professional in {currentCity}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-                Enter any fault, appliance, or trade for verified matching
-              </p>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <Link
+                href="/profile"
+                aria-label="Open profile settings"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#1F2328] text-white border-2 border-[#E8590C]/35 flex items-center justify-center font-bold text-lg overflow-hidden shrink-0 shadow-xs"
+              >
+                {profile?.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.full_name || "Customer avatar"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  avatarInitial
+                )}
+              </Link>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-[#E8590C]">
+                  {selectedCity}
+                </p>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight leading-snug break-words">
+                  Welcome back, {firstName}
+                </h1>
+              </div>
             </div>
 
-            {/* City Quick Switcher */}
-            <div className="flex items-center gap-1.5 self-start sm:self-auto">
-              {["Port Harcourt", "Lagos", "Abuja"].map((c) => (
-                <Link
-                  key={c}
-                  href={`/dashboard?city=${encodeURIComponent(c)}`}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    currentCity === c
-                      ? "bg-[#E8590C] text-white"
-                      : "bg-[#FAF7F3] dark:bg-slate-800 text-[#475569] dark:text-slate-300 hover:bg-[#E6E0D8] dark:hover:bg-slate-700"
-                  }`}
-                >
-                  {c}
-                </Link>
-              ))}
+            {/* Quick Unread Indicators */}
+            <div className="flex items-center gap-2 shrink-0">
+              <Link
+                href="/messages"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#15181C] text-xs font-semibold text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] transition-colors min-h-[40px]"
+                aria-label={`Messages (${unreadMsgCount} unread)`}
+              >
+                <svg className="w-4 h-4 text-[#E8590C] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                  />
+                </svg>
+                <span>Messages</span>
+                {unreadMsgCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E8590C] text-white text-[10px] font-bold">
+                    {unreadMsgCount > 99 ? "99+" : unreadMsgCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/notifications"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#15181C] text-xs font-semibold text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] transition-colors min-h-[40px]"
+                aria-label={`Notifications (${unreadNotifCount} unread)`}
+              >
+                <svg className="w-4 h-4 text-[#E8590C] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                  />
+                </svg>
+                <span>Alerts</span>
+                {unreadNotifCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E8590C] text-white text-[10px] font-bold">
+                    {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
+                  </span>
+                )}
+              </Link>
             </div>
           </div>
 
-          {/* Search Form */}
-          <form action="/explore-services" method="GET" className="relative flex items-center">
-            <input type="hidden" name="city" value={currentCity} />
-            <div className="absolute left-4 text-[#94A3B8]">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          {/* Search Bar: "What service do you need?" */}
+          <form action="/services" method="get" className="flex flex-col sm:flex-row gap-2.5">
+            <input type="hidden" name="city" value={selectedCity} />
+            <div className="relative flex-1">
+              <svg
+                className="w-5 h-5 text-[#4A525C] dark:text-[#C3C8CF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
               </svg>
+              <input
+                type="search"
+                name="q"
+                placeholder="What service do you need?"
+                aria-label="What service do you need?"
+                className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#15181C] text-sm sm:text-base text-[#1F2328] dark:text-[#FAF7F3] placeholder:text-[#4A525C]/75 dark:placeholder:text-[#C3C8CF]/70 focus:outline-none focus:ring-2 focus:ring-[#E8590C] min-h-[48px]"
+              />
             </div>
-            <input
-              type="text"
-              name="q"
-              defaultValue={resolvedParams.q || ""}
-              placeholder="What do you need repaired? (e.g., AC not cooling, burst pipe, generator fault, inverter...)"
-              className="w-full pl-11 pr-28 py-3.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-[#FAF7F3] dark:bg-[#1F2328] text-sm text-[#1F2328] dark:text-white placeholder-[#94A3B8] dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#1F2328] focus:outline-none focus:ring-2 focus:ring-[#E8590C] focus:border-transparent transition-all"
-            />
             <button
               type="submit"
-              className="absolute right-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors"
+              className="px-6 py-3.5 rounded-2xl bg-[#E8590C] hover:bg-[#C84A06] text-white font-bold text-sm transition-colors shadow-xs min-h-[48px] shrink-0 cursor-pointer"
             >
               Search
             </button>
           </form>
 
-          {/* Local Area Distict Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pt-1 pb-1 text-xs">
-            <span className="text-[#64748B] dark:text-slate-400 font-medium shrink-0">Popular areas:</span>
-            {districts.map((district) => (
-              <Link
-                key={district}
-                href={`/explore-services?city=${encodeURIComponent(currentCity)}&area=${encodeURIComponent(district)}`}
-                className="shrink-0 px-2.5 py-1 rounded-md bg-[#FAF7F3] dark:bg-slate-800 text-[#4A525C] dark:text-slate-300 hover:bg-[#FCEBDD] dark:hover:bg-teal-950/60 hover:text-[#E8590C] dark:hover:text-[#E8590C] transition-colors"
-              >
-                {district}
-              </Link>
-            ))}
+          {/* Compact Primary Quick Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/post-a-need?city=${encodeURIComponent(selectedCity)}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] hover:bg-[#FCEBDD]/80 transition-colors min-h-[36px]"
+            >
+              <span>+ Book a Service</span>
+            </Link>
+            <Link
+              href={`/services?city=${encodeURIComponent(selectedCity)}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF7F3] dark:bg-[#15181C] border border-[#E6E0D8] dark:border-[#2E343B] text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] transition-colors min-h-[36px]"
+            >
+              <span>Browse Pros in {selectedCity}</span>
+            </Link>
+            <Link
+              href="/bookings"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FAF7F3] dark:bg-[#15181C] border border-[#E6E0D8] dark:border-[#2E343B] text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] transition-colors min-h-[36px]"
+            >
+              <span>Track Bookings ({activeBookings.length} active)</span>
+            </Link>
           </div>
         </section>
 
-        {/* 3. SERVICE CATEGORIES GRID (LIVE FROM SUPABASE) */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-[#1F2328] dark:text-white">Service Categories</h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Pick a service category in {currentCity}</p>
-            </div>
+        {/* 2. Popular Service Categories */}
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+              Popular Categories
+            </h2>
             <Link
-              href="/services"
-              className="text-xs sm:text-sm font-semibold text-[#E8590C] dark:text-[#F06A1F] hover:underline"
+              href="/services?view=catalogue"
+              className="text-xs sm:text-sm font-bold text-[#E8590C] hover:underline whitespace-nowrap"
             >
-              View all ({categories.length}) →
+              See all {catalogueSummary.mainCategories.length || 12} &rarr;
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {categories.map((cat) => (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {popularCategories.map((cat) => (
               <Link
                 key={cat.id}
-                href={`/book?category=${cat.id}`}
-                className="group p-4 bg-white dark:bg-[#1F2328] rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C] dark:hover:border-teal-500 hover:shadow-md transition-all flex flex-col justify-between"
+                href={`/services?cat=${encodeURIComponent(cat.slug)}&city=${encodeURIComponent(selectedCity)}`}
+                className="group rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-4 flex flex-col items-start gap-2.5 hover:border-[#E8590C] hover:shadow-sm transition-all min-h-[104px]"
               >
-                <div className="space-y-2">
-                  <div className="w-10 h-10 rounded-lg bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] flex items-center justify-center group-hover:bg-[#E8590C] group-hover:text-white transition-colors">
-                    <Icon
-                      name={resolveCatalogueIcon(cat.icon_name, cat.slug)}
-                      className="w-5 h-5"
-                    />
-                  </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#1F2328] dark:text-white group-hover:text-[#E8590C] dark:group-hover:text-[#E8590C] transition-colors line-clamp-1">
-                    {cat.name}
-                  </h3>
-                  <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-2">
-                    {cat.description || "Verified residential and commercial repair services."}
-                  </p>
+                <div className="w-10 h-10 rounded-xl bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Icon name={resolveCatalogueIcon(cat.icon_name, cat.slug)} className="w-5 h-5" />
                 </div>
-                <div className="mt-4 pt-2 border-t border-[#FAF7F3] dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-[#E8590C] dark:text-[#F06A1F]">
-                  <span>Request Pro</span>
-                  <span>→</span>
-                </div>
+                <span className="text-xs sm:text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] leading-snug line-clamp-2 group-hover:text-[#E8590C] transition-colors">
+                  {cat.name}
+                </span>
               </Link>
             ))}
           </div>
         </section>
 
-        {/* 4. ACTIVE SERVICE REQUESTS & RECENT BOOKINGS */}
-        <section className="bg-white dark:bg-[#1F2328] rounded-2xl p-6 shadow-sm border border-[#E6E0D8] dark:border-[#2E343B] space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#FAF7F3] dark:border-slate-800 pb-4">
-            <div>
-              <h2 className="text-xl font-bold text-[#1F2328] dark:text-white">My Service Requests</h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Real-time tracking for your repairs and jobs</p>
-            </div>
+        {/* 3. Active Bookings */}
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+              Active Bookings
+            </h2>
             <Link
               href="/bookings"
-              className="text-xs sm:text-sm font-semibold text-[#E8590C] dark:text-[#F06A1F] hover:underline"
+              className="text-xs sm:text-sm font-bold text-[#E8590C] hover:underline whitespace-nowrap"
             >
-              See all bookings ({bookings.length}) →
+              View all &rarr;
             </Link>
           </div>
 
           {activeBookings.length > 0 ? (
-            <div className="space-y-4">
-              {activeBookings.map((b) => (
-                <div
-                  key={b.id}
-                  className="p-4 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#CBD5E1] dark:hover:border-slate-700 bg-[#FAF7F3] dark:bg-[#1F2328] flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#E8590C] dark:text-[#F06A1F] bg-[#FCEBDD] dark:bg-[#2E343B] px-2 py-0.5 rounded">
-                        {b.reference_code}
-                      </span>
-                      {(() => {
-                        const { label, badgeClass } = getSimpleBookingStatus(b.status);
-                        return (
-                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${badgeClass}`}>
-                            {label}
-                          </span>
-                        );
-                      })()}
-                      {b.urgency === "emergency" && (
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 dark:text-red-300 animate-pulse">
-                          🚨 Emergency
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-bold text-base text-[#1F2328] dark:text-white">{b.title}</h3>
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 flex items-center gap-3">
-                      <span>📍 {b.service_address}, {b.city}</span>
-                      {b.preferred_date && (
-                        <span>📅 Preferred: {b.preferred_date} ({b.preferred_time_slot || "Anytime"})</span>
-                      )}
-                    </p>
-                  </div>
+            <div className="space-y-3">
+              {activeBookings.slice(0, 3).map((booking) => {
+                const { label: statusLabel, badgeClass } = getSimpleBookingStatus(booking.status);
+                const paymentBadge = getPaymentBadge(booking);
+                const proName = booking.assigned_pro?.business_name || null;
+                const proAvatar = booking.assigned_pro?.avatar_url || null;
 
-                  <div className="flex items-center gap-2 self-end md:self-auto">
-                    <Link
-                      href={`/bookings/${b.id}`}
-                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors"
-                    >
-                      View Details
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-10 px-4 space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[#FAF7F3] dark:bg-slate-800 text-[#64748B] dark:text-slate-400 mx-auto flex items-center justify-center text-xl">
-                📋
-              </div>
-              <h3 className="text-base font-bold text-[#1F2328] dark:text-white">No active service requests</h3>
-              <p className="text-sm text-[#64748B] dark:text-slate-400 max-w-md mx-auto">
-                Need something fixed? Send a request and verified pros in your city will send you quotes in minutes.
-              </p>
-              <Link
-                href="/post-a-need"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shadow-sm"
-              >
-                Send a Request
-              </Link>
-            </div>
-          )}
-        </section>
-
-        {/* 5. RECOMMENDED PROFESSIONALS (FROM SUPABASE VIEW) */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-[#1F2328] dark:text-white">Recommended Professionals</h2>
-              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Verified technicians ready in {currentCity}</p>
-            </div>
-            <Link
-              href={`/services?city=${encodeURIComponent(currentCity)}`}
-              className="text-xs sm:text-sm font-semibold text-[#E8590C] dark:text-[#F06A1F] hover:underline"
-            >
-              Search all →
-            </Link>
-          </div>
-
-          {recommendedPros.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {recommendedPros.map((pro) => (
-                <div
-                  key={pro.professional_id}
-                  className="bg-white dark:bg-[#1F2328] rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 shadow-sm space-y-4 flex flex-col justify-between"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-full bg-[#E8590C] text-white flex items-center justify-center font-bold text-lg shrink-0">
-                      {pro.display_name ? pro.display_name[0] : "P"}
-                    </div>
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="font-bold text-base text-[#1F2328] dark:text-white truncate">
-                          {pro.business_name || pro.display_name}
-                        </h3>
-                        <VerifiedBadge
-                          category="professional"
-                          active={recommendedProBadges.has(pro.user_id)}
-                        />
+                return (
+                  <div
+                    key={booking.id}
+                    className="rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-4 sm:p-5 shadow-xs space-y-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-full bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] font-bold text-sm flex items-center justify-center overflow-hidden shrink-0 border border-[#E8590C]/20">
+                          {proAvatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={proAvatar} alt={proName || "Pro"} className="w-full h-full object-cover" />
+                          ) : (
+                            (proName?.charAt(0) || "E").toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm sm:text-base font-bold text-[#1F2328] dark:text-[#FAF7F3] truncate">
+                            {booking.title}
+                          </h3>
+                          <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] truncate">
+                            {proName ? proName : "Awaiting verified pro assignment"} ·{" "}
+                            {booking.category?.name || "Service"}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs text-[#64748B] dark:text-slate-400 line-clamp-1">
-                        {pro.headline || (pro.years_of_experience ? `${pro.years_of_experience}+ years of verified field service` : "Verified EasyLife Service Professional")}
-                      </p>
-                      <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-slate-400">
-                        <span className="font-semibold text-amber-500">
-                          {Number(pro.review_count) > 0 && Number(pro.average_rating) > 0
-                            ? `★ ${Number(pro.average_rating).toFixed(1)}`
-                            : "No ratings yet"}
+
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}`}>
+                          {statusLabel}
                         </span>
-                        <span>({pro.review_count || 0} reviews)</span>
-                        <span>•</span>
-                        <span>{pro.completed_jobs_count || 0} jobs</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${paymentBadge.className}`}>
+                          {paymentBadge.label}
+                        </span>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="pt-3 border-t border-[#FAF7F3] dark:border-slate-800 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[#64748B] dark:text-slate-400 block">Callout Fee</span>
-                      <span className="font-bold text-sm text-[#1F2328] dark:text-white">
-                        {pro.base_callout_fee_kobo && pro.base_callout_fee_kobo > 0
-                          ? `₦${(pro.base_callout_fee_kobo / 100).toLocaleString()}`
-                          : "Price available on request"}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4A525C] dark:text-[#C3C8CF]">
+                      <span>📅 {formatBookingDate(booking)}</span>
+                      <span className="truncate">📍 {booking.lga_or_district || booking.city}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#FAF7F3] dark:border-[#2E343B]">
                       <Link
-                        href={`/professionals/${pro.professional_id}`}
-                        className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-700 text-[#4A525C] dark:text-slate-300 font-semibold hover:bg-[#FAF7F3] dark:hover:bg-slate-800"
+                        href={`/bookings/${booking.id}`}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs font-bold transition-colors min-h-[40px]"
                       >
-                        Profile
+                        View Booking
                       </Link>
-                      <Link
-                        href={`/book?pro=${pro.professional_id}`}
-                        className="px-3 py-1.5 rounded-lg bg-[#E8590C] text-white font-semibold hover:bg-[#C84A06]"
-                      >
-                        Book
-                      </Link>
+                      {booking.professional_id && (
+                        <MessageProButton bookingId={booking.id} label="Message Pro" compact />
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
-            <div className="bg-white dark:bg-[#1F2328] rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#1F2328] dark:text-white">
-                No registered professionals in {currentCity} yet.
+            <div className="rounded-2xl bg-white dark:bg-[#1F2328] border border-dashed border-[#E6E0D8] dark:border-[#2E343B] p-6 text-center space-y-2.5">
+              <p className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
+                No active bookings right now
               </p>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-lg mx-auto">
-                Send a request and our team in {currentCity} will connect you with a verified technician for your job.
+              <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] max-w-sm mx-auto">
+                Need a plumber, electrician, cleaner, mechanic, or IT specialist? Find a verified pro in minutes.
               </p>
-              <div className="pt-2">
+              <div className="pt-1">
                 <Link
-                  href="/post-a-need"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06]"
+                  href={`/services?city=${encodeURIComponent(selectedCity)}`}
+                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs font-bold transition-colors min-h-[42px]"
                 >
-                  <span>Send a Request</span>
-                  <span>→</span>
+                  Find a Service
                 </Link>
               </div>
             </div>
           )}
         </section>
 
-        {/* 6. SUPPORT ACCESS & GUARANTEE */}
-        <section className="bg-white dark:bg-[#1F2328] rounded-2xl p-6 shadow-sm border border-[#E6E0D8] dark:border-[#2E343B] flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 text-center md:text-left">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E8590C] dark:text-[#F06A1F] uppercase tracking-wider">
-              <span>🛡️ The EasyLife Guarantee</span>
-            </div>
-            <h3 className="text-lg font-bold text-[#1F2328] dark:text-white">Need Urgent Help or Have Questions?</h3>
-            <p className="text-sm text-[#64748B] dark:text-slate-400 max-w-xl">
-              All bookings are covered by our verified technician guarantee, transparent dispute resolution, and secure escrow protection.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="https://wa.me/2347049948582"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#25D366] text-white hover:bg-[#20BD5A] transition-colors flex items-center gap-2 shadow-sm"
-            >
-              <span>WhatsApp Support</span>
-            </a>
+        {/* 4. Nearby / Recommended Professionals */}
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+              Recommended Professionals
+            </h2>
             <Link
-              href="/contact"
-              className="px-4 py-2.5 rounded-xl text-sm font-semibold border border-[#CBD5E1] dark:border-slate-700 text-[#4A525C] dark:text-slate-300 hover:bg-[#FAF7F3] dark:hover:bg-slate-800 transition-colors"
+              href={`/services?city=${encodeURIComponent(selectedCity)}`}
+              className="text-xs sm:text-sm font-bold text-[#E8590C] hover:underline whitespace-nowrap"
             >
-              Contact Support
+              Explore all &rarr;
             </Link>
           </div>
+
+          {pros.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {pros.slice(0, 6).map((pro) => {
+                const name = pro.business_name || pro.display_name || "EasyLife Professional";
+                const initial = name[0]?.toUpperCase() || "P";
+                const paidBadge = paidBadges.get(pro.user_id) || null;
+                const calloutNaira =
+                  pro.base_callout_fee_kobo && pro.base_callout_fee_kobo > 0
+                    ? `₦${Math.round(pro.base_callout_fee_kobo / 100).toLocaleString()}`
+                    : "Price on request";
+
+                return (
+                  <div
+                    key={pro.professional_id}
+                    className="rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-4 shadow-xs flex flex-col justify-between gap-3.5"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-start gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-[#1F2328] text-white font-bold text-base flex items-center justify-center overflow-hidden shrink-0 border border-[#E6E0D8] dark:border-[#2E343B]">
+                          {pro.avatar_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={pro.avatar_url} alt={name} className="w-full h-full object-cover" />
+                          ) : (
+                            initial
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] truncate">
+                              {name}
+                            </h3>
+                            <VerifiedBadge
+                              category="professional"
+                              active={Boolean(paidBadge)}
+                              size="sm"
+                            />
+                          </div>
+                          <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] line-clamp-1 mt-0.5">
+                            {pro.headline || `Verified specialist in ${pro.primary_city || selectedCity}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-[#4A525C] dark:text-[#C3C8CF] pt-1">
+                        <span className="font-semibold text-[#1F2328] dark:text-[#FAF7F3]">
+                          ★ {pro.average_rating ? Number(pro.average_rating).toFixed(1) : "New"}
+                          {pro.review_count > 0 ? ` (${pro.review_count})` : ""}
+                        </span>
+                        <span className="truncate">📍 {pro.primary_city || selectedCity}</span>
+                        <span className="font-bold text-[#E8590C] shrink-0">{calloutNaira}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#FAF7F3] dark:border-[#2E343B]">
+                      <Link
+                        href={`/professionals/${pro.professional_id}`}
+                        className="inline-flex items-center justify-center py-2.5 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs font-semibold text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] transition-colors min-h-[40px]"
+                      >
+                        Profile
+                      </Link>
+                      <Link
+                        href={`/post-a-need?pro=${encodeURIComponent(pro.professional_id)}&city=${encodeURIComponent(
+                          pro.primary_city || selectedCity
+                        )}`}
+                        className="inline-flex items-center justify-center py-2.5 px-3 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs font-bold transition-colors min-h-[40px]"
+                      >
+                        Book
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3]">
+                No professionals listed for {selectedCity} yet
+              </p>
+              <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
+                Post your service request and our dispatch team will connect you with an accredited technician.
+              </p>
+            </div>
+          )}
         </section>
+
+        {/* 5. Recent Bookings (Completed / Past) */}
+        {recentBookings.length > 0 && (
+          <section className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3]">
+                Recent Bookings
+              </h2>
+              <Link
+                href="/bookings?tab=completed"
+                className="text-xs sm:text-sm font-bold text-[#E8590C] hover:underline whitespace-nowrap"
+              >
+                History &rarr;
+              </Link>
+            </div>
+
+            <div className="space-y-2.5">
+              {recentBookings.map((booking) => {
+                const { label: statusLabel, badgeClass } = getSimpleBookingStatus(booking.status);
+                return (
+                  <Link
+                    key={booking.id}
+                    href={`/bookings/${booking.id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-4 hover:border-[#E8590C] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] truncate">
+                        {booking.title}
+                      </p>
+                      <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] truncate">
+                        {booking.assigned_pro?.business_name || booking.category?.name || "Service"} ·{" "}
+                        {formatBookingDate(booking)}
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${badgeClass}`}>
+                      {statusLabel}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </main>
-      <WhatsAppFloatingButton />
     </div>
   );
 }

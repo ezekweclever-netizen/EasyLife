@@ -2,16 +2,66 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
-import { getCustomerProfile } from "@/lib/supabase/customer";
+import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import {
+  getCustomerBookingsPaginated,
+  getCustomerPayments,
+  getCustomerProfile,
+} from "@/lib/supabase/customer";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
-import { ProfileFormClient } from "@/components/customer/profile-form-client";
-import { ProfilePhotoUploader } from "@/components/ui/profile-photo-uploader";
-import { logoutAction } from "@/app/actions/profile";
+import { CustomerProfileHub } from "@/components/customer/customer-profile-hub";
+import {
+  type CustomerNotificationPrefs,
+  type CustomerSavedAddress,
+} from "@/app/actions/profile";
+
+const DEFAULT_NOTIFICATION_PREFS: CustomerNotificationPrefs = {
+  bookingUpdates: true,
+  newMessages: true,
+  paymentReceipts: true,
+  serviceTips: false,
+  emailAlerts: true,
+};
 
 export const metadata: Metadata = {
-  title: "Customer Profile — EasyLife",
-  description: "View and edit your EasyLife profile, service locations, and account preferences.",
+  title: "Profile & Settings — EasyLife",
+  description:
+    "Manage your personal details, profile photo, saved addresses, payment history, notification preferences, and password.",
 };
+
+async function getCustomerUserMetadata(accessToken: string): Promise<{
+  savedAddresses: CustomerSavedAddress[];
+  notificationPrefs: CustomerNotificationPrefs;
+}> {
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    return { savedAddresses: [], notificationPrefs: DEFAULT_NOTIFICATION_PREFS };
+  }
+
+  const res = await supabaseFetch<{
+    user_metadata?: {
+      saved_addresses?: CustomerSavedAddress[];
+      notification_preferences?: Partial<CustomerNotificationPrefs>;
+    };
+  }>(config, "/auth/v1/user", { accessToken });
+
+  const meta = res.ok ? res.data?.user_metadata : undefined;
+  const savedAddresses = Array.isArray(meta?.saved_addresses) ? meta.saved_addresses : [];
+  const rawPrefs = meta?.notification_preferences || {};
+
+  return {
+    savedAddresses,
+    notificationPrefs: {
+      bookingUpdates: rawPrefs.bookingUpdates ?? DEFAULT_NOTIFICATION_PREFS.bookingUpdates,
+      newMessages: rawPrefs.newMessages ?? DEFAULT_NOTIFICATION_PREFS.newMessages,
+      paymentReceipts: true,
+      serviceTips: rawPrefs.serviceTips ?? DEFAULT_NOTIFICATION_PREFS.serviceTips,
+      emailAlerts: rawPrefs.emailAlerts ?? DEFAULT_NOTIFICATION_PREFS.emailAlerts,
+    },
+  };
+}
 
 export default async function CustomerProfilePage() {
   const auth = await getAuthenticatedUser();
@@ -19,64 +69,70 @@ export default async function CustomerProfilePage() {
     redirect("/login?next=/profile");
   }
 
-  const profile = await getCustomerProfile(auth.user.id, auth.accessToken);
+  const [
+    profile,
+    userMeta,
+    payments,
+    allBookingsRes,
+    completedBookingsRes,
+    unreadNotifCount,
+    unreadMsgCount,
+  ] = await Promise.all([
+    getCustomerProfile(auth.user.id, auth.accessToken),
+    getCustomerUserMetadata(auth.accessToken),
+    getCustomerPayments(auth.user.id, auth.accessToken, 25),
+    getCustomerBookingsPaginated(auth.user.id, auth.accessToken, { statusFilter: "all", limit: 1 }),
+    getCustomerBookingsPaginated(auth.user.id, auth.accessToken, { statusFilter: "completed", limit: 1 }),
+    getUnreadNotificationCount(auth.user.id, auth.accessToken),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
+  ]);
+
+  // Seed initial addresses from profile.address_line if user hasn't saved custom list yet
+  const initialAddresses: CustomerSavedAddress[] =
+    userMeta.savedAddresses.length > 0
+      ? userMeta.savedAddresses
+      : profile?.address_line
+      ? [
+          {
+            id: "addr-primary",
+            label: "Home",
+            addressLine: profile.address_line,
+            city: profile.city || "Port Harcourt",
+            isDefault: true,
+          },
+        ]
+      : [];
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] pb-24 md:pb-12 text-[#1F2328]">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
       <CustomerHeader
         user={{
           id: auth.user.id,
           email: auth.user.email,
-          fullName: profile?.full_name,
-          avatarUrl: profile?.avatar_url,
-          primaryRole: profile?.primary_role,
+          fullName: profile?.full_name ?? undefined,
+          avatarUrl: profile?.avatar_url ?? null,
+          primaryRole: profile?.primary_role ?? "customer",
         }}
+        unreadNotificationsCount={unreadNotifCount}
+        unreadMessagesCount={unreadMsgCount}
         selectedCity={profile?.city || "Port Harcourt"}
       />
 
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-white">Profile Settings</h1>
-          <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-            Manage your personal details, profile photo, primary service city, and address
-          </p>
-        </div>
-
-        {/* Profile Card Form */}
-        <div className="bg-white dark:bg-[#0E2238] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-6 sm:p-8 shadow-xs space-y-6">
-          <div className="pb-6 border-b border-[#FAF7F3] dark:border-slate-800">
-            <ProfilePhotoUploader
-              currentAvatarUrl={profile?.avatar_url}
-              fallbackInitial={profile?.full_name ? profile.full_name[0] : (auth.user.email ? auth.user.email[0] : "C")}
-              size="lg"
-            />
-          </div>
-
-          <ProfileFormClient
-            email={auth.user.email || ""}
-            initialFullName={profile?.full_name || ""}
-            initialDisplayName={profile?.display_name || ""}
-            initialPhone={profile?.phone || ""}
-            initialCity={profile?.city || "Port Harcourt"}
-            initialAddressLine={profile?.address_line || ""}
-          />
-        </div>
-
-        {/* Account & Sign out Section */}
-        <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] p-6 shadow-xs flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-[#1F2328]">Sign Out</h3>
-            <p className="text-xs text-[#64748B]">Sign out of your customer session on this device</p>
-          </div>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-bold text-red-600 border border-red-200 dark:border-red-800 hover:bg-red-50 dark:bg-red-950/60 transition-colors cursor-pointer"
-            >
-              Sign Out
-            </button>
-          </form>
-        </div>
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
+        <CustomerProfileHub
+          email={auth.user.email || ""}
+          avatarUrl={profile?.avatar_url ?? null}
+          fullName={profile?.full_name || ""}
+          displayName={profile?.display_name || ""}
+          phone={profile?.phone || ""}
+          city={profile?.city || "Port Harcourt"}
+          addressLine={profile?.address_line || ""}
+          initialAddresses={initialAddresses}
+          initialNotificationPrefs={userMeta.notificationPrefs}
+          payments={payments}
+          totalBookingsCount={allBookingsRes.totalCount}
+          completedBookingsCount={completedBookingsRes.totalCount}
+        />
       </main>
     </div>
   );

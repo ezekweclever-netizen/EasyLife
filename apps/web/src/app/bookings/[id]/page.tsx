@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getCustomerBookingById, getCustomerProfile } from "@/lib/supabase/customer";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { BookingDetailClient } from "@/components/booking/booking-detail-client";
 
@@ -30,9 +32,11 @@ export default async function BookingDetailPage({
 
   const { id } = await params;
 
-  const [booking, profile] = await Promise.all([
+  const [booking, profile, unreadNotifCount, unreadMsgCount] = await Promise.all([
     getCustomerBookingById(id, auth.user.id, auth.accessToken),
     getCustomerProfile(auth.user.id, auth.accessToken),
+    getUnreadNotificationCount(auth.user.id, auth.accessToken),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
 
   if (!booking) {
@@ -40,13 +44,17 @@ export default async function BookingDetailPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#1F2328] pb-24 md:pb-12 text-[#1F2328] dark:text-slate-100">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
       <CustomerHeader
         user={{
           id: auth.user.id,
           email: auth.user.email,
           fullName: profile?.full_name ?? undefined,
+          avatarUrl: profile?.avatar_url ?? null,
+          primaryRole: profile?.primary_role ?? "customer",
         }}
+        unreadNotificationsCount={unreadNotifCount}
+        unreadMessagesCount={unreadMsgCount}
         selectedCity={profile?.city || "Port Harcourt"}
       />
 

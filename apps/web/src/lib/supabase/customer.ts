@@ -208,11 +208,16 @@ export interface CustomerBookingItem {
     icon_name: string | null;
   } | null;
   assigned_pro?: {
+    id?: string;
     business_name: string;
     display_name: string | null;
     avatar_url: string | null;
     verification_status: string;
+    primary_city?: string | null;
   } | null;
+  payment_status?: string | null;
+  payment_amount_kobo?: number | null;
+  payment_reference?: string | null;
   attachments?: Array<{
     id: string;
     file_name: string;
@@ -1116,11 +1121,20 @@ export async function getProfessionalById(
   return null;
 }
 
+export type CustomerBookingStatusFilter =
+  | "all"
+  | "pending"
+  | "confirmed"
+  | "in_progress"
+  | "active"
+  | "completed"
+  | "cancelled";
+
 export async function getCustomerBookingsPaginated(
   userId: string,
   accessToken: string,
   options: {
-    statusFilter?: "active" | "completed" | "cancelled" | "all";
+    statusFilter?: CustomerBookingStatusFilter;
     limit?: number;
     offset?: number;
   } = {}
@@ -1134,18 +1148,24 @@ export async function getCustomerBookingsPaginated(
   const queryParts = [
     `customer_id=eq.${userId}`,
     "deleted_at=is.null",
-    "select=id,reference_code,customer_id,professional_id,category_id,subcategory_id,title,description,urgency,status,city,state,lga_or_district,service_address,preferred_date,preferred_time_slot,scheduled_start_at,scheduled_end_at,accepted_quotation_id,agreed_amount_kobo,currency_code,pro_completion_notes,cancellation_reason,created_at,updated_at,service_categories!bookings_category_id_fkey(name,slug,icon_name)",
+    "select=id,reference_code,customer_id,professional_id,category_id,subcategory_id,title,description,urgency,status,city,state,lga_or_district,service_address,preferred_date,preferred_time_slot,scheduled_start_at,scheduled_end_at,accepted_quotation_id,agreed_amount_kobo,currency_code,pro_completion_notes,cancellation_reason,created_at,updated_at,service_categories!bookings_category_id_fkey(name,slug,icon_name),professional_profiles(id,user_id,business_name,headline,verification_status,primary_city)",
     "order=created_at.desc",
     `limit=${limit}`,
     `offset=${offset}`,
   ];
 
-  if (options.statusFilter === "active") {
+  if (options.statusFilter === "pending") {
+    queryParts.push("status=in.(draft,submitted,open,pending_pro_response,matched,quoted)");
+  } else if (options.statusFilter === "confirmed") {
+    queryParts.push("status=in.(accepted,confirmed,scheduled)");
+  } else if (options.statusFilter === "in_progress") {
+    queryParts.push("status=in.(in_progress,pro_marked_complete)");
+  } else if (options.statusFilter === "active") {
     queryParts.push("status=in.(submitted,open,pending_pro_response,matched,quoted,accepted,confirmed,scheduled,in_progress,pro_marked_complete)");
   } else if (options.statusFilter === "completed") {
     queryParts.push("status=eq.completed");
   } else if (options.statusFilter === "cancelled") {
-    queryParts.push("status=eq.cancelled");
+    queryParts.push("status=in.(cancelled,disputed)");
   }
 
   const path = `/rest/v1/bookings?${queryParts.join("&")}`;
@@ -1158,11 +1178,84 @@ export async function getCustomerBookingsPaginated(
     return { items: [], totalCount: 0 };
   }
 
-  const allCats = await getServiceCategories();
+  const bookingIds = res.data.map((r) => r.id).filter(Boolean);
+  const proIds = Array.from(
+    new Set(res.data.map((r) => r.professional_id).filter((id): id is string => typeof id === "string" && id.length > 0))
+  );
+  const [allCats, paymentsRes, proDirRes] = await Promise.all([
+    getServiceCategories(),
+    bookingIds.length > 0
+      ? supabaseFetch<
+          Array<{
+            booking_id: string;
+            status: string;
+            gross_amount_kobo: number | null;
+            reference: string | null;
+            paid_at: string | null;
+            created_at: string;
+          }>
+        >(
+          config,
+          `/rest/v1/payments?booking_id=in.(${bookingIds.map((id) => `"${id}"`).join(",")})&select=booking_id,status,gross_amount_kobo,reference,paid_at,created_at&order=created_at.desc`,
+          { accessToken }
+        )
+      : Promise.resolve({ ok: true, data: [] as any[] }),
+    proIds.length > 0
+      ? supabaseFetch<
+          Array<{
+            professional_id: string;
+            avatar_url: string | null;
+            display_name: string | null;
+            business_name: string | null;
+            verification_status: string | null;
+            primary_city: string | null;
+          }>
+        >(
+          config,
+          `/rest/v1/public_professional_directory?professional_id=in.(${proIds.map((id) => `"${id}"`).join(",")})&select=professional_id,avatar_url,display_name,business_name,verification_status,primary_city`
+        )
+      : Promise.resolve({ ok: true, data: [] as any[] }),
+  ]);
+
   const catById = new Map(allCats.map((c) => [c.id, c]));
+  const proDirById = new Map<
+    string,
+    {
+      avatar_url: string | null;
+      display_name: string | null;
+      business_name: string | null;
+      verification_status: string | null;
+      primary_city: string | null;
+    }
+  >();
+  if (proDirRes.ok && Array.isArray(proDirRes.data)) {
+    for (const p of proDirRes.data) {
+      if (p.professional_id) proDirById.set(p.professional_id, p);
+    }
+  }
+  const paymentByBookingId = new Map<
+    string,
+    { status: string; gross_amount_kobo: number | null; reference: string | null }
+  >();
+  if (paymentsRes.ok && Array.isArray(paymentsRes.data)) {
+    for (const p of paymentsRes.data) {
+      if (p.booking_id && !paymentByBookingId.has(p.booking_id)) {
+        paymentByBookingId.set(p.booking_id, {
+          status: p.status,
+          gross_amount_kobo: p.gross_amount_kobo ?? null,
+          reference: p.reference ?? null,
+        });
+      }
+    }
+  }
 
   const items: CustomerBookingItem[] = res.data.map((row) => {
     const subObj = row.subcategory_id ? catById.get(row.subcategory_id) : null;
+    const pay = paymentByBookingId.get(row.id) || null;
+    const proRow = Array.isArray(row.professional_profiles)
+      ? row.professional_profiles[0]
+      : row.professional_profiles;
+    const dirPro = row.professional_id ? proDirById.get(row.professional_id) : null;
     return {
       ...row,
       category: row.service_categories
@@ -1173,6 +1266,20 @@ export async function getCustomerBookingsPaginated(
           }
         : null,
       subcategory: subObj ? { name: subObj.name, slug: subObj.slug } : null,
+      assigned_pro:
+        proRow || dirPro
+          ? {
+              id: proRow?.id || row.professional_id || undefined,
+              business_name: proRow?.business_name || dirPro?.business_name || "Assigned Professional",
+              display_name: dirPro?.display_name || proRow?.business_name || dirPro?.business_name || null,
+              avatar_url: dirPro?.avatar_url || null,
+              verification_status: proRow?.verification_status || dirPro?.verification_status || "unverified",
+              primary_city: proRow?.primary_city || dirPro?.primary_city || null,
+            }
+          : null,
+      payment_status: pay?.status || null,
+      payment_amount_kobo: pay?.gross_amount_kobo ?? row.agreed_amount_kobo ?? null,
+      payment_reference: pay?.reference || null,
     };
   });
 
@@ -1188,7 +1295,7 @@ export async function getCustomerBookingsPaginated(
 export async function getCustomerBookings(
   userId: string,
   accessToken: string,
-  statusFilter?: "active" | "completed" | "cancelled" | "all",
+  statusFilter?: CustomerBookingStatusFilter,
   limit: number = 50
 ): Promise<CustomerBookingItem[]> {
   const res = await getCustomerBookingsPaginated(userId, accessToken, {
@@ -1197,6 +1304,61 @@ export async function getCustomerBookings(
     offset: 0,
   });
   return res.items;
+}
+
+export interface CustomerPaymentRecord {
+  id: string;
+  reference: string;
+  booking_id: string | null;
+  gross_amount_kobo: number;
+  currency_code: string;
+  provider: string;
+  status: string;
+  paid_at: string | null;
+  created_at: string;
+  booking?: {
+    reference_code: string;
+    title: string;
+  } | null;
+}
+
+/**
+ * Fetch customer's real payment history from the payments table.
+ */
+export async function getCustomerPayments(
+  userId: string,
+  accessToken: string,
+  limit: number = 25
+): Promise<CustomerPaymentRecord[]> {
+  const config = getSupabasePublicConfig();
+  if (!config) return [];
+
+  const res = await supabaseFetch<any[]>(
+    config,
+    `/rest/v1/payments?payer_user_id=eq.${encodeURIComponent(
+      userId
+    )}&select=id,reference,booking_id,gross_amount_kobo,currency_code,provider,status,paid_at,created_at,bookings(reference_code,title)&order=created_at.desc&limit=${limit}`,
+    { accessToken }
+  );
+
+  if (!res.ok || !Array.isArray(res.data)) return [];
+  return res.data.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    booking_id: row.booking_id ?? null,
+    gross_amount_kobo: Number(row.gross_amount_kobo || 0),
+    currency_code: row.currency_code || "NGN",
+    provider: row.provider || "paystack",
+    status: row.status || "pending",
+    paid_at: row.paid_at ?? null,
+    created_at: row.created_at,
+    booking: row.bookings
+      ? {
+          reference_code: row.bookings.reference_code,
+          title: row.bookings.title,
+        }
+      : null,
+  }));
 }
 
 /**

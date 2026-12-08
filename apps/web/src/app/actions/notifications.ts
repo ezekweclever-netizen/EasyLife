@@ -44,6 +44,7 @@ export async function markNotificationReadAction(
   revalidatePath("/dashboard");
   revalidatePath("/pro/dashboard");
   revalidatePath("/notifications");
+  revalidatePath("/pro/notifications");
   revalidatePath("/bookings");
   revalidatePath("/book");
   revalidatePath("/profile");
@@ -93,6 +94,7 @@ export async function markAllNotificationsReadAction(): Promise<{
   revalidatePath("/dashboard");
   revalidatePath("/pro/dashboard");
   revalidatePath("/notifications");
+  revalidatePath("/pro/notifications");
   revalidatePath("/bookings");
   revalidatePath("/book");
   revalidatePath("/profile");

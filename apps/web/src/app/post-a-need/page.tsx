@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PublicShell } from "@/components/site/public-shell";
+import { CustomerHeader } from "@/components/customer/customer-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
 import { getAuthenticatedUser } from "@/lib/auth/session";
@@ -140,6 +141,58 @@ export default async function PostANeedPage({
         limit: 6,
       });
 
+  if (auth) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
+        <CustomerHeader
+          user={{
+            id: auth.user.id,
+            email: auth.user.email,
+            fullName: profile?.full_name ?? undefined,
+            avatarUrl: profile?.avatar_url ?? null,
+            primaryRole: profile?.primary_role ?? "customer",
+          }}
+          selectedCity={activeCity}
+        />
+        <main className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+          <div className="space-y-1">
+            <Link
+              href="/services"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#E8590C] hover:underline"
+            >
+              &larr; Back to Explore
+            </Link>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight">
+              Book a Service
+            </h1>
+            <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF]">
+              Select your service, schedule, and location to get matched or book directly with escrow protection.
+            </p>
+          </div>
+
+          <PostANeedWizard
+            categories={categories}
+            subcategories={allSubcategories}
+            initialCategory={resolvedCategoryId}
+            initialSubcategory={resolvedSubcategoryId}
+            initialService={preSelectedService}
+            initialPro={preSelectedPro}
+            initialCity={activeCity}
+            initialTitle={resolvedTitle}
+            initialDescription={description}
+            initialUrgency={urgency}
+            user={{
+              id: auth.user.id,
+              email: auth.user.email || undefined,
+              fullName: profile?.full_name ?? undefined,
+            }}
+            preloadedPros={preloadedPros}
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <PublicShell>
       <section className="relative w-full overflow-hidden min-h-[460px] sm:min-h-[500px] flex items-center justify-center bg-[#1F2328] text-white border-b border-[#2E343B]">
@@ -187,15 +240,7 @@ export default async function PostANeedPage({
           initialTitle={resolvedTitle}
           initialDescription={description}
           initialUrgency={urgency}
-          user={
-            auth
-              ? {
-                  id: auth.user.id,
-                  email: auth.user.email || undefined,
-                  fullName: profile?.full_name ?? undefined,
-                }
-              : null
-          }
+          user={null}
           preloadedPros={preloadedPros}
         />
 

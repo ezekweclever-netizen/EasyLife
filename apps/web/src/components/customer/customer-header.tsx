@@ -19,12 +19,14 @@ export interface CustomerHeaderProps {
     roles?: string[];
   } | null;
   unreadNotificationsCount?: number;
+  unreadMessagesCount?: number;
   selectedCity?: string;
   onCityChange?: (city: string) => void;
 }
 
 const CUSTOMER_NAV = [
   {
+    key: "home",
     label: "Home",
     mobileLabel: "Home",
     href: "/dashboard",
@@ -35,9 +37,10 @@ const CUSTOMER_NAV = [
     ),
   },
   {
-    label: "Explore Services",
+    key: "explore",
+    label: "Explore",
     mobileLabel: "Explore",
-    href: "/explore-services",
+    href: "/services",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -45,17 +48,8 @@ const CUSTOMER_NAV = [
     ),
   },
   {
-    label: "AI Assistant",
-    mobileLabel: "AI Help",
-    href: "/assistant",
-    icon: (
-      <svg className="w-5 h-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-    ),
-  },
-  {
-    label: "My Bookings",
+    key: "bookings",
+    label: "Bookings",
     mobileLabel: "Bookings",
     href: "/bookings",
     icon: (
@@ -65,6 +59,7 @@ const CUSTOMER_NAV = [
     ),
   },
   {
+    key: "messages",
     label: "Messages",
     mobileLabel: "Messages",
     href: "/messages",
@@ -75,6 +70,7 @@ const CUSTOMER_NAV = [
     ),
   },
   {
+    key: "profile",
     label: "Profile",
     mobileLabel: "Profile",
     href: "/profile",
@@ -84,7 +80,7 @@ const CUSTOMER_NAV = [
       </svg>
     ),
   },
-];
+] as const;
 
 const PILOT_CITIES = [
   { name: "Port Harcourt", state: "Rivers State", label: "Port Harcourt, Rivers" },
@@ -95,6 +91,7 @@ const PILOT_CITIES = [
 export function CustomerHeader({
   user,
   unreadNotificationsCount,
+  unreadMessagesCount,
   selectedCity = "Port Harcourt",
   onCityChange,
 }: CustomerHeaderProps) {
@@ -108,10 +105,14 @@ export function CustomerHeader({
     hasProRole: boolean;
     hasBusinessRole: boolean;
     avatarUrl: string | null;
+    unreadMessages: number;
+    unreadNotifications: number | undefined;
   }>({
     hasProRole: Boolean(user?.primaryRole === "professional" || user?.roles?.includes("professional")),
     hasBusinessRole: Boolean(user?.primaryRole === "business" || user?.roles?.includes("business")),
     avatarUrl: user?.avatarUrl || null,
+    unreadMessages: unreadMessagesCount ?? 0,
+    unreadNotifications: unreadNotificationsCount,
   });
 
   useEffect(() => {
@@ -124,11 +125,46 @@ export function CustomerHeader({
           hasProRole: Boolean(data.hasProRole || prev.hasProRole),
           hasBusinessRole: Boolean(data.hasBusinessRole || prev.hasBusinessRole),
           avatarUrl: data.avatarUrl || prev.avatarUrl,
+          unreadMessages:
+            typeof data.unreadMessagesCount === "number"
+              ? data.unreadMessagesCount
+              : prev.unreadMessages,
+          unreadNotifications:
+            typeof data.unreadNotificationsCount === "number"
+              ? data.unreadNotificationsCount
+              : prev.unreadNotifications,
         }));
       })
       .catch(() => {});
     return () => {
       mounted = false;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleUnreadSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadMessages?: number }>).detail;
+      if (typeof detail?.unreadMessages === "number") {
+        setSessionMeta((prev) => ({
+          ...prev,
+          unreadMessages: detail.unreadMessages ?? prev.unreadMessages,
+        }));
+      }
+    };
+    const handleNotifSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === "number") {
+        setSessionMeta((prev) => ({
+          ...prev,
+          unreadNotifications: detail.unreadCount,
+        }));
+      }
+    };
+    window.addEventListener("easylife:unread-sync", handleUnreadSync);
+    window.addEventListener("easylife:notifications-sync", handleNotifSync);
+    return () => {
+      window.removeEventListener("easylife:unread-sync", handleUnreadSync);
+      window.removeEventListener("easylife:notifications-sync", handleNotifSync);
     };
   }, []);
 
@@ -215,7 +251,9 @@ export function CustomerHeader({
 
     if (
       pathname === "/dashboard" ||
+      pathname === "/services" ||
       pathname === "/explore-services" ||
+      pathname === "/post-a-need" ||
       pathname === "/book"
     ) {
       const params = new URLSearchParams(
@@ -228,10 +266,28 @@ export function CustomerHeader({
 
   const isActive = (href: string) => {
     if (href === "/dashboard") return pathname === "/dashboard" || pathname === "/customer";
+    if (href === "/services") {
+      return (
+        pathname === "/services" ||
+        pathname.startsWith("/services/") ||
+        pathname === "/explore-services" ||
+        pathname.startsWith("/professionals/")
+      );
+    }
+    if (href === "/bookings") {
+      return (
+        pathname === "/bookings" ||
+        pathname.startsWith("/bookings/") ||
+        pathname === "/post-a-need" ||
+        pathname === "/book"
+      );
+    }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const bookHref = `/book?city=${encodeURIComponent(city)}`;
+  const effectiveUnreadMessages = sessionMeta.unreadMessages;
+
+  const bookHref = `/post-a-need?city=${encodeURIComponent(city)}`;
 
   return (
     <>
@@ -239,17 +295,17 @@ export function CustomerHeader({
       <header className="sticky top-0 z-40 border-b border-[#E6E0D8] dark:border-[#2E343B] bg-white/95 dark:bg-[#1F2328]/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 dark:supports-[backdrop-filter]:bg-[#1F2328]/90">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-3">
           {/* Logo & City Selector */}
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <Link
               href="/dashboard"
               aria-label="EasyLife Customer Home"
-              className="shrink-0 max-sm:[&_img]:h-12"
+              className="shrink-0 max-sm:[&_img]:h-9"
             >
               <EasyLifeLogo theme="light" size="sm" />
             </Link>
 
             {/* City Selector Pill */}
-            <div className="relative shrink-0" ref={cityDropdownRef}>
+            <div className="relative min-w-0 shrink" ref={cityDropdownRef}>
               <button
                 type="button"
                 onClick={() => {
@@ -257,7 +313,7 @@ export function CustomerHeader({
                   setIsProfileMenuOpen(false);
                   setIsTabletMenuOpen(false);
                 }}
-                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] border border-[#E8590C]/30 hover:bg-[#FCEBDD]/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] border border-[#E8590C]/30 hover:bg-[#FCEBDD]/80 transition-colors whitespace-nowrap max-w-full cursor-pointer"
                 aria-expanded={isCityDropdownOpen}
                 aria-haspopup="true"
                 aria-label="Select service location"
@@ -266,7 +322,7 @@ export function CustomerHeader({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                <span className="max-w-[84px] sm:max-w-none truncate">{city}</span>
+                <span className="max-w-[76px] sm:max-w-none truncate">{city}</span>
                 <svg className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#E8590C] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
@@ -302,23 +358,29 @@ export function CustomerHeader({
             </div>
           </div>
 
-          {/* Desktop Navigation Links (>= 1280px only) */}
-          <nav aria-label="Customer Primary" className="hidden xl:block">
-            <ul className="flex items-center gap-0.5 2xl:gap-1">
+          {/* Desktop Navigation Links (>= 1024px) */}
+          <nav aria-label="Customer Primary" className="hidden lg:block">
+            <ul className="flex items-center gap-0.5 xl:gap-1">
               {CUSTOMER_NAV.map((item) => {
                 const active = isActive(item.href);
+                const badgeCount = item.key === "messages" ? effectiveUnreadMessages : 0;
                 return (
                   <li key={item.href} className="shrink-0">
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`px-2.5 2xl:px-3.5 py-2 rounded-lg text-[13.5px] 2xl:text-[15px] font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      className={`px-3 xl:px-3.5 py-2 rounded-lg text-[13.5px] xl:text-[14.5px] font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
                         active
                           ? "bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] font-semibold"
                           : "text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] hover:text-[#E8590C] dark:hover:text-[#E8590C]"
                       }`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E8590C] text-white text-[10px] font-bold leading-none">
+                          {badgeCount > 99 ? "99+" : badgeCount}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -353,23 +415,26 @@ export function CustomerHeader({
 
             <Link
               href={bookHref}
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06] shadow-sm transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-[#E8590C] text-white hover:bg-[#C84A06] shadow-sm transition-colors whitespace-nowrap shrink-0"
             >
-              <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
               </svg>
-              <span className="hidden sm:inline">Request Service</span>
-              <span className="sm:hidden">Book</span>
+              <span>Request Service</span>
             </Link>
 
             {/* Notification Bell */}
-            <NotificationBell initialUnreadCount={unreadNotificationsCount} />
+            <NotificationBell initialUnreadCount={sessionMeta.unreadNotifications ?? unreadNotificationsCount} />
 
-            {/* Theme Toggle */}
-            <ThemeToggle compact />
+            {/* Theme Toggle (desktop/tablet header; mobile available in profile menu) */}
+            <div className="hidden sm:block">
+              <ThemeToggle compact />
+            </div>
 
             {/* Multi-Role Switcher */}
-            <RoleSwitcher variant="header" />
+            <div className="hidden sm:block">
+              <RoleSwitcher variant="header" />
+            </div>
 
             {/* User Profile Menu */}
             <div className="relative shrink-0" ref={profileMenuRef}>
@@ -458,7 +523,14 @@ export function CustomerHeader({
                     onClick={() => setIsProfileMenuOpen(false)}
                     className="block px-4 py-2 text-sm text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328]"
                   >
-                    Profile Settings
+                    Profile &amp; Settings
+                  </Link>
+                  <Link
+                    href="/assistant"
+                    onClick={() => setIsProfileMenuOpen(false)}
+                    className="block px-4 py-2 text-sm text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328]"
+                  >
+                    AI Service Helper
                   </Link>
                   <Link
                     href="/contact"
@@ -467,6 +539,11 @@ export function CustomerHeader({
                   >
                     Contact Support
                   </Link>
+
+                  <div className="sm:hidden px-4 py-2 border-t border-[#E6E0D8] dark:border-[#2E343B] flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#4A525C] dark:text-[#C3C8CF]">Appearance</span>
+                    <ThemeToggle compact />
+                  </div>
 
                   <div className="border-t border-[#E6E0D8] dark:border-[#2E343B] mt-1 pt-1">
                     <form action={logoutAction}>
@@ -482,7 +559,7 @@ export function CustomerHeader({
               )}
             </div>
 
-            {/* Tablet & Small-Laptop Navigation Toggle (768px - 1279px) */}
+            {/* Tablet Navigation Toggle (768px - 1023px) */}
             <button
               ref={tabletToggleRef}
               type="button"
@@ -494,7 +571,7 @@ export function CustomerHeader({
               aria-expanded={isTabletMenuOpen}
               aria-controls="customer-tablet-navigation"
               aria-label={isTabletMenuOpen ? "Close customer menu" : "Open customer menu"}
-              className="hidden md:inline-flex xl:hidden items-center justify-center h-9 w-9 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] transition-colors shrink-0 cursor-pointer"
+              className="hidden md:inline-flex lg:hidden items-center justify-center h-9 w-9 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] transition-colors shrink-0 cursor-pointer"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 {isTabletMenuOpen ? (
@@ -507,24 +584,25 @@ export function CustomerHeader({
           </div>
         </div>
 
-        {/* Tablet & Small-Laptop Slide-Down Navigation (768px - 1279px) */}
+        {/* Tablet Slide-Down Navigation (768px - 1023px) */}
         {isTabletMenuOpen && (
           <nav
             ref={tabletDrawerRef}
             id="customer-tablet-navigation"
             aria-label="Customer Tablet Navigation"
-            className="hidden md:block xl:hidden border-t border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shadow-lg"
+            className="hidden md:block lg:hidden border-t border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shadow-lg"
           >
-            <div className="max-w-[1440px] mx-auto px-6 py-3 grid grid-cols-3 gap-2">
+            <div className="max-w-[1440px] mx-auto px-6 py-3 grid grid-cols-5 gap-2">
               {CUSTOMER_NAV.map((item) => {
                 const active = isActive(item.href);
+                const badgeCount = item.key === "messages" ? effectiveUnreadMessages : 0;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setIsTabletMenuOpen(false)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                       active
                         ? "bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] font-semibold border border-[#E8590C]/30"
                         : "text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] hover:text-[#E8590C] dark:hover:text-[#E8590C]"
@@ -532,6 +610,11 @@ export function CustomerHeader({
                   >
                     {item.icon}
                     <span>{item.label}</span>
+                    {badgeCount > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E8590C] text-white text-[10px] font-bold leading-none">
+                        {badgeCount > 99 ? "99+" : badgeCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -543,25 +626,42 @@ export function CustomerHeader({
         )}
       </header>
 
-      {/* Mobile Bottom Navigation Bar (< 768px thumb reachability) */}
+      {/* Mobile Bottom Navigation Bar (< 768px — 5 thumb-friendly tabs) */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#1F2328] border-t border-[#E6E0D8] dark:border-[#2E343B] shadow-lg pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#1F2328]/95 backdrop-blur-md border-t border-[#E6E0D8] dark:border-[#2E343B] shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="flex items-center justify-around h-16 max-w-md mx-auto px-1">
+        <ul className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto px-1">
           {CUSTOMER_NAV.map((item) => {
             const active = isActive(item.href);
+            const badgeCount = item.key === "messages" ? effectiveUnreadMessages : 0;
             return (
-              <li key={item.href} className="flex-1 min-w-0">
+              <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center justify-center py-1 text-center transition-colors ${
-                    active ? "text-[#E8590C] font-semibold" : "text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#1F2328] dark:hover:text-[#FAF7F3]"
+                  className={`relative flex flex-col items-center justify-center min-h-[56px] py-1.5 text-center transition-colors ${
+                    active
+                      ? "text-[#E8590C] font-semibold"
+                      : "text-[#4A525C] dark:text-[#C3C8CF] hover:text-[#1F2328] dark:hover:text-[#FAF7F3]"
                   }`}
                 >
-                  <div className={`p-1 rounded-full ${active ? "bg-[#FCEBDD] dark:bg-[#E8590C]/20" : ""}`}>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-[#E8590C]"
+                    />
+                  )}
+                  <div className={`relative p-1 rounded-full transition-colors ${active ? "bg-[#FCEBDD] dark:bg-[#E8590C]/20" : ""}`}>
                     {item.icon}
+                    {badgeCount > 0 && (
+                      <span
+                        aria-label={`${badgeCount} unread messages`}
+                        className="absolute -top-0.5 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#E8590C] text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#1F2328]"
+                      >
+                        {badgeCount > 9 ? "9+" : badgeCount}
+                      </span>
+                    )}
                   </div>
                   <span className="text-[11px] mt-0.5 leading-tight whitespace-nowrap truncate max-w-full px-0.5">
                     {item.mobileLabel}

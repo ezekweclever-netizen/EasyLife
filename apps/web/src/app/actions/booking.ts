@@ -7,6 +7,7 @@ import { checkCatalogueServiceAvailability } from "@/lib/supabase/catalogue-avai
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
 import { getDiscoverableProfessionals, type PublicProfessionalItem } from "@/lib/supabase/customer";
 import { searchAndMatchProfessionals } from "@/lib/supabase/matching";
+import { notifyNewBookingCreated } from "@/lib/notifications/dispatch";
 
 export interface BookingFormState {
   status: "idle" | "success" | "error";
@@ -366,6 +367,15 @@ export async function createBookingAction(
       console.warn("booking_attachments registration failed:", attachRes.message);
     }
   }
+
+  await notifyNewBookingCreated({
+    bookingId: created.id,
+    referenceCode: created.reference_code,
+    title,
+    city,
+    customerId: auth.user.id,
+    professionalId: professionalId && uuidRegex.test(professionalId) ? professionalId : null,
+  });
 
   revalidatePath("/dashboard");
   revalidatePath("/bookings");

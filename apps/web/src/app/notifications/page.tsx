@@ -4,13 +4,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getCustomerProfile } from "@/lib/supabase/customer";
-import { getUserNotifications, getUnreadNotificationCount } from "@/lib/supabase/notifications";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount, getUserNotifications } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
-import { NotificationsClient } from "./notifications-client";
+import { NotificationsClient } from "@/components/notifications/notifications-client";
 
 export const metadata: Metadata = {
   title: "Notifications — EasyLife",
-  description: "Stay updated with booking requests, quotations, messages, and job updates.",
+  description: "Real-time booking, message, and payment notifications on EasyLife.",
 };
 
 export default async function NotificationsPage() {
@@ -19,47 +20,58 @@ export default async function NotificationsPage() {
     redirect("/login?next=/notifications");
   }
 
-  const [profile, notifications, unreadCount] = await Promise.all([
+  const [profile, notifications, unreadCount, unreadMsgCount] = await Promise.all([
     getCustomerProfile(auth.user.id, auth.accessToken),
     getUserNotifications(auth.user.id, auth.accessToken, 50),
     getUnreadNotificationCount(auth.user.id, auth.accessToken),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
 
+  // Keep Professionals inside the Professional Portal chrome
+  if (profile?.primary_role === "professional") {
+    redirect("/pro/notifications");
+  }
+
   return (
-    <div className="min-h-screen bg-[#FAF7F3] pb-24 md:pb-12 text-[#1F2328]">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
       <CustomerHeader
         user={{
           id: auth.user.id,
           email: auth.user.email,
-          fullName: profile?.full_name,
+          fullName: profile?.full_name ?? undefined,
+          avatarUrl: profile?.avatar_url ?? null,
+          primaryRole: profile?.primary_role ?? "customer",
         }}
         unreadNotificationsCount={unreadCount}
+        unreadMessagesCount={unreadMsgCount}
         selectedCity={profile?.city || "Port Harcourt"}
       />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#E8590C]">
-              Activity Feed
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] tracking-tight mt-0.5">
-              Notifications &amp; Alerts
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight">
+              Notifications
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-              Multi-channel delivery log across in-app, email, and mobile SMS/WhatsApp dispatch
+            <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">
+              Booking updates, new messages, and payment confirmations
             </p>
           </div>
 
           <Link
             href="/messages"
-            className="self-start sm:self-auto px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#1F2328] text-xs font-bold text-[#1F2328] hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328] transition"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs font-bold text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] hover:text-[#E8590C] transition self-start sm:self-auto min-h-[42px]"
           >
-            Go to Messages →
+            <span>Open Messages</span>
+            <span aria-hidden="true">&rarr;</span>
           </Link>
         </div>
 
-        <NotificationsClient initialNotifications={notifications} initialUnreadCount={unreadCount} />
+        <NotificationsClient
+          initialNotifications={notifications}
+          initialUnreadCount={unreadCount}
+          settingsHref="/profile"
+        />
       </main>
     </div>
   );

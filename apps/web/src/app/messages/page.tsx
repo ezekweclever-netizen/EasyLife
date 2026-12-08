@@ -3,14 +3,18 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getCustomerProfile } from "@/lib/supabase/customer";
-import { getUserConversations, getConversationWithMessages } from "@/lib/supabase/messages";
+import {
+  getConversationWithMessages,
+  getUnreadMessageCount,
+  getUserConversations,
+} from "@/lib/supabase/messages";
 import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
 import { ChatClient } from "@/components/messaging/chat-client";
 
 export const metadata: Metadata = {
   title: "Messages — EasyLife",
-  description: "Chat securely with assigned professionals and EasyLife support desk.",
+  description: "Chat securely in real time with verified professionals and EasyLife support.",
 };
 
 interface CustomerMessagesPageProps {
@@ -26,41 +30,42 @@ export default async function CustomerMessagesPage({ searchParams }: CustomerMes
     redirect("/login?next=/messages");
   }
 
-  const [profile, conversations, unreadNotifs] = await Promise.all([
+  const [profile, conversations, unreadNotifs, unreadMsgs] = await Promise.all([
     getCustomerProfile(auth.user.id, auth.accessToken),
     getUserConversations(auth.user.id, auth.accessToken),
     getUnreadNotificationCount(auth.user.id, auth.accessToken),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
 
-  const targetConvId = conversationId || (conversations.length > 0 ? conversations[0]?.id || null : null);
-
-  const activeConversation = targetConvId
-    ? await getConversationWithMessages(targetConvId, auth.user.id, auth.accessToken)
+  const activeConversation = conversationId
+    ? await getConversationWithMessages(conversationId, auth.user.id, auth.accessToken)
     : null;
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] pb-24 md:pb-12 text-[#1F2328]">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-20 md:pb-10 text-[#1F2328] dark:text-[#FAF7F3]">
       <CustomerHeader
         user={{
           id: auth.user.id,
           email: auth.user.email,
-          fullName: profile?.full_name,
+          fullName: profile?.full_name ?? undefined,
+          avatarUrl: profile?.avatar_url ?? null,
+          primaryRole: profile?.primary_role ?? "customer",
         }}
         unreadNotificationsCount={unreadNotifs}
+        unreadMessagesCount={unreadMsgs}
         selectedCity={profile?.city || "Port Harcourt"}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[#E8590C]">
-            Secure Communications
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] tracking-tight mt-0.5">
-            Messages &amp; Direct Inquiries
-          </h1>
-          <p className="text-xs sm:text-sm text-[#64748B] mt-1">
-            Direct communication with your assigned professionals and platform support
-          </p>
+      <main className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-3 sm:space-y-4">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight">
+              Messages
+            </h1>
+            <p className="hidden sm:block text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">
+              Real-time conversations with your professionals and EasyLife support
+            </p>
+          </div>
         </div>
 
         <ChatClient

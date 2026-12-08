@@ -18,6 +18,7 @@ import {
   PaymentTransactionRecord,
 } from "./types";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
+import { notifyBookingPaymentConfirmed } from "@/lib/notifications/dispatch";
 
 export class PaystackPaymentService {
   private secretKey: string | null;
@@ -283,6 +284,12 @@ export class PaystackPaymentService {
         paid_at || new Date().toISOString(),
         id?.toString()
       );
+      await notifyBookingPaymentConfirmed({
+        reference,
+        bookingId: existing.booking_id,
+        amountKobo: existing.amount_kobo || event.data.amount || 0,
+        payerUserId: existing.user_id,
+      });
       return { processed: true, status: "marked_successful" };
     }
 

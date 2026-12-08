@@ -47,7 +47,7 @@ function parseContentRangeTotal(contentRange: string | null): number | null {
 }
 
 interface SupabaseFetchOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   accessToken?: string;
   headers?: Record<string, string>;

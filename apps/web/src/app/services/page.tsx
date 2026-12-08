@@ -385,6 +385,69 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
 
   const content = (
     <>
+      {auth ? (
+        <section className="w-full bg-white dark:bg-[#1F2328] border-b border-[#E6E0D8] dark:border-[#2E343B]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight">
+                  Explore Services &amp; Professionals
+                </h1>
+                <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF]">
+                  Search by service, compare verified pros, filter by location, price, rating, or availability
+                </p>
+              </div>
+              <Link
+                href={`/post-a-need${city !== "All Cities" ? `?city=${encodeURIComponent(city)}` : ""}`}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors shrink-0 self-start sm:self-auto min-h-[40px]"
+              >
+                + Book a Service
+              </Link>
+            </div>
+
+            <div className="max-w-2xl">
+              <ServiceSearchForm
+                id="services-marketplace-search"
+                defaultQuery={trimmedQuery}
+                placeholder="What service do you need?"
+                tone="light"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+              <Link
+                href={`/services${city !== "All Cities" ? `?city=${encodeURIComponent(city)}` : ""}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition ${
+                  !selectedCategory
+                    ? "bg-[#E8590C] text-white"
+                    : "bg-[#FAF7F3] dark:bg-[#15181C] text-[#4A525C] dark:text-[#C3C8CF] border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
+                }`}
+              >
+                All Sectors
+              </Link>
+              {catalogueTree.map((catItem) => (
+                <Link
+                  key={catItem.id}
+                  href={`/services?cat=${encodeURIComponent(catItem.slug)}${
+                    city !== "All Cities" ? `&city=${encodeURIComponent(city)}` : ""
+                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition ${
+                    selectedCategory?.id === catItem.id
+                      ? "bg-[#E8590C] text-white"
+                      : "bg-[#FAF7F3] dark:bg-[#15181C] text-[#4A525C] dark:text-[#C3C8CF] border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
+                  }`}
+                >
+                  <Icon
+                    name={resolveCatalogueIcon(catItem.icon_name, catItem.slug)}
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
+                  <span>{catItem.name.split("&")[0]?.trim()}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="relative w-full overflow-hidden min-h-[520px] sm:min-h-[560px] flex items-center justify-center bg-[#1F2328] text-white border-b border-[#2E343B]">
         {/* Full-bleed Hero Background Image */}
         <div className="absolute inset-0 z-0 select-none">
@@ -452,6 +515,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
           </div>
         </div>
       </section>
+      )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Marketplace Mode Switcher */}
@@ -974,6 +1038,8 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
             id: auth.user.id,
             email: auth.user.email,
             fullName: profile?.full_name,
+            avatarUrl: profile?.avatar_url ?? null,
+            primaryRole: profile?.primary_role ?? "customer",
           }}
           selectedCity={city !== "All Cities" ? city : profile?.city || "Port Harcourt"}
         />

@@ -128,34 +128,40 @@ export function getSimpleBookingStatus(status: string): {
   badgeClass: string;
 } {
   switch (status) {
+    case "draft":
     case "open":
     case "matched":
     case "submitted":
+    case "pending_pro_response":
       return {
-        label: "Waiting for quotes",
+        label: "Pending",
         badgeClass: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
       };
     case "quoted":
       return {
-        label: "Waiting for quotes",
+        label: "Quote Ready",
         badgeClass: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
       };
     case "accepted":
-      return {
-        label: "Awaiting payment",
-        badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-      };
     case "scheduled":
     case "confirmed":
+      return {
+        label: "Confirmed",
+        badgeClass: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
+      };
     case "in_progress":
+      return {
+        label: "In Progress",
+        badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
+      };
     case "pro_marked_complete":
       return {
-        label: "In progress",
-        badgeClass: "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
+        label: "Awaiting Approval",
+        badgeClass: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
       };
     case "completed":
       return {
-        label: "Done",
+        label: "Completed",
         badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
       };
     case "cancelled":
@@ -165,7 +171,7 @@ export function getSimpleBookingStatus(status: string): {
       };
     case "disputed":
       return {
-        label: "Under review",
+        label: "Under Review",
         badgeClass: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
       };
     default:

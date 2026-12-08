@@ -4,6 +4,8 @@ import {
   dashboardPathForRole,
   getAuthoritativeProfile,
 } from "@/lib/auth/role-guard";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import type { PrimaryAccountRole } from "@easylife/shared-types";
 
 const DASHBOARD_META: Record<
@@ -62,7 +64,11 @@ export async function GET() {
     );
   }
 
-  const profile = await getAuthoritativeProfile(auth.user.id);
+  const [profile, unreadMessagesCount, unreadNotificationsCount] = await Promise.all([
+    getAuthoritativeProfile(auth.user.id),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
+    getUnreadNotificationCount(auth.user.id, auth.accessToken),
+  ]);
   const primaryRole: PrimaryAccountRole = profile?.primary_role || "customer";
   const dashboardHref = dashboardPathForRole(primaryRole);
   const meta = DASHBOARD_META[primaryRole];
@@ -80,6 +86,8 @@ export async function GET() {
       hasProRole: primaryRole === "professional",
       hasBusinessRole: primaryRole === "business",
       hasEmployerRole: primaryRole === "employer",
+      unreadMessagesCount,
+      unreadNotificationsCount,
       dashboardHref,
       availableDashboards: [
         {

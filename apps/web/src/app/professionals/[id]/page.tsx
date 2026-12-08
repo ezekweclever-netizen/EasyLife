@@ -2,10 +2,13 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProfessionalById, getServiceCategories } from "@/lib/supabase/customer";
+import { getAuthenticatedUser } from "@/lib/auth/session";
+import { getCustomerProfile, getProfessionalById, getServiceCategories } from "@/lib/supabase/customer";
 import { getActiveVerificationBadgeForUser } from "@/lib/verification/public-badges";
 import { PublicShell } from "@/components/site/public-shell";
+import { CustomerHeader } from "@/components/customer/customer-header";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { MessageProProfileButton } from "@/components/messaging/message-pro-profile-button";
 import { getProviderTypeLabel } from "@/lib/provider-types";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -40,37 +43,62 @@ export default async function ProfessionalProfilePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const pro = await getProfessionalById(id);
-  const categories = await getServiceCategories();
+  const [auth, pro, categories] = await Promise.all([
+    getAuthenticatedUser(),
+    getProfessionalById(id),
+    getServiceCategories(),
+  ]);
+  const customerProfile = auth
+    ? await getCustomerProfile(auth.user.id, auth.accessToken)
+    : null;
+
+  const wrapWithShell = (inner: React.ReactNode) => {
+    if (auth) {
+      return (
+        <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
+          <CustomerHeader
+            user={{
+              id: auth.user.id,
+              email: auth.user.email,
+              fullName: customerProfile?.full_name ?? undefined,
+              avatarUrl: customerProfile?.avatar_url ?? null,
+              primaryRole: customerProfile?.primary_role ?? "customer",
+            }}
+            selectedCity={customerProfile?.city || "Port Harcourt"}
+          />
+          <main>{inner}</main>
+        </div>
+      );
+    }
+    return <PublicShell>{inner}</PublicShell>;
+  };
 
   // If not found in database, render verified dispatch alternative
   if (!pro) {
-    return (
-      <PublicShell>
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] text-2xl mx-auto flex items-center justify-center font-bold">
-            👤
-          </div>
-          <h1 className="text-2xl font-bold text-[#1F2328] dark:text-white">Professional Profile Not Found</h1>
-          <p className="text-sm text-[#64748B] dark:text-slate-400 max-w-md mx-auto">
-            This professional profile is either not yet publicly active or currently offline. You can still submit an open service request, and our operations desk will assign an accredited technician.
-          </p>
-          <div className="pt-4 flex items-center justify-center gap-3">
-            <Link
-              href="/book"
-              className="px-6 py-2.5 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors"
-            >
-              Request a Service
-            </Link>
-            <Link
-              href="/services"
-              className="px-4 py-2.5 rounded-xl font-semibold text-sm border border-[#CBD5E1] dark:border-[#2E343B] text-[#4A525C] dark:text-slate-200 hover:bg-[#FAF7F3] dark:hover:bg-slate-800"
-            >
-              Browse Professionals
-            </Link>
-          </div>
+    return wrapWithShell(
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
+        <div className="w-16 h-16 rounded-full bg-[#FCEBDD] dark:bg-[#2E343B] text-[#E8590C] text-2xl mx-auto flex items-center justify-center font-bold">
+          👤
         </div>
-      </PublicShell>
+        <h1 className="text-2xl font-bold text-[#1F2328] dark:text-white">Professional Profile Not Found</h1>
+        <p className="text-sm text-[#64748B] dark:text-slate-400 max-w-md mx-auto">
+          This professional profile is either not yet publicly active or currently offline. You can still submit an open service request, and our operations desk will assign an accredited technician.
+        </p>
+        <div className="pt-4 flex items-center justify-center gap-3">
+          <Link
+            href="/book"
+            className="px-6 py-2.5 rounded-xl font-bold text-sm bg-[#E8590C] text-white hover:bg-[#C84A06] transition-colors"
+          >
+            Request a Service
+          </Link>
+          <Link
+            href="/services"
+            className="px-4 py-2.5 rounded-xl font-semibold text-sm border border-[#CBD5E1] dark:border-[#2E343B] text-[#4A525C] dark:text-slate-200 hover:bg-[#FAF7F3] dark:hover:bg-slate-800"
+          >
+            Browse Professionals
+          </Link>
+        </div>
+      </div>
     );
   }
 
@@ -86,8 +114,8 @@ export default async function ProfessionalProfilePage({
     (a) => typeof a.day_of_week === "number" && a.day_of_week >= 0 && a.day_of_week <= 6
   );
 
-  return (
-    <PublicShell>
+  return wrapWithShell(
+    <>
       <div className="bg-[#FAF7F3] dark:bg-[#1F2328] border-b border-[#E6E0D8] dark:border-[#2E343B]">
         {pro.cover_image_url && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
@@ -174,10 +202,15 @@ export default async function ProfessionalProfilePage({
               </div>
               <Link
                 href={`/book?pro=${pro.professional_id}`}
-                className="w-full text-center px-5 py-2.5 rounded-xl font-bold text-sm bg-[#E8590C] hover:bg-[#C84A06] text-white transition-colors shadow-sm"
+                className="w-full text-center px-5 py-2.5 rounded-xl font-bold text-sm bg-[#E8590C] hover:bg-[#C84A06] text-white transition-colors shadow-sm min-h-[44px] inline-flex items-center justify-center"
               >
                 Book This Pro
               </Link>
+              <MessageProProfileButton
+                professionalId={pro.professional_id}
+                isAuthenticated={Boolean(auth)}
+                isOwnProfile={auth?.user.id === pro.user_id}
+              />
             </div>
           </div>
         </div>
@@ -498,6 +531,6 @@ export default async function ProfessionalProfilePage({
           </div>
         </div>
       </div>
-    </PublicShell>
+    </>
   );
 }

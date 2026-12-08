@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import { createOrGetDirectProConversation } from "@/lib/supabase/messages";
 
 export interface MessageActionState {
   status: "idle" | "success" | "error";
@@ -203,5 +204,35 @@ export async function getOrCreateBookingConversationAction(
   return {
     success: true,
     conversationId: res.data.conversation_id,
+  };
+}
+
+/**
+ * Create or retrieve a direct inquiry conversation from a Professional Profile.
+ * Uses the exact same shared conversations/conversation_members backend.
+ */
+export async function getOrCreateDirectProConversationAction(
+  professionalId: string
+): Promise<{ success: boolean; conversationId?: string; message?: string }> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return { success: false, message: "Please sign in to message this professional." };
+  }
+
+  if (!professionalId || !professionalId.trim()) {
+    return { success: false, message: "Professional ID is required." };
+  }
+
+  const res = await createOrGetDirectProConversation(auth.user.id, professionalId.trim());
+  if (!res.success || !res.conversationId) {
+    return { success: false, message: res.message || "Could not start conversation." };
+  }
+
+  revalidatePath("/messages");
+  revalidatePath("/pro/messages");
+
+  return {
+    success: true,
+    conversationId: res.conversationId,
   };
 }

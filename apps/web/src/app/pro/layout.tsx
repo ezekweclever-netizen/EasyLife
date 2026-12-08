@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getEligibleJobRequests, getProfessionalProfile } from "@/lib/supabase/pro";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { ProHeader } from "@/components/pro/pro-header";
 import { ProBottomNav } from "@/components/pro/pro-bottom-nav";
 
@@ -27,9 +29,11 @@ export default async function ProLayout({
 
   let pendingRequestsCount = 0;
   let activeBookingsCount = 0;
+  let unreadMessagesCount = 0;
+  let unreadNotificationsCount = 0;
 
   if (profile) {
-    const [openRequests, activeJobs] = await Promise.all([
+    const [openRequests, activeJobs, unreadMsgs, unreadNotifs] = await Promise.all([
       getEligibleJobRequests(
         { city: profile.primary_city, proId: profile.id, statusFilter: "open" },
         auth.accessToken
@@ -38,9 +42,13 @@ export default async function ProLayout({
         { proId: profile.id, statusFilter: "active" },
         auth.accessToken
       ),
+      getUnreadMessageCount(auth.user.id, auth.accessToken),
+      getUnreadNotificationCount(auth.user.id, auth.accessToken),
     ]);
     pendingRequestsCount = openRequests.length;
     activeBookingsCount = activeJobs.length;
+    unreadMessagesCount = unreadMsgs;
+    unreadNotificationsCount = unreadNotifs;
   }
 
   return (
@@ -50,6 +58,8 @@ export default async function ProLayout({
         avatarUrl={profile?.avatar_url || guard.profile.avatar_url}
         pendingRequestsCount={pendingRequestsCount}
         activeBookingsCount={activeBookingsCount}
+        unreadMessagesCount={unreadMessagesCount}
+        unreadNotificationsCount={unreadNotificationsCount}
       />
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24 lg:py-8">

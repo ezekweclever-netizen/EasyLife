@@ -135,8 +135,8 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
               ← Back to My Bookings
             </Link>
           </div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328]">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <h1 className="text-xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] break-words">
               Booking #{booking.reference_code}
             </h1>
             <span
@@ -487,7 +487,7 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
       {/* Cancellation Modal */}
       {showCancelModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1F2328] rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200 dark:border-[#2E343B]">
+          <div className="bg-white dark:bg-[#1F2328] rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200 dark:border-[#2E343B]">
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">Cancel Service Request</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
