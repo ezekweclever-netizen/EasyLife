@@ -15,7 +15,12 @@ export const metadata: Metadata = {
   description: "View your total earnings, available balance, pending payments, and withdrawals.",
 };
 
-export default async function ProEarningsPage() {
+interface ProEarningsPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function ProEarningsPage({ searchParams }: ProEarningsPageProps) {
+  const { tab } = await searchParams;
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/pro/earnings");
@@ -27,12 +32,14 @@ export default async function ProEarningsPage() {
   }
 
   const earnings = await getProEarningsSummary(profile.id, auth.accessToken);
+  const initialTab = tab === "withdrawals" ? "withdrawals" : "transactions";
 
   return (
     <ProEarningsClient
       professionalId={profile.id}
       businessName={profile.business_name}
       earnings={earnings}
+      initialTab={initialTab}
     />
   );
 }

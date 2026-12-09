@@ -37,6 +37,14 @@ export default async function CustomerMessagesPage({ searchParams }: CustomerMes
     getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
 
+  if (profile?.primary_role === "professional") {
+    redirect(
+      conversationId
+        ? `/pro/messages?conversationId=${encodeURIComponent(conversationId)}`
+        : "/pro/messages"
+    );
+  }
+
   const activeConversation = conversationId
     ? await getConversationWithMessages(conversationId, auth.user.id, auth.accessToken)
     : null;

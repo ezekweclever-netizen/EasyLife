@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type {
   CatalogueCategoryNode,
   ProfessionalServiceEligibilityResult,
@@ -51,8 +52,13 @@ export function ProProfileHub({
   verificationSummary,
   initialTab = "details",
 }: ProProfileHubProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [showKycDocs, setShowKycDocs] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Respect #get-verified / #documents hashes automatically
   useEffect(() => {
@@ -129,7 +135,10 @@ export function ProProfileHub({
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              setActiveTab(tab.id);
+              router.replace(`/pro/profile?tab=${tab.id}`, { scroll: false });
+            }}
             className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
               activeTab === tab.id
                 ? "bg-[#E8590C] text-white shadow-xs"

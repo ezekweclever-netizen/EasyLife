@@ -113,6 +113,9 @@ export default async function CustomerDashboardPage({ searchParams }: DashboardP
 
   const { city: cityParam } = await searchParams;
   const profile = await getCustomerProfile(auth.user.id, auth.accessToken);
+  if (profile?.primary_role === "professional") {
+    redirect("/pro/dashboard");
+  }
   const selectedCity = cityParam || profile?.city || "Port Harcourt";
 
   const [catalogueSummary, cityPros, allBookings, unreadNotifCount, unreadMsgCount] =

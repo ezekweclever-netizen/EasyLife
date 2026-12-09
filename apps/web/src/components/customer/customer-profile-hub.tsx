@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useActionState, useState, useTransition } from "react";
+import React, { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ProfilePhotoUploader } from "@/components/ui/profile-photo-uploader";
@@ -31,6 +31,7 @@ interface CustomerProfileHubProps {
   payments: CustomerPaymentRecord[];
   totalBookingsCount: number;
   completedBookingsCount: number;
+  initialSection?: ProfileSectionId;
 }
 
 const SECTIONS: Array<{ id: ProfileSectionId; label: string; icon: string }> = [
@@ -96,9 +97,19 @@ export function CustomerProfileHub({
   payments,
   totalBookingsCount,
   completedBookingsCount,
+  initialSection = "personal",
 }: CustomerProfileHubProps) {
   const router = useRouter();
-  const [activeSection, setActiveSection] = useState<ProfileSectionId>("personal");
+  const [activeSection, setActiveSection] = useState<ProfileSectionId>(initialSection);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
+  const handleSelectSection = (sec: ProfileSectionId) => {
+    setActiveSection(sec);
+    router.replace(`/profile?tab=${sec}`, { scroll: false });
+  };
 
   // Saved addresses state
   const [addresses, setAddresses] = useState<CustomerSavedAddress[]>(initialAddresses);
@@ -225,7 +236,7 @@ export function CustomerProfileHub({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setActiveSection(sec.id)}
+              onClick={() => handleSelectSection(sec.id)}
               className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors min-h-[44px] cursor-pointer ${
                 active
                   ? "bg-[#E8590C] text-white shadow-xs"

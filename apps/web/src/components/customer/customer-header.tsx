@@ -8,6 +8,10 @@ import { logoutAction } from "@/app/actions/profile";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { RoleSwitcher } from "@/components/auth/role-switcher";
+import {
+  DashboardDrawer,
+  type DashboardDrawerItem,
+} from "@/components/navigation/dashboard-drawer";
 
 export interface CustomerHeaderProps {
   user?: {
@@ -100,7 +104,8 @@ export function CustomerHeader({
   const [city, setCity] = useState(selectedCity);
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [isTabletMenuOpen, setIsTabletMenuOpen] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [profileTabParam, setProfileTabParam] = useState<string>("");
   const [sessionMeta, setSessionMeta] = useState<{
     hasProRole: boolean;
     hasBusinessRole: boolean;
@@ -170,8 +175,6 @@ export function CustomerHeader({
 
   const cityDropdownRef = useRef<HTMLDivElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
-  const tabletDrawerRef = useRef<HTMLElement>(null);
-  const tabletToggleRef = useRef<HTMLButtonElement>(null);
   const onCityChangeRef = useRef(onCityChange);
   onCityChangeRef.current = onCityChange;
 
@@ -181,16 +184,31 @@ export function CustomerHeader({
     }
   }, [selectedCity]);
 
-  // Close menus on route transitions
+  // Close menus on route transitions & sync current ?tab= query for accurate drawer highlighting
   useEffect(() => {
     setIsCityDropdownOpen(false);
     setIsProfileMenuOpen(false);
-    setIsTabletMenuOpen(false);
+    setIsDrawerOpen(false);
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      setProfileTabParam(sp.get("tab") || "");
+    }
   }, [pathname]);
 
-  // Close open dropdowns / tablet drawer on outside click or Escape
   useEffect(() => {
-    if (!isCityDropdownOpen && !isProfileMenuOpen && !isTabletMenuOpen) return;
+    if (typeof window === "undefined") return;
+    const syncTab = () => {
+      const sp = new URLSearchParams(window.location.search);
+      setProfileTabParam(sp.get("tab") || "");
+    };
+    if (isDrawerOpen) syncTab();
+    window.addEventListener("popstate", syncTab);
+    return () => window.removeEventListener("popstate", syncTab);
+  }, [isDrawerOpen]);
+
+  // Close open dropdowns on outside click or Escape
+  useEffect(() => {
+    if (!isCityDropdownOpen && !isProfileMenuOpen) return;
 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -208,22 +226,12 @@ export function CustomerHeader({
       ) {
         setIsProfileMenuOpen(false);
       }
-      if (
-        isTabletMenuOpen &&
-        tabletDrawerRef.current &&
-        !tabletDrawerRef.current.contains(target) &&
-        tabletToggleRef.current &&
-        !tabletToggleRef.current.contains(target)
-      ) {
-        setIsTabletMenuOpen(false);
-      }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsCityDropdownOpen(false);
         setIsProfileMenuOpen(false);
-        setIsTabletMenuOpen(false);
       }
     };
 
@@ -233,7 +241,7 @@ export function CustomerHeader({
       document.removeEventListener("mousedown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isCityDropdownOpen, isProfileMenuOpen, isTabletMenuOpen]);
+  }, [isCityDropdownOpen, isProfileMenuOpen]);
 
   const handleSelectCity = (nextCity: string) => {
     setCity(nextCity);
@@ -286,20 +294,162 @@ export function CustomerHeader({
   };
 
   const effectiveUnreadMessages = sessionMeta.unreadMessages;
+  const effectiveUnreadNotifications =
+    typeof sessionMeta.unreadNotifications === "number"
+      ? sessionMeta.unreadNotifications
+      : unreadNotificationsCount ?? 0;
 
   const bookHref = `/post-a-need?city=${encodeURIComponent(city)}`;
+
+  const isOnProfile = pathname === "/profile" || pathname.startsWith("/profile/");
+  const drawerItems: DashboardDrawerItem[] = [
+    {
+      id: "home",
+      label: "Home",
+      href: "/dashboard",
+      section: "Main",
+      active: isActive("/dashboard"),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+      ),
+    },
+    {
+      id: "explore",
+      label: "Explore Services",
+      href: "/services",
+      section: "Main",
+      active: isActive("/services"),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      ),
+    },
+    {
+      id: "bookings",
+      label: "My Bookings",
+      href: "/bookings",
+      section: "Main",
+      active: isActive("/bookings"),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+      ),
+    },
+    {
+      id: "messages",
+      label: "Messages",
+      href: "/messages",
+      section: "Main",
+      active: isActive("/messages"),
+      badge: effectiveUnreadMessages,
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        </svg>
+      ),
+    },
+    {
+      id: "notifications",
+      label: "Notifications",
+      href: "/notifications",
+      section: "Main",
+      active: isActive("/notifications"),
+      badge: effectiveUnreadNotifications,
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+      ),
+    },
+    {
+      id: "payments",
+      label: "Payment History",
+      href: "/profile?tab=payments",
+      section: "Account & Billing",
+      active: isOnProfile && profileTabParam === "payments",
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+        </svg>
+      ),
+    },
+    {
+      id: "profile",
+      label: "My Profile",
+      href: "/profile?tab=personal",
+      section: "Account & Billing",
+      active:
+        isOnProfile &&
+        profileTabParam !== "payments" &&
+        profileTabParam !== "notifications" &&
+        profileTabParam !== "security",
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+        </svg>
+      ),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      href: "/profile?tab=notifications",
+      section: "Account & Billing",
+      active:
+        isOnProfile &&
+        (profileTabParam === "notifications" || profileTabParam === "security"),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      ),
+    },
+    {
+      id: "help",
+      label: "Help & Support",
+      href: "/contact",
+      section: "Support",
+      active: isActive("/contact"),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+    },
+  ];
 
   return (
     <>
       {/* Top Header */}
       <header className="sticky top-0 z-40 border-b border-[#E6E0D8] dark:border-[#2E343B] bg-white/95 dark:bg-[#1F2328]/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 dark:supports-[backdrop-filter]:bg-[#1F2328]/90">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-3">
-          {/* Logo & City Selector */}
-          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          {/* Top-Left Hamburger + Logo + City Selector */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawerOpen(true);
+                setIsCityDropdownOpen(false);
+                setIsProfileMenuOpen(false);
+              }}
+              aria-label="Open navigation menu"
+              aria-expanded={isDrawerOpen}
+              aria-controls="customer-mobile-drawer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#181B1F] text-[#1F2328] dark:text-[#FAF7F3] hover:border-[#E8590C] hover:text-[#E8590C] transition-colors shrink-0 cursor-pointer"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+
             <Link
               href="/dashboard"
               aria-label="EasyLife Customer Home"
-              className="shrink-0 max-sm:[&_img]:h-9"
+              className="shrink-0 max-sm:[&_img]:h-8"
             >
               <EasyLifeLogo theme="light" size="sm" />
             </Link>
@@ -311,7 +461,6 @@ export function CustomerHeader({
                 onClick={() => {
                   setIsCityDropdownOpen((o) => !o);
                   setIsProfileMenuOpen(false);
-                  setIsTabletMenuOpen(false);
                 }}
                 className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] border border-[#E8590C]/30 hover:bg-[#FCEBDD]/80 transition-colors whitespace-nowrap max-w-full cursor-pointer"
                 aria-expanded={isCityDropdownOpen}
@@ -322,7 +471,7 @@ export function CustomerHeader({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
-                <span className="max-w-[76px] sm:max-w-none truncate">{city}</span>
+                <span className="max-w-[58px] sm:max-w-none truncate">{city}</span>
                 <svg className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#E8590C] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
@@ -443,7 +592,6 @@ export function CustomerHeader({
                 onClick={() => {
                   setIsProfileMenuOpen((o) => !o);
                   setIsCityDropdownOpen(false);
-                  setIsTabletMenuOpen(false);
                 }}
                 className="flex items-center gap-2 p-1 rounded-full hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] transition-colors cursor-pointer"
                 aria-label="User account menu"
@@ -558,73 +706,23 @@ export function CustomerHeader({
                 </div>
               )}
             </div>
-
-            {/* Tablet Navigation Toggle (768px - 1023px) */}
-            <button
-              ref={tabletToggleRef}
-              type="button"
-              onClick={() => {
-                setIsTabletMenuOpen((o) => !o);
-                setIsCityDropdownOpen(false);
-                setIsProfileMenuOpen(false);
-              }}
-              aria-expanded={isTabletMenuOpen}
-              aria-controls="customer-tablet-navigation"
-              aria-label={isTabletMenuOpen ? "Close customer menu" : "Open customer menu"}
-              className="hidden md:inline-flex lg:hidden items-center justify-center h-9 w-9 rounded-lg border border-[#E6E0D8] dark:border-[#2E343B] text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] transition-colors shrink-0 cursor-pointer"
-            >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                {isTabletMenuOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                )}
-              </svg>
-            </button>
           </div>
         </div>
-
-        {/* Tablet Slide-Down Navigation (768px - 1023px) */}
-        {isTabletMenuOpen && (
-          <nav
-            ref={tabletDrawerRef}
-            id="customer-tablet-navigation"
-            aria-label="Customer Tablet Navigation"
-            className="hidden md:block lg:hidden border-t border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] shadow-lg"
-          >
-            <div className="max-w-[1440px] mx-auto px-6 py-3 grid grid-cols-5 gap-2">
-              {CUSTOMER_NAV.map((item) => {
-                const active = isActive(item.href);
-                const badgeCount = item.key === "messages" ? effectiveUnreadMessages : 0;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setIsTabletMenuOpen(false)}
-                    className={`relative flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? "bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] font-semibold border border-[#E8590C]/30"
-                        : "text-[#1F2328] dark:text-[#FAF7F3] hover:bg-[#FAF7F3] dark:hover:bg-[#1F2328] hover:text-[#E8590C] dark:hover:text-[#E8590C]"
-                    }`}
-                  >
-                    {item.icon}
-                    <span>{item.label}</span>
-                    {badgeCount > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#E8590C] text-white text-[10px] font-bold leading-none">
-                        {badgeCount > 99 ? "99+" : badgeCount}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-            <div className="max-w-[1440px] mx-auto px-6 pb-3">
-              <RoleSwitcher variant="mobile" onSelect={() => setIsTabletMenuOpen(false)} />
-            </div>
-          </nav>
-        )}
       </header>
+
+      {/* Customer Slide-Out Hamburger Drawer (Mobile, Tablet & Desktop) */}
+      <DashboardDrawer
+        id="customer-mobile-drawer"
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        roleLabel="Customer"
+        userName={user?.fullName || user?.email?.split("@")[0] || "Customer"}
+        userSubtitle={user?.email || city}
+        avatarUrl={sessionMeta.avatarUrl}
+        items={drawerItems}
+        onLogoutAction={logoutAction}
+        homeHref="/dashboard"
+      />
 
       {/* Mobile Bottom Navigation Bar (< 768px — 5 thumb-friendly tabs) */}
       <nav

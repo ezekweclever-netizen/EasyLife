@@ -63,7 +63,23 @@ async function getCustomerUserMetadata(accessToken: string): Promise<{
   };
 }
 
-export default async function CustomerProfilePage() {
+interface CustomerProfilePageProps {
+  searchParams: Promise<{
+    tab?: string;
+  }>;
+}
+
+const VALID_PROFILE_TABS = new Set(["personal", "addresses", "payments", "notifications", "security"]);
+
+export default async function CustomerProfilePage({ searchParams }: CustomerProfilePageProps) {
+  const { tab } = await searchParams;
+  const initialSection = (tab && VALID_PROFILE_TABS.has(tab) ? tab : "personal") as
+    | "personal"
+    | "addresses"
+    | "payments"
+    | "notifications"
+    | "security";
+
   const auth = await getAuthenticatedUser();
   if (!auth) {
     redirect("/login?next=/profile");
@@ -86,6 +102,10 @@ export default async function CustomerProfilePage() {
     getUnreadNotificationCount(auth.user.id, auth.accessToken),
     getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
+
+  if (profile?.primary_role === "professional") {
+    redirect("/pro/profile");
+  }
 
   // Seed initial addresses from profile.address_line if user hasn't saved custom list yet
   const initialAddresses: CustomerSavedAddress[] =
@@ -132,6 +152,7 @@ export default async function CustomerProfilePage() {
           payments={payments}
           totalBookingsCount={allBookingsRes.totalCount}
           completedBookingsCount={completedBookingsRes.totalCount}
+          initialSection={initialSection}
         />
       </main>
     </div>

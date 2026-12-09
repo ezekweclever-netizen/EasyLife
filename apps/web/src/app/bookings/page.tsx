@@ -125,6 +125,10 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
     getUnreadMessageCount(auth.user.id, auth.accessToken),
   ]);
 
+  if (profile?.primary_role === "professional") {
+    redirect("/pro/bookings");
+  }
+
   const bookings = bookingsResult.items;
   const totalCount = bookingsResult.totalCount;
   const totalPages = Math.max(1, Math.ceil(totalCount / BOOKINGS_PAGE_SIZE));

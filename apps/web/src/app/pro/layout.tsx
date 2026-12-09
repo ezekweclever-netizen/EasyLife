@@ -55,6 +55,7 @@ export default async function ProLayout({
     <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#14171A] text-slate-900 dark:text-slate-100 flex flex-col font-sans overflow-x-hidden">
       <ProHeader
         businessName={profile?.business_name || guard.profile.full_name || auth.user.email?.split("@")[0] || "Professional"}
+        userEmail={auth.user.email}
         avatarUrl={profile?.avatar_url || guard.profile.avatar_url}
         pendingRequestsCount={pendingRequestsCount}
         activeBookingsCount={activeBookingsCount}

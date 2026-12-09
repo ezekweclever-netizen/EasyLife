@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProEarningsSummary } from "@/lib/supabase/pro";
 import { requestProWithdrawalAction } from "@/app/actions/pro";
@@ -10,6 +10,7 @@ interface ProEarningsClientProps {
   professionalId: string;
   businessName: string;
   earnings: ProEarningsSummary;
+  initialTab?: "transactions" | "withdrawals";
 }
 
 const NIGERIAN_BANKS = [
@@ -41,9 +42,14 @@ export function ProEarningsClient({
   professionalId,
   businessName,
   earnings,
+  initialTab = "transactions",
 }: ProEarningsClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"transactions" | "withdrawals">("transactions");
+  const [activeTab, setActiveTab] = useState<"transactions" | "withdrawals">(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [amountNaira, setAmountNaira] = useState(
     earnings.wallet_balance_kobo >= 100000 ? String(Math.floor(earnings.wallet_balance_kobo / 100)) : ""
@@ -165,10 +171,19 @@ export function ProEarningsClient({
       )}
 
       {/* Segmented History Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B]">
+      <div
+        role="tablist"
+        aria-label="Earnings Sections"
+        className="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B]"
+      >
         <button
           type="button"
-          onClick={() => setActiveTab("transactions")}
+          role="tab"
+          aria-selected={activeTab === "transactions"}
+          onClick={() => {
+            setActiveTab("transactions");
+            router.replace("/pro/earnings?tab=transactions", { scroll: false });
+          }}
           className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
             activeTab === "transactions"
               ? "bg-[#E8590C] text-white shadow-xs"
@@ -179,7 +194,12 @@ export function ProEarningsClient({
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab("withdrawals")}
+          role="tab"
+          aria-selected={activeTab === "withdrawals"}
+          onClick={() => {
+            setActiveTab("withdrawals");
+            router.replace("/pro/earnings?tab=withdrawals", { scroll: false });
+          }}
           className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
             activeTab === "withdrawals"
               ? "bg-[#E8590C] text-white shadow-xs"
