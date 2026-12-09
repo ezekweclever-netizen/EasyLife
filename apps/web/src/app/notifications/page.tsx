@@ -7,6 +7,7 @@ import { getCustomerProfile } from "@/lib/supabase/customer";
 import { getUnreadMessageCount } from "@/lib/supabase/messages";
 import { getUnreadNotificationCount, getUserNotifications } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { BusinessNav } from "@/components/business/business-nav";
 import { NotificationsClient } from "@/components/notifications/notifications-client";
 
 export const metadata: Metadata = {
@@ -32,20 +33,34 @@ export default async function NotificationsPage() {
     redirect("/pro/notifications");
   }
 
+  const isBusinessUser =
+    profile?.primary_role === "business" || profile?.primary_role === "employer";
+
   return (
     <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
-      <CustomerHeader
-        user={{
-          id: auth.user.id,
-          email: auth.user.email,
-          fullName: profile?.full_name ?? undefined,
-          avatarUrl: profile?.avatar_url ?? null,
-          primaryRole: profile?.primary_role ?? "customer",
-        }}
-        unreadNotificationsCount={unreadCount}
-        unreadMessagesCount={unreadMsgCount}
-        selectedCity={profile?.city || "Port Harcourt"}
-      />
+      {isBusinessUser ? (
+        <BusinessNav
+          businessName={profile?.full_name || "Business Account"}
+          businessCity={profile?.city || "Port Harcourt"}
+          userEmail={auth.user.email}
+          avatarUrl={profile?.avatar_url ?? null}
+          unreadMessagesCount={unreadMsgCount}
+          unreadNotificationsCount={unreadCount}
+        />
+      ) : (
+        <CustomerHeader
+          user={{
+            id: auth.user.id,
+            email: auth.user.email,
+            fullName: profile?.full_name ?? undefined,
+            avatarUrl: profile?.avatar_url ?? null,
+            primaryRole: profile?.primary_role ?? "customer",
+          }}
+          unreadNotificationsCount={unreadCount}
+          unreadMessagesCount={unreadMsgCount}
+          selectedCity={profile?.city || "Port Harcourt"}
+        />
+      )}
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -70,7 +85,7 @@ export default async function NotificationsPage() {
         <NotificationsClient
           initialNotifications={notifications}
           initialUnreadCount={unreadCount}
-          settingsHref="/profile"
+          settingsHref={isBusinessUser ? "/business?tab=settings" : "/profile"}
         />
       </main>
     </div>

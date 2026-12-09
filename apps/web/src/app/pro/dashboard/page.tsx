@@ -11,6 +11,7 @@ import {
 import { getUserVerificationSummary } from "@/lib/verification/verification-service";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { ProAvailabilityToggle } from "@/components/pro/pro-availability-toggle";
+import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -315,6 +316,12 @@ export default async function ProDashboardPage({ searchParams }: ProDashboardPag
               {nextActiveBooking.customer_display_name} • {nextActiveBooking.city}
             </p>
           </div>
+          <BookingAttachmentsGallery
+            attachments={nextActiveBooking.attachments}
+            serviceImageUrl={nextActiveBooking.service?.image_url}
+            serviceName={nextActiveBooking.service?.name || nextActiveBooking.category?.name}
+            variant="compact"
+          />
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             <Link
               href={`/pro/messages?bookingRef=${nextActiveBooking.reference_code}`}
@@ -353,6 +360,12 @@ export default async function ProDashboardPage({ searchParams }: ProDashboardPag
               {topOpenRequest.service_address}
             </p>
           </div>
+          <BookingAttachmentsGallery
+            attachments={topOpenRequest.attachments}
+            serviceImageUrl={topOpenRequest.service?.image_url}
+            serviceName={topOpenRequest.service?.name || topOpenRequest.category?.name}
+            variant="compact"
+          />
           <Link
             href={`/pro/jobs/${topOpenRequest.id}`}
             className="w-full min-h-[42px] inline-flex items-center justify-center rounded-xl bg-[#FCEBDD] dark:bg-[#E8590C]/20 text-[#E8590C] dark:text-[#F06A1F] text-xs font-bold hover:bg-[#E8590C] hover:text-white transition-colors"

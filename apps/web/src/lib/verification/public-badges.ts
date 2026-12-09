@@ -43,7 +43,11 @@ export async function getActiveVerificationBadgesByUserIds(
 
   const filters = [`user_id=in.(${uniqueIds.join(",")})`];
   if (expectedCategory) {
-    filters.push(`category=eq.${encodeURIComponent(expectedCategory)}`);
+    if (expectedCategory === "business" || expectedCategory === "employer") {
+      filters.push("category=in.(business,employer)");
+    } else {
+      filters.push(`category=eq.${encodeURIComponent(expectedCategory)}`);
+    }
   }
 
   const res = await supabaseFetch<ActivePublicBadge[]>(

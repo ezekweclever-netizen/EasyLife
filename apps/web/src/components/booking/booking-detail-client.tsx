@@ -8,6 +8,7 @@ import { QuotationComparison } from "./quotation-comparison";
 import { JobCompletionCard } from "./job-completion-card";
 import { ReviewModal } from "./review-modal";
 import { DisputeModal } from "./dispute-modal";
+import { BookingAttachmentsGallery } from "./booking-attachments-gallery";
 import {
   acceptQuotationAction,
   confirmAppointmentAction,
@@ -409,18 +410,12 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
             </div>
 
             {booking.attachments && booking.attachments.length > 0 && (
-              <div className="space-y-2 pt-2">
-                <span className="text-xs font-bold text-[#64748B] uppercase tracking-wider">
-                  Attachments ({booking.attachments.length})
-                </span>
-                <div className="grid grid-cols-2 gap-3">
-                  {booking.attachments.map((att) => (
-                    <div key={att.id} className="p-3 rounded-xl border border-[#E6E0D8] bg-[#FAF7F3] text-xs">
-                      <span className="font-semibold block truncate">{att.file_name}</span>
-                      <span className="text-[10px] text-[#64748B]">{(att.file_size_bytes / 1024).toFixed(0)} KB</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="pt-2">
+                <BookingAttachmentsGallery
+                  attachments={booking.attachments}
+                  variant="full"
+                  title="Uploaded Photos & Attachments"
+                />
               </div>
             )}
           </section>

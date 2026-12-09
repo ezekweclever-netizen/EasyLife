@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { ProJobRequestItem } from "@/lib/supabase/pro";
 import { respondToDirectBookingAction } from "@/app/actions/pro";
 import { QuotationModal } from "@/components/pro/quotation-modal";
+import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
 
 interface ProJobsManagerProps {
   initialOpenRequests: ProJobRequestItem[];
@@ -198,6 +199,13 @@ export function ProJobsManager({
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                     {job.description}
                   </p>
+
+                  <BookingAttachmentsGallery
+                    attachments={job.attachments}
+                    serviceImageUrl={job.service?.image_url}
+                    serviceName={job.service?.name || job.category?.name}
+                    variant="compact"
+                  />
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                     <p className="font-medium text-slate-800 dark:text-slate-100 truncate">

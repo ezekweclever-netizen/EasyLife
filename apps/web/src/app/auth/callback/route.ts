@@ -52,10 +52,14 @@ export async function ensureOAuthUserProfile(
   oauthIntent: "login" | "register" = "login",
   originUrl?: string
 ): Promise<{ isNewAccount: boolean }> {
+  const normalizedIntended =
+    intendedRoleRaw === "employer" || intendedRoleRaw === "business_employer"
+      ? "business"
+      : intendedRoleRaw;
   const safeRole =
-    intendedRoleRaw &&
-    (SELF_REGISTRABLE_ROLES as readonly string[]).includes(intendedRoleRaw)
-      ? intendedRoleRaw
+    normalizedIntended &&
+    (SELF_REGISTRABLE_ROLES as readonly string[]).includes(normalizedIntended)
+      ? normalizedIntended
       : "customer";
 
   const meta = user.user_metadata || {};
@@ -141,7 +145,7 @@ export async function ensureOAuthUserProfile(
         body: { primary_role: safeRole },
       });
 
-      if (safeRole === "employer") {
+      if (safeRole === "business") {
         await ensureEmployerProfileRow({
           id: user.id,
           email: user.email,
@@ -152,12 +156,12 @@ export async function ensureOAuthUserProfile(
         });
       }
 
-      await sendGoogleWelcomeEmail(safeRole.replace("_", " "));
+      await sendGoogleWelcomeEmail(safeRole === "business" ? "Business/Employer" : safeRole.replace("_", " "));
       return { isNewAccount: true };
     }
 
-    // Even if user registered as 'employer' directly via trigger, guarantee employer_profiles exists
-    if (existingProfile.primary_role === "employer") {
+    // Even if user registered as 'business' directly via trigger, guarantee employer_profiles exists
+    if (existingProfile.primary_role === "business" || existingProfile.primary_role === "employer") {
       await ensureEmployerProfileRow({
         id: user.id,
         email: user.email,
@@ -202,7 +206,7 @@ export async function ensureOAuthUserProfile(
     },
   });
 
-  if (safeRole === "employer") {
+  if (safeRole === "business") {
     await ensureEmployerProfileRow({
       id: user.id,
       email: user.email,
@@ -210,7 +214,7 @@ export async function ensureOAuthUserProfile(
     });
   }
 
-  await sendGoogleWelcomeEmail(safeRole.replace("_", " "));
+  await sendGoogleWelcomeEmail(safeRole === "business" ? "Business/Employer" : safeRole.replace("_", " "));
   return { isNewAccount: true };
 }
 

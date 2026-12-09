@@ -96,6 +96,21 @@ export function ServiceDiscoveryClient({
   const [providerType, setProviderType] = useState(defaultProviderType);
   const [sortBy, setSortBy] = useState<ProfessionalDiscoverySort>(defaultSort);
   const [subFilterQuery, setSubFilterQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+
+  const activeFilterCount = [
+    Boolean(categorySlug),
+    Boolean(subcategorySlug),
+    Boolean(serviceSlug),
+    Boolean(selectedNeighbourhood),
+    maxDistanceKm !== "all",
+    minRating !== "0",
+    Boolean(targetDate),
+    verifiedOnly,
+    availableOnly,
+    Boolean(providerType),
+    sortBy !== "relevance",
+  ].filter(Boolean).length;
 
   // Sync client state when server-side search results or URL-driven defaults update
   useEffect(() => {
@@ -364,7 +379,7 @@ export function ServiceDiscoveryClient({
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="flex sm:grid sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 -mx-1 px-1 sm:mx-0 sm:px-0">
             {catalogueTree.map((cat) => {
               const isSelected = categorySlug === cat.slug;
               const subCount = (cat.subcategories || []).length;
@@ -384,7 +399,7 @@ export function ServiceDiscoveryClient({
                       serviceSlug: "",
                     });
                   }}
-                  className={`group text-left p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                  className={`group text-left p-2.5 sm:p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 shrink-0 sm:shrink min-w-[165px] sm:min-w-0 ${
                     isSelected
                       ? "bg-[#FCEBDD]/70 dark:bg-[#2E2018] border-[#E8590C] ring-2 ring-[#E8590C]/25 shadow-xs"
                       : "bg-white dark:bg-[#1F2328] border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
@@ -519,58 +534,82 @@ export function ServiceDiscoveryClient({
       )}
 
       {/* Search & Filter Header Form */}
-      <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-6 shadow-xs space-y-4">
-        {/* Multi-City Service Hubs Selector */}
-        <div className="flex flex-wrap items-center gap-2 pb-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#4A525C] dark:text-[#C3C8CF] mr-1">
-            Operating Hub:
-          </span>
-          {["All Cities", "Port Harcourt", "Lagos", "Abuja"].map((hub) => {
-            const selected = city === hub;
-            return (
-              <button
-                key={hub}
-                type="button"
-                onClick={() => {
-                  setCity(hub);
-                  setSelectedNeighbourhood("");
-                  applyFilters({ city: hub, neighbourhood: "" });
-                }}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
-                  selected
-                    ? "bg-[#E8590C] text-white shadow-xs"
-                    : "bg-[#FAF7F3] dark:bg-[#1F2328] text-[#4A525C] dark:text-[#C3C8CF] hover:bg-[#FCEBDD] hover:text-[#E8590C]"
-                }`}
-              >
-                {hub === "All Cities" ? "All Hubs (PH • Lagos • Abuja)" : `📍 ${hub}`}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Keyword Search Input */}
+      <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 sm:p-6 shadow-xs space-y-3.5">
+        {/* Keyword Search Input — Prominent & Touch-Friendly */}
         <div className="relative flex items-center">
           <input
-            type="text"
+            type="search"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") handleSearch();
             }}
-            placeholder="Search across all 12 sectors (e.g. Website developer, Solar inverter, Accountant, Plumber, Makeup, Welding)..."
-            className="w-full pl-10 pr-28 py-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] text-xs sm:text-sm text-[#1F2328] dark:text-[#FAF7F3] placeholder-[#4A525C]/60 focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
+            placeholder="What service do you need? (e.g. Plumber, Solar, AC, Makeup)..."
+            className="w-full h-12 pl-10 pr-24 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3]/50 dark:bg-[#15181C] text-sm sm:text-base text-[#1F2328] dark:text-[#FAF7F3] placeholder-[#4A525C]/65 focus:outline-none focus:ring-2 focus:ring-[#E8590C]"
           />
-          <span className="absolute left-3 text-slate-400 text-base">🔍</span>
+          <span className="absolute left-3.5 text-slate-400 text-base pointer-events-none">🔍</span>
           <button
             type="button"
             onClick={() => handleSearch()}
-            className="absolute right-1.5 px-4 py-2 rounded-lg bg-[#E8590C] text-white text-xs font-bold hover:bg-[#C84A06] transition shadow-xs"
+            className="absolute right-1.5 min-h-[38px] px-4 rounded-lg bg-[#E8590C] text-white text-xs sm:text-sm font-bold hover:bg-[#C84A06] transition shadow-xs cursor-pointer"
           >
-            {isPending ? "Matching..." : "Search"}
+            {isPending ? "..." : "Search"}
           </button>
         </div>
 
-        {/* 3-Tier Catalogue + Location/Radius/Rating/Availability Filters */}
+        {/* City Quick Pills + Filters Toggle + Post a Need Shortcut */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {["All Cities", "Port Harcourt", "Lagos", "Abuja"].map((hub) => {
+              const selected = city === hub;
+              return (
+                <button
+                  key={hub}
+                  type="button"
+                  onClick={() => {
+                    setCity(hub);
+                    setSelectedNeighbourhood("");
+                    applyFilters({ city: hub, neighbourhood: "" });
+                  }}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 ${
+                    selected
+                      ? "bg-[#E8590C] text-white shadow-xs"
+                      : "bg-[#FAF7F3] dark:bg-[#15181C] text-[#4A525C] dark:text-[#C3C8CF] border border-[#E6E0D8] dark:border-[#2E343B] hover:border-[#E8590C]"
+                  }`}
+                >
+                  {hub === "All Cities" ? "All Cities" : hub}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowFilters((prev) => !prev)}
+              aria-expanded={showFilters}
+              className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                showFilters || activeFilterCount > 0
+                  ? "border-[#E8590C] bg-[#FCEBDD]/60 dark:bg-[#E8590C]/20 text-[#E8590C]"
+                  : "border-[#E6E0D8] dark:border-[#2E343B] bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-slate-200"
+              }`}
+            >
+              <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+              <span aria-hidden="true">{showFilters ? "▲" : "▼"}</span>
+            </button>
+
+            <Link
+              href={activePostNeedHref}
+              className="min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-xl bg-[#1F2328] dark:bg-white text-white dark:text-[#1F2328] text-xs font-bold hover:opacity-90 transition whitespace-nowrap"
+            >
+              Post a Need →
+            </Link>
+          </div>
+        </div>
+
+        {/* 3-Tier Catalogue + Location/Radius/Rating/Availability Filters (collapsible on mobile/desktop) */}
+        {showFilters && (
+        <div className="space-y-4 pt-3 border-t border-[#E6E0D8]/70 dark:border-[#2E343B]">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* 1. Main Category */}
           <div>
@@ -888,10 +927,12 @@ export function ServiceDiscoveryClient({
               disabled={isPending}
               className="px-4 py-1.5 rounded-lg bg-[#E8590C] text-white font-bold hover:bg-[#C84A06] transition shadow-xs disabled:opacity-60"
             >
-              {isPending ? "Searching..." : "Search"}
+              {isPending ? "Searching..." : "Apply Filters"}
             </button>
           </div>
         </div>
+        </div>
+        )}
       </div>
 
       {/* Unavailable Service / Category Graceful Notice */}

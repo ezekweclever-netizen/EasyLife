@@ -1,44 +1,98 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getActiveBusiness, fetchBusinessPromotions } from "@/app/actions/business";
+import { getEmployerVacanciesAndApplications } from "@/app/actions/jobs";
 import { getUserVerificationSummary } from "@/lib/verification/verification-service";
+import { getCustomerBookings, getCustomerProfile } from "@/lib/supabase/customer";
+import { getUnreadMessageCount } from "@/lib/supabase/messages";
+import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { BusinessNav } from "@/components/business/business-nav";
-import { BusinessDashboardClient } from "@/components/business/business-dashboard-client";
+import {
+  BusinessDashboardClient,
+  type BusinessTabKey,
+} from "@/components/business/business-dashboard-client";
 import { RegisterBusinessClient } from "@/components/business/register-business-client";
-import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Business Hub Portal — EasyLife",
+  title: "Business/Employer Dashboard — EasyLife",
   description:
-    "Manage your EasyLife Business Hub directory listing, products and services, photos and logo, promotions and seasonal deals, and verification.",
+    "Unified mobile-first workspace to manage your business profile, services, listings, bookings, job vacancies, recruitment, payments, and verification.",
 };
 
-export default async function BusinessDashboardPage() {
-  const [auth, business] = await Promise.all([
-    getAuthenticatedUser(),
+const VALID_TABS = new Set<BusinessTabKey>([
+  "home",
+  "profile",
+  "services",
+  "bookings",
+  "jobs",
+  "payments",
+  "verification",
+  "settings",
+]);
+
+export default async function BusinessDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    tab?: string;
+    verification_ref?: string;
+    reference?: string;
+    trxref?: string;
+  }>;
+}) {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    redirect("/login?next=/business");
+  }
+
+  const params = await searchParams;
+  const verRef = params?.verification_ref || params?.reference || params?.trxref;
+  const rawTab = (params?.tab || (verRef ? "verification" : "home")).toLowerCase() as BusinessTabKey;
+  const initialTab: BusinessTabKey = VALID_TABS.has(rawTab) ? rawTab : "home";
+
+  const [
+    profile,
+    business,
+    jobsData,
+    verificationSummary,
+    bookings,
+    unreadMessagesCount,
+    unreadNotificationsCount,
+  ] = await Promise.all([
+    getCustomerProfile(auth.user.id, auth.accessToken),
     getActiveBusiness(),
+    getEmployerVacanciesAndApplications(),
+    getUserVerificationSummary(auth.user.id),
+    getCustomerBookings(auth.user.id, auth.accessToken, "all", 30),
+    getUnreadMessageCount(auth.user.id, auth.accessToken),
+    getUnreadNotificationCount(auth.user.id, auth.accessToken),
   ]);
 
-  const verificationSummary = auth ? await getUserVerificationSummary(auth.user.id) : null;
+  const activeBookingsCount = bookings.filter(
+    (b) => !["completed", "cancelled"].includes(b.status)
+  ).length;
+  const openJobsCount = jobsData.summary.openVacancies;
 
   if (!business) {
     return (
-      <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-[#FAF7F3]">
+      <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-[#FAF7F3] pb-24 lg:pb-12">
         <BusinessNav
-          businessName="Your Business"
-          businessCity="Port Harcourt"
-          portalRole="business"
+          businessName={profile?.full_name || "Your Business"}
+          businessCity={profile?.city || "Port Harcourt"}
+          userEmail={auth.user.email}
+          avatarUrl={profile?.avatar_url}
+          unreadMessagesCount={unreadMessagesCount}
+          unreadNotificationsCount={unreadNotificationsCount}
+          openJobsCount={openJobsCount}
+          activeBookingsCount={activeBookingsCount}
         />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <Suspense fallback={null}>
-            <GetVerifiedPanel
-              initialSummary={verificationSummary}
-              portalLabel="Business Hub Verification"
-            />
-          </Suspense>
-        </div>
-        <RegisterBusinessClient />
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <RegisterBusinessClient />
+        </main>
       </div>
     );
   }
@@ -54,21 +108,22 @@ export default async function BusinessDashboardPage() {
     : [];
 
   return (
-    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-[#FAF7F3]">
+    <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] text-[#1F2328] dark:text-[#FAF7F3] pb-24 lg:pb-12">
       <BusinessNav
-        businessName={String(business.name || "Your Business")}
-        businessCity={String(business.city || "Port Harcourt")}
-        portalRole="business"
+        businessName={String(business.name || profile?.full_name || "Your Business")}
+        businessCity={String(business.city || profile?.city || "Port Harcourt")}
+        userEmail={auth.user.email}
+        avatarUrl={business.logo_url ? String(business.logo_url) : profile?.avatar_url}
+        unreadMessagesCount={unreadMessagesCount}
+        unreadNotificationsCount={unreadNotificationsCount}
+        openJobsCount={openJobsCount}
+        activeBookingsCount={activeBookingsCount}
       />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        <Suspense fallback={null}>
-          <GetVerifiedPanel
-            initialSummary={verificationSummary}
-            portalLabel="Business Hub Verification"
-          />
-        </Suspense>
 
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
         <BusinessDashboardClient
+          initialTab={initialTab}
+          userEmail={auth.user.email || ""}
           business={{
             id: String(business.id),
             name: String(business.name || ""),
@@ -78,20 +133,21 @@ export default async function BusinessDashboardPage() {
             ),
             description: String(business.description || ""),
             services_offered: servicesOffered,
-            contact_email: String(business.contact_email || ""),
-            contact_phone: String(business.contact_phone || ""),
+            contact_email: String(business.contact_email || auth.user.email || ""),
+            contact_phone: String(business.contact_phone || profile?.phone || ""),
             website: String(business.website || ""),
             address: String(business.address || ""),
-            city: String(business.city || "Port Harcourt"),
-            state: String(business.state || "Rivers State"),
+            city: String(business.city || profile?.city || "Port Harcourt"),
+            state: String(business.state || profile?.state || "Rivers State"),
             logo_url: business.logo_url ? String(business.logo_url) : null,
             photos,
             is_directory_listed: business.is_directory_listed !== false,
             verification_status: String(business.verification_status || "approved"),
           }}
           initialPromotions={promotions}
-          activeJobsCount={0}
-          totalApplicantsCount={0}
+          initialJobsData={jobsData}
+          bookings={bookings}
+          verificationSummary={verificationSummary}
         />
       </main>
     </div>

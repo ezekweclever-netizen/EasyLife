@@ -49,8 +49,14 @@ export type RoleGuardResult =
 export function normalizePrimaryRole(rawRole: string | null | undefined): PrimaryAccountRole {
   if (rawRole === "admin" || rawRole === "moderator") return "admin";
   if (rawRole === "professional") return "professional";
-  if (rawRole === "business" || rawRole === "business_client") return "business";
-  if (rawRole === "employer") return "employer";
+  if (
+    rawRole === "business" ||
+    rawRole === "business_client" ||
+    rawRole === "employer" ||
+    rawRole === "business_employer"
+  ) {
+    return "business";
+  }
   return "customer";
 }
 
@@ -61,9 +67,8 @@ export function dashboardPathForRole(role: PrimaryAccountRole): string {
     case "professional":
       return "/pro/dashboard";
     case "business":
-      return "/business";
     case "employer":
-      return "/business/jobs";
+      return "/business";
     case "customer":
     default:
       return "/dashboard";

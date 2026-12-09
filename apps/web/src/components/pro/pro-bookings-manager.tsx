@@ -8,6 +8,7 @@ import {
   respondToDirectBookingAction,
   updateProJobStatusAction,
 } from "@/app/actions/pro";
+import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
 
 interface ProBookingsManagerProps {
   upcomingBookings: ProJobRequestItem[];
@@ -234,6 +235,13 @@ export function ProBookingsManager({
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2">
                   {booking.description}
                 </p>
+
+                <BookingAttachmentsGallery
+                  attachments={booking.attachments}
+                  serviceImageUrl={booking.service?.image_url}
+                  serviceName={booking.service?.name || booking.category?.name}
+                  variant="compact"
+                />
 
                 <div className="p-3 rounded-xl bg-[#FAF7F3] dark:bg-[#16191D] space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">

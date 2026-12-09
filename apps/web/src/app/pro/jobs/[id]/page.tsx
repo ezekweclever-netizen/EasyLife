@@ -8,6 +8,7 @@ import {
   getProJobById,
 } from "@/lib/supabase/pro";
 import { JobStatusActions } from "@/components/pro/job-status-actions";
+import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
 
 export const metadata: Metadata = {
   title: "Service Request Details — EasyLife Pro",
@@ -128,6 +129,15 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
             {job.description}
           </div>
         </div>
+
+        {/* Uploaded Service Photos & Attachments */}
+        <BookingAttachmentsGallery
+          attachments={job.attachments}
+          serviceImageUrl={job.service?.image_url}
+          serviceName={job.service?.name || job.category?.name}
+          variant="full"
+          title="Uploaded Service Photos & Files"
+        />
 
         {/* Location & Customer Info */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800">

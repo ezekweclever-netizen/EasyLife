@@ -138,7 +138,7 @@ export function LoginForm({
 
         {/* Password Input */}
         <div>
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <label
               htmlFor="password"
               className="block text-sm font-semibold text-[#1F2328] dark:text-slate-200"
@@ -147,7 +147,8 @@ export function LoginForm({
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs sm:text-sm text-[#E8590C] hover:underline font-medium"
+              prefetch={true}
+              className="inline-flex items-center justify-center min-h-[40px] px-2.5 -mr-2.5 -my-1.5 rounded-lg text-xs sm:text-sm text-[#E8590C] hover:bg-[#FCEBDD]/70 active:bg-[#FCEBDD] dark:hover:bg-[#E8590C]/20 hover:underline font-semibold touch-manipulation select-none transition-colors cursor-pointer"
             >
               Forgot password?
             </Link>

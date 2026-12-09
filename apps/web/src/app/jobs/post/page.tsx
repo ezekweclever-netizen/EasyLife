@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 export default async function PostJobPage() {
-  // Enforce One Account = One Primary Role: only 'employer' accounts may post vacancies
-  const guard = await requirePrimaryRole(["employer"], "/jobs/post");
+  // Unified Business/Employer role: Business/Employer accounts may post vacancies
+  const guard = await requirePrimaryRole(["business"], "/jobs/post");
   if (!guard.ok) {
     redirect(guard.redirectPath);
   }

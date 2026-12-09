@@ -10,6 +10,7 @@ import {
 } from "@/lib/supabase/messages";
 import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { BusinessNav } from "@/components/business/business-nav";
 import { ChatClient } from "@/components/messaging/chat-client";
 
 export const metadata: Metadata = {
@@ -49,20 +50,34 @@ export default async function CustomerMessagesPage({ searchParams }: CustomerMes
     ? await getConversationWithMessages(conversationId, auth.user.id, auth.accessToken)
     : null;
 
+  const isBusinessUser =
+    profile?.primary_role === "business" || profile?.primary_role === "employer";
+
   return (
     <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-20 md:pb-10 text-[#1F2328] dark:text-[#FAF7F3]">
-      <CustomerHeader
-        user={{
-          id: auth.user.id,
-          email: auth.user.email,
-          fullName: profile?.full_name ?? undefined,
-          avatarUrl: profile?.avatar_url ?? null,
-          primaryRole: profile?.primary_role ?? "customer",
-        }}
-        unreadNotificationsCount={unreadNotifs}
-        unreadMessagesCount={unreadMsgs}
-        selectedCity={profile?.city || "Port Harcourt"}
-      />
+      {isBusinessUser ? (
+        <BusinessNav
+          businessName={profile?.full_name || "Business Account"}
+          businessCity={profile?.city || "Port Harcourt"}
+          userEmail={auth.user.email}
+          avatarUrl={profile?.avatar_url ?? null}
+          unreadMessagesCount={unreadMsgs}
+          unreadNotificationsCount={unreadNotifs}
+        />
+      ) : (
+        <CustomerHeader
+          user={{
+            id: auth.user.id,
+            email: auth.user.email,
+            fullName: profile?.full_name ?? undefined,
+            avatarUrl: profile?.avatar_url ?? null,
+            primaryRole: profile?.primary_role ?? "customer",
+          }}
+          unreadNotificationsCount={unreadNotifs}
+          unreadMessagesCount={unreadMsgs}
+          selectedCity={profile?.city || "Port Harcourt"}
+        />
+      )}
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between gap-2 px-1">

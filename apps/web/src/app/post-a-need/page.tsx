@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PublicShell } from "@/components/site/public-shell";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { BusinessNav } from "@/components/business/business-nav";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
 import { getAuthenticatedUser } from "@/lib/auth/session";
@@ -142,31 +143,45 @@ export default async function PostANeedPage({
       });
 
   if (auth) {
+    const isBusinessUser =
+      profile?.primary_role === "business" || profile?.primary_role === "employer";
+
     return (
       <div className="min-h-screen bg-[#FAF7F3] dark:bg-[#15181C] pb-24 md:pb-12 text-[#1F2328] dark:text-[#FAF7F3]">
-        <CustomerHeader
-          user={{
-            id: auth.user.id,
-            email: auth.user.email,
-            fullName: profile?.full_name ?? undefined,
-            avatarUrl: profile?.avatar_url ?? null,
-            primaryRole: profile?.primary_role ?? "customer",
-          }}
-          selectedCity={activeCity}
-        />
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+        {isBusinessUser ? (
+          <BusinessNav
+            businessName={profile?.full_name || "Business Account"}
+            businessCity={activeCity}
+            userEmail={auth.user.email}
+            avatarUrl={profile?.avatar_url ?? null}
+          />
+        ) : (
+          <CustomerHeader
+            user={{
+              id: auth.user.id,
+              email: auth.user.email,
+              fullName: profile?.full_name ?? undefined,
+              avatarUrl: profile?.avatar_url ?? null,
+              primaryRole: profile?.primary_role ?? "customer",
+            }}
+            selectedCity={activeCity}
+          />
+        )}
+        <main className="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
           <div className="space-y-1">
             <Link
-              href="/services"
+              href={isBusinessUser ? "/business?tab=bookings" : "/services"}
               className="inline-flex items-center gap-1 text-xs font-bold text-[#E8590C] hover:underline"
             >
-              &larr; Back to Explore
+              &larr; {isBusinessUser ? "Back to Dashboard" : "Back to Explore"}
             </Link>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1F2328] dark:text-[#FAF7F3] tracking-tight">
-              Book a Service
+              {preSelectedPro ? `Book ${preSelectedPro.business_name}` : "Book a Service or Post a Need"}
             </h1>
             <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF]">
-              Select your service, schedule, and location to get matched or book directly with escrow protection.
+              {preSelectedPro
+                ? "Just share a few quick details below — your profile info is already filled in."
+                : "Tell us what you need in plain language and receive clear quotes from verified professionals."}
             </p>
           </div>
 
@@ -178,6 +193,7 @@ export default async function PostANeedPage({
             initialService={preSelectedService}
             initialPro={preSelectedPro}
             initialCity={activeCity}
+            initialAddress={profile?.address_line || ""}
             initialTitle={resolvedTitle}
             initialDescription={description}
             initialUrgency={urgency}

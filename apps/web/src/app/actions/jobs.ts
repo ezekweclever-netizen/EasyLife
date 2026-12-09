@@ -84,7 +84,7 @@ export async function getJobVacancyBySlugOrId(
     const item = res.data[0];
     const employerOwnerUid = item.employer?.user_id || item.posted_by || null;
     const paidBadge = employerOwnerUid
-      ? await getActiveVerificationBadgeForUser(employerOwnerUid, "employer")
+      ? await getActiveVerificationBadgeForUser(employerOwnerUid, "business")
       : null;
 
     return {
@@ -334,15 +334,15 @@ export async function createJobVacancyAction(
   _prevState: JobVacancyFormState,
   formData: FormData
 ): Promise<JobVacancyFormState> {
-  // Enforce One Account = One Primary Role: only 'employer' accounts may post job vacancies
-  const roleGuard = await requirePrimaryRole(["employer"]);
+  // Unified Business/Employer role: Business/Employer accounts may post job vacancies
+  const roleGuard = await requirePrimaryRole(["business"]);
   if (!roleGuard.ok) {
     return {
       status: "error",
       message:
         roleGuard.reason === "unauthenticated"
-          ? "Please log in to your Employer account to post a vacancy."
-          : `Only Employer accounts can post job vacancies. Your account holds the "${roleGuard.role || "other"}" primary role.`,
+          ? "Please log in to your Business/Employer account to post a vacancy."
+          : `Only Business/Employer accounts can post job vacancies. Your account holds the "${roleGuard.role || "other"}" primary role.`,
     };
   }
   const auth = { user: roleGuard.user, accessToken: roleGuard.accessToken };

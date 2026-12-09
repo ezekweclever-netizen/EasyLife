@@ -16,12 +16,11 @@ export const PILOT_CITY_STATE: Readonly<Record<PilotCity, string>> = {
   Abuja: "FCT",
 };
 
-/** 'admin' and 'moderator' are provisioned server-side only. Property managers register as Professionals. */
+/** 'admin' and 'moderator' are provisioned server-side only. Business and Employer are merged into one unified Business/Employer ('business') account type. */
 export const SELF_REGISTRABLE_ROLES = [
   "customer",
   "professional",
   "business",
-  "employer",
 ] as const;
 export type SelfRegistrableRole = (typeof SELF_REGISTRABLE_ROLES)[number];
 
@@ -42,13 +41,9 @@ export const ROLE_OPTIONS: ReadonlyArray<{
   },
   {
     value: "business",
-    label: "Business",
-    description: "Create a business profile, promote offers, post jobs, and request repairs.",
-  },
-  {
-    value: "employer",
-    label: "Employer / Recruiter",
-    description: "Post job vacancies, review applicant CVs, and hire skilled workers.",
+    label: "Business/Employer",
+    description:
+      "Manage your business profile, promote services, post job vacancies, review applicants, and book pros.",
   },
 ];
 
@@ -189,7 +184,8 @@ export function validateRegistration(
   const phoneRaw = readText(raw, "phone");
   const password = readText(raw, "password", false);
   const confirmPassword = readText(raw, "confirmPassword", false);
-  const role = readText(raw, "role");
+  const rawRole = readText(raw, "role");
+  const role = rawRole === "employer" || rawRole === "business_employer" ? "business" : rawRole;
   const city = readText(raw, "city").replace(/\s+/g, " ");
   const acceptTerms = readText(raw, "acceptTerms");
   const errors: FieldErrors<RegisterField> = {};

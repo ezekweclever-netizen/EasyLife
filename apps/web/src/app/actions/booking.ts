@@ -62,8 +62,12 @@ export async function createBookingAction(
   const subcategoryId = isCustomCategory
     ? EVERYDAY_TASKS_SUBCATEGORY_ID
     : rawSubcategoryId;
-  const title = String(formData.get("title") || "").trim();
+  const rawTitle = String(formData.get("title") || "").trim();
   const description = String(formData.get("description") || "").trim();
+  const title =
+    rawTitle.length >= 5
+      ? rawTitle
+      : description.slice(0, 60).trim() || customCategory || "Service Request";
   const city = String(formData.get("city") || "Port Harcourt").trim();
   const lgaOrDistrict = String(formData.get("lgaOrDistrict") || "").trim();
   const serviceAddress = String(formData.get("serviceAddress") || "").trim();
@@ -114,16 +118,16 @@ export async function createBookingAction(
     fieldErrors.categoryId = "Please enter your custom service category (2–80 characters).";
   }
 
-  if (!title || title.length < 5) {
-    fieldErrors.title = "Brief summary must be at least 5 characters.";
+  if (!title || title.length < 3) {
+    fieldErrors.title = "Please provide a brief summary of what you need.";
   }
 
-  if (!description || description.length < 15) {
-    fieldErrors.description = "Please provide at least 15 characters describing the service or work needed.";
+  if (!description || description.length < 10) {
+    fieldErrors.description = "Please describe the service or work needed (at least 10 characters).";
   }
 
-  if (!serviceAddress || serviceAddress.length < 5) {
-    fieldErrors.serviceAddress = "Please enter the physical property or street address.";
+  if (!serviceAddress || serviceAddress.length < 4) {
+    fieldErrors.serviceAddress = "Please enter the service location or street address.";
   }
 
   if (!city || city.length < 2 || city.length > 80) {

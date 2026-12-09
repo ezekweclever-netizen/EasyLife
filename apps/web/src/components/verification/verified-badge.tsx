@@ -3,8 +3,8 @@ import type { VerificationCategory } from "@easylife/shared-types";
 
 export const VERIFIED_BADGE_LABELS: Record<VerificationCategory, string> = {
   professional: "Verified Professional",
-  business: "Verified Business",
-  employer: "Verified Employer",
+  business: "Verified Business/Employer",
+  employer: "Verified Business/Employer",
 };
 
 export function getVerifiedBadgeTooltip(category: VerificationCategory): string {

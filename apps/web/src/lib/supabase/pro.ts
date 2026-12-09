@@ -1,8 +1,10 @@
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import { storageService } from "@/lib/storage/storage-service";
 import { ServiceCategoryItem } from "@/lib/supabase/customer";
 import type {
   CatalogueServiceItem,
   ProfessionalServiceEligibilityResult,
+  StorageBucketId,
 } from "@easylife/shared-types";
 
 export type ProfessionalVerificationStatus =
@@ -180,12 +182,25 @@ export interface ProQuotation {
   };
 }
 
+export interface BookingAttachmentView {
+  id: string;
+  storage_bucket: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  attachment_stage: string | null;
+  signed_url: string | null;
+  created_at?: string;
+}
+
 export interface ProJobRequestItem {
   id: string;
   reference_code: string;
   customer_id: string;
   professional_id: string | null;
   category_id: string;
+  service_id?: string | null;
   title: string;
   description: string;
   urgency: string;
@@ -210,6 +225,12 @@ export interface ProJobRequestItem {
     slug: string;
     icon_name: string | null;
   } | null;
+  service?: {
+    id: string;
+    name: string;
+    image_url: string | null;
+  } | null;
+  attachments?: BookingAttachmentView[];
   customer_display_name?: string;
   customer_phone_masked?: string;
   is_assigned_to_pro?: boolean;
@@ -506,6 +527,43 @@ export async function getProfessionalDocuments(
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
+async function signBookingAttachments(
+  rawAttachments: unknown
+): Promise<BookingAttachmentView[]> {
+  if (!Array.isArray(rawAttachments) || rawAttachments.length === 0) {
+    return [];
+  }
+
+  return Promise.all(
+    rawAttachments.map(async (raw: any): Promise<BookingAttachmentView> => {
+      const bucket = (raw.storage_bucket || "booking-attachments") as StorageBucketId;
+      const storagePath = String(raw.storage_path || "");
+      let signedUrl: string | null = null;
+
+      if (storagePath) {
+        if (storageService.isPublic(bucket)) {
+          signedUrl = storageService.getPublicUrl(bucket, storagePath);
+        } else {
+          const signed = await storageService.createSignedUrl(bucket, storagePath, 3600);
+          signedUrl = signed.signedUrl || null;
+        }
+      }
+
+      return {
+        id: String(raw.id),
+        storage_bucket: bucket,
+        storage_path: storagePath,
+        file_name: String(raw.file_name || "attachment"),
+        mime_type: String(raw.mime_type || "application/octet-stream"),
+        file_size_bytes: Number(raw.file_size_bytes || 0),
+        attachment_stage: raw.attachment_stage ? String(raw.attachment_stage) : null,
+        signed_url: signedUrl,
+        created_at: raw.created_at ? String(raw.created_at) : undefined,
+      };
+    })
+  );
+}
+
 /**
  * Fetch eligible open service requests for professionals to browse and quote on.
  *
@@ -526,7 +584,7 @@ export async function getEligibleJobRequests(
   if (!config) return [];
 
   const queryParts = [
-    "select=*,service_categories!bookings_category_id_fkey(name,slug,icon_name)",
+    "select=*,service_categories!bookings_category_id_fkey(name,slug,icon_name),services(id,name,image_url),booking_attachments(id,storage_bucket,storage_path,file_name,mime_type,file_size_bytes,attachment_stage,created_at)",
     "order=created_at.desc",
   ];
 
@@ -551,44 +609,56 @@ export async function getEligibleJobRequests(
 
   if (!res.ok || !Array.isArray(res.data)) return [];
 
-  return res.data.map((row) => {
-    const isAssigned = Boolean(params.proId && row.professional_id === params.proId);
-    const isAcceptedOrBeyond = [
-      "accepted",
-      "confirmed",
-      "scheduled",
-      "in_progress",
-      "pro_marked_complete",
-      "completed",
-    ].includes(row.status);
+  return Promise.all(
+    res.data.map(async (row) => {
+      const isAssigned = Boolean(params.proId && row.professional_id === params.proId);
+      const isAcceptedOrBeyond = [
+        "accepted",
+        "confirmed",
+        "scheduled",
+        "in_progress",
+        "pro_marked_complete",
+        "completed",
+      ].includes(row.status);
 
-    // If job is assigned to this pro and accepted, reveal full address; otherwise MASK for privacy
-    let serviceAddress = row.service_address;
-    let customerDisplayName = "Customer";
-    let customerPhoneMasked = "Protected until quote accepted";
+      // If job is assigned to this pro and accepted, reveal full address; otherwise MASK for privacy
+      let serviceAddress = row.service_address;
+      let customerDisplayName = "Customer";
+      let customerPhoneMasked = "Protected until quote accepted";
 
-    if (!isAssigned || !isAcceptedOrBeyond) {
-      const district = row.lga_or_district ? `${row.lga_or_district}, ` : "";
-      serviceAddress = `[Street address protected until quotation accepted] • ${district}${row.city}`;
-      customerDisplayName = `Verified Customer in ${district}${row.city}`;
-      customerPhoneMasked = "•••• ••• ••••";
-    }
+      if (!isAssigned || !isAcceptedOrBeyond) {
+        const district = row.lga_or_district ? `${row.lga_or_district}, ` : "";
+        serviceAddress = `[Street address protected until quotation accepted] • ${district}${row.city}`;
+        customerDisplayName = `Verified Customer in ${district}${row.city}`;
+        customerPhoneMasked = "•••• ••• ••••";
+      }
 
-    return {
-      ...row,
-      service_address: serviceAddress,
-      customer_display_name: customerDisplayName,
-      customer_phone_masked: customerPhoneMasked,
-      is_assigned_to_pro: isAssigned,
-      category: row.service_categories
-        ? {
-            name: row.service_categories.name,
-            slug: row.service_categories.slug,
-            icon_name: row.service_categories.icon_name,
-          }
-        : null,
-    };
-  });
+      const attachments = await signBookingAttachments(row.booking_attachments);
+
+      return {
+        ...row,
+        service_address: serviceAddress,
+        customer_display_name: customerDisplayName,
+        customer_phone_masked: customerPhoneMasked,
+        is_assigned_to_pro: isAssigned,
+        attachments,
+        service: row.services
+          ? {
+              id: row.services.id,
+              name: row.services.name,
+              image_url: row.services.image_url || null,
+            }
+          : null,
+        category: row.service_categories
+          ? {
+              name: row.service_categories.name,
+              slug: row.service_categories.slug,
+              icon_name: row.service_categories.icon_name,
+            }
+          : null,
+      };
+    })
+  );
 }
 
 /**
@@ -602,7 +672,7 @@ export async function getProJobById(
   const config = getSupabasePublicConfig();
   if (!config) return null;
 
-  const path = `/rest/v1/bookings?id=eq.${bookingId}&select=*,service_categories!bookings_category_id_fkey(name,slug,icon_name)&limit=1`;
+  const path = `/rest/v1/bookings?id=eq.${bookingId}&select=*,service_categories!bookings_category_id_fkey(name,slug,icon_name),services(id,name,image_url),booking_attachments(id,storage_bucket,storage_path,file_name,mime_type,file_size_bytes,attachment_stage,created_at)&limit=1`;
   const res = await supabaseFetch<any[]>(config, path, { accessToken });
 
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0 || !res.data[0]) {
@@ -631,12 +701,22 @@ export async function getProJobById(
     customerPhoneMasked = "•••• ••• ••••";
   }
 
+  const attachments = await signBookingAttachments(row.booking_attachments);
+
   return {
     ...row,
     service_address: serviceAddress,
     customer_display_name: customerDisplayName,
     customer_phone_masked: customerPhoneMasked,
     is_assigned_to_pro: isAssigned,
+    attachments,
+    service: row.services
+      ? {
+          id: row.services.id,
+          name: row.services.name,
+          image_url: row.services.image_url || null,
+        }
+      : null,
     category: row.service_categories
       ? {
           name: row.service_categories.name,

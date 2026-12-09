@@ -67,8 +67,7 @@ function generatePaymentReference(category: VerificationCategory): string {
 
 function dashboardVerificationAnchor(category: VerificationCategory): string {
   if (category === "professional") return "/pro/profile?tab=verification#get-verified";
-  if (category === "business") return "/business#get-verified";
-  return "/business/jobs#get-verified";
+  return "/business?tab=verification#get-verified";
 }
 
 async function emitVerificationInAppNotification(params: {
@@ -185,9 +184,7 @@ function defaultCallbackUrlForCategory(category: VerificationCategory, reference
   const dashboardPath =
     category === "professional"
       ? "/pro/dashboard"
-      : category === "business"
-      ? "/business"
-      : "/business/jobs";
+      : "/business";
   return `${baseUrl}${dashboardPath}?verification_ref=${encodeURIComponent(reference)}`;
 }
 
@@ -231,7 +228,8 @@ export async function getUserVerificationSummary(userId: string): Promise<{
 }> {
   const profile = await getAuthoritativeProfile(userId);
   const primaryRole = profile?.primary_role || "customer";
-  const category = isValidVerificationCategory(primaryRole) ? primaryRole : null;
+  const normalizedCat = primaryRole === "employer" ? "business" : primaryRole;
+  const category = isValidVerificationCategory(normalizedCat) ? normalizedCat : null;
 
   if (!category) {
     return {

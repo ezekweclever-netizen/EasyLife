@@ -116,6 +116,9 @@ export default async function CustomerDashboardPage({ searchParams }: DashboardP
   if (profile?.primary_role === "professional") {
     redirect("/pro/dashboard");
   }
+  if (profile?.primary_role === "business" || profile?.primary_role === "employer") {
+    redirect("/business");
+  }
   const selectedCity = cityParam || profile?.city || "Port Harcourt";
 
   const [catalogueSummary, cityPros, allBookings, unreadNotifCount, unreadMsgCount] =

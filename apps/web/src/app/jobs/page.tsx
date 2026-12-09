@@ -101,7 +101,7 @@ export default async function JobsOpportunitiesPage({
       );
       const employerBadges = await getActiveVerificationBadgesByUserIds(
         employerUserIds,
-        "employer"
+        "business"
       );
 
       vacancies = res.data.map((item) => {
@@ -324,7 +324,7 @@ export default async function JobsOpportunitiesPage({
                           <p className="text-xs font-semibold text-[#4A525C] dark:text-[#C3C8CF] mt-0.5 flex items-center gap-1.5">
                             <span>{job.company_name || "EasyLife Partner Employer"}</span>
                             <VerifiedBadge
-                              category="employer"
+                              category="business"
                               active={Boolean(job.employer_paid_verified)}
                             />
                           </p>

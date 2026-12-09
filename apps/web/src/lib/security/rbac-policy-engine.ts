@@ -58,7 +58,7 @@ export function isActorEmployer(actor: AuthenticatedActor): boolean {
   return (
     actor.isActive &&
     !actor.isSuspended &&
-    actor.primaryRole === "employer"
+    (actor.primaryRole === "business" || actor.primaryRole === "employer")
   );
 }
 

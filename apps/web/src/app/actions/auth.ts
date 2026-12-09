@@ -439,25 +439,25 @@ export async function registerAction(
     };
   }
 
-  // Defense-in-depth: guarantee newly registered role & employer profile are saved accurately
+  // Defense-in-depth: guarantee newly registered Business/Employer profile & employer_profiles row are provisioned cleanly
   const createdUserId = res.data?.user?.id || res.data?.id;
-  if (createdUserId && role === "employer") {
+  if (createdUserId && role === "business") {
     await supabaseAdminFetch(`/rest/v1/profiles?id=eq.${createdUserId}`, {
       method: "PATCH",
-      body: { primary_role: "employer" },
+      body: { primary_role: "business" },
     }).catch(() => {});
 
     await supabaseAdminFetch("/rest/v1/user_roles", {
       method: "POST",
       headers: { Prefer: "resolution=ignore-duplicates" },
-      body: { user_id: createdUserId, role: "employer", is_active: true },
+      body: { user_id: createdUserId, role: "business", is_active: true },
     }).catch(() => {});
 
     const cleanSlug = fullName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)/g, "");
-    const employerSlug = `${(cleanSlug.length >= 2 ? cleanSlug : "employer").slice(0, 40)}-${createdUserId.replace(/-/g, "").slice(0, 8)}`;
+    const employerSlug = `${(cleanSlug.length >= 2 ? cleanSlug : "business").slice(0, 40)}-${createdUserId.replace(/-/g, "").slice(0, 8)}`;
 
     await supabaseAdminFetch("/rest/v1/employer_profiles", {
       method: "POST",

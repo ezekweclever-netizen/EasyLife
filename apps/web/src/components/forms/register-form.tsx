@@ -24,9 +24,13 @@ export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
   const [showPassword, setShowPassword] = useState(false);
   const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [isResending, startResendTransition] = useTransition();
+  const normalizedDefaultRole =
+    defaultRole === "employer" || defaultRole === "business_employer"
+      ? "business"
+      : defaultRole;
   const [selectedRole, setSelectedRole] = useState(
-    defaultRole && ROLE_OPTIONS.some((r) => r.value === defaultRole)
-      ? defaultRole
+    normalizedDefaultRole && ROLE_OPTIONS.some((r) => r.value === normalizedDefaultRole)
+      ? normalizedDefaultRole
       : "customer"
   );
 
@@ -117,7 +121,7 @@ export function RegisterForm({ defaultRole }: { defaultRole?: string }) {
         <legend className="block text-base font-semibold text-[#1F2328] dark:text-white mb-2.5">
           Select Your Account Type
         </legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {ROLE_OPTIONS.map((opt) => {
             const isChecked = selectedRole === opt.value;
             return (

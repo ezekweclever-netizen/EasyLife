@@ -311,7 +311,7 @@ export function ProHeader({
     <>
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#181B1F]/95 backdrop-blur-md border-b border-[#E6E0D8] dark:border-[#2E343B]">
         <div className="max-w-5xl mx-auto px-3 sm:px-6">
-          <div className="flex items-center justify-between h-16 gap-2 sm:gap-3">
+          <div className="flex items-center justify-between h-18 sm:h-20 gap-2 sm:gap-3">
             {/* Left: Top-Left Hamburger + Brand + PRO Pill */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
               <button
@@ -329,9 +329,9 @@ export function ProHeader({
 
               <Link
                 href="/pro/dashboard"
-                className="flex items-center gap-1.5 sm:gap-2 shrink-0 max-sm:[&_img]:h-8"
+                className="flex items-center gap-1.5 sm:gap-2 shrink-0"
               >
-                <EasyLifeLogo theme="light" size="sm" />
+                <EasyLifeLogo theme="light" size="md" className="max-sm:[&_img]:h-[50px]" />
                 <span className="px-1.5 sm:px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-[#1F2328] text-[#E8590C] rounded-md whitespace-nowrap">
                   PRO
                 </span>

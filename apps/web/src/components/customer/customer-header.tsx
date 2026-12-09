@@ -426,7 +426,7 @@ export function CustomerHeader({
     <>
       {/* Top Header */}
       <header className="sticky top-0 z-40 border-b border-[#E6E0D8] dark:border-[#2E343B] bg-white/95 dark:bg-[#1F2328]/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 dark:supports-[backdrop-filter]:bg-[#1F2328]/90">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-18 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
           {/* Top-Left Hamburger + Logo + City Selector */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button
@@ -449,9 +449,9 @@ export function CustomerHeader({
             <Link
               href="/dashboard"
               aria-label="EasyLife Customer Home"
-              className="shrink-0 max-sm:[&_img]:h-8"
+              className="shrink-0"
             >
-              <EasyLifeLogo theme="light" size="sm" />
+              <EasyLifeLogo theme="light" size="md" className="max-sm:[&_img]:h-[50px]" />
             </Link>
 
             {/* City Selector Pill */}

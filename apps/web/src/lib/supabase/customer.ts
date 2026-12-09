@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import { storageService } from "@/lib/storage/storage-service";
 import type {
   CatalogueCategoryNode,
   CatalogueSearchResultItem,
@@ -223,8 +224,10 @@ export interface CustomerBookingItem {
     file_name: string;
     file_size_bytes: number;
     mime_type: string;
+    storage_bucket?: string;
     storage_path: string;
     caption: string | null;
+    signed_url?: string | null;
   }>;
   quotations?: Array<{
     id: string;
@@ -1413,6 +1416,25 @@ export async function getCustomerBookingById(
   const review = reviewRes.ok && Array.isArray(reviewRes.data) && reviewRes.data.length > 0 ? reviewRes.data[0] : null;
   const dispute = disputeRes.ok && Array.isArray(disputeRes.data) && disputeRes.data.length > 0 ? disputeRes.data[0] : null;
 
+  const rawAttachments = Array.isArray(row.booking_attachments) ? row.booking_attachments : [];
+  const signedAttachments = await Promise.all(
+    rawAttachments.map(async (att: any) => {
+      const bucket = (att.storage_bucket || "booking-attachments") as
+        | "booking-attachments"
+        | "service-request-media";
+      let signedUrl: string | null = null;
+      if (att.storage_path) {
+        const signed = await storageService.createSignedUrl(bucket, String(att.storage_path), 3600);
+        signedUrl = signed.signedUrl || null;
+      }
+      return {
+        ...att,
+        storage_bucket: bucket,
+        signed_url: signedUrl,
+      };
+    })
+  );
+
   return {
     ...row,
     category: row.service_categories
@@ -1430,7 +1452,7 @@ export async function getCustomerBookingById(
           verification_status: row.professional_profiles.verification_status,
         }
       : null,
-    attachments: Array.isArray(row.booking_attachments) ? row.booking_attachments : [],
+    attachments: signedAttachments,
     quotations: quotesRes.ok && Array.isArray(quotesRes.data) ? quotesRes.data : [],
     appointments: appointmentsRes.ok && Array.isArray(appointmentsRes.data) ? appointmentsRes.data : [],
     status_history: historyRes.ok && Array.isArray(historyRes.data) ? historyRes.data : [],
