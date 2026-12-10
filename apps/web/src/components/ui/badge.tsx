@@ -74,7 +74,7 @@ const BOOKING_STATUS_CONFIG: Record<
   pro_marked_complete: { label: "Awaiting Confirmation", tone: "warning" },
   completed: { label: "Completed", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },
-  disputed: { label: "Disputed", tone: "error" },
+  disputed: { label: "Under Support Review", tone: "warning" },
 };
 
 export function BookingStatusBadge({ status }: { status: BookingStatus }) {

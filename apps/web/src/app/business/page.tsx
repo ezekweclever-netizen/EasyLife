@@ -14,6 +14,7 @@ import {
   type BusinessTabKey,
 } from "@/components/business/business-dashboard-client";
 import { RegisterBusinessClient } from "@/components/business/register-business-client";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -149,6 +150,15 @@ export default async function BusinessDashboardPage({
           bookings={bookings}
           verificationSummary={verificationSummary}
         />
+
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
+          <DirectSupportPanel
+            title="Business & Employer Support"
+            description="Need help with your business profile, job postings, bookings, or payments? Contact EasyLife Customer Support directly."
+            accountType="business_employer"
+            category="business_account_issue"
+          />
+        </div>
       </main>
     </div>
   );

@@ -1,12 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { ProEarningsSummary } from "@/lib/supabase/pro";
 import type {
   ProfessionalBankAccountRecord,
   WithdrawalPolicyConfig,
 } from "@/lib/finance/bank-accounts-service";
+import type {
+  CommissionDeductionItem,
+  ProfessionalCommissionObligationItem,
+} from "@/lib/finance/hybrid-payments-service";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 interface PaystackBankOption {
   name: string;
@@ -19,7 +24,19 @@ interface ProEarningsClientProps {
   earnings: ProEarningsSummary;
   initialBankAccounts: ProfessionalBankAccountRecord[];
   withdrawalPolicy: WithdrawalPolicyConfig;
-  initialTab?: "ledger" | "transactions" | "withdrawals" | "banks";
+  hybridData?: {
+    obligations: ProfessionalCommissionObligationItem[];
+    deductions: CommissionDeductionItem[];
+    walletHybridMetrics: {
+      outstanding_commission_kobo: number;
+      total_commission_deducted_kobo: number;
+      total_top_ups_kobo: number;
+      total_direct_gmv_kobo: number;
+      total_online_earned_kobo: number;
+      total_split_settled_kobo: number;
+    };
+  };
+  initialTab?: "ledger" | "commissions" | "transactions" | "withdrawals" | "banks";
 }
 
 function formatNaira(kobo: number): string {
@@ -34,30 +51,124 @@ export function ProEarningsClient({
   earnings,
   initialBankAccounts,
   withdrawalPolicy,
+  hybridData,
   initialTab = "ledger",
 }: ProEarningsClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"ledger" | "transactions" | "withdrawals" | "banks">(
-    initialTab
-  );
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<
+    "ledger" | "commissions" | "transactions" | "withdrawals" | "banks"
+  >(initialTab);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState<string>("all");
   const [bankAccounts, setBankAccounts] = useState<ProfessionalBankAccountRecord[]>(
     initialBankAccounts
   );
 
+  // Wallet Top-Up state
+  const outstandingKobo =
+    hybridData?.walletHybridMetrics.outstanding_commission_kobo ??
+    earnings.outstanding_commission_kobo ??
+    0;
+  const totalTopUpsKobo =
+    hybridData?.walletHybridMetrics.total_top_ups_kobo ?? earnings.total_top_ups_kobo ?? 0;
+  const totalDirectGmvKobo =
+    hybridData?.walletHybridMetrics.total_direct_gmv_kobo ?? earnings.total_direct_gmv_kobo ?? 0;
+  const totalOnlineEarnedKobo =
+    hybridData?.walletHybridMetrics.total_online_earned_kobo ??
+    earnings.total_online_earned_kobo ??
+    0;
+  const obligations = hybridData?.obligations || [];
+  const deductions = hybridData?.deductions || [];
+
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [topUpAmountNaira, setTopUpAmountNaira] = useState<string>(
+    outstandingKobo > 0 ? String(Math.max(500, Math.ceil(outstandingKobo / 100))) : "5000"
+  );
+  const [topUpBusy, setTopUpBusy] = useState(false);
+  const [verifyingTopUp, setVerifyingTopUp] = useState(false);
+
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  // Bank addition / Paystack NUBAN resolution state
+  // Verify Paystack wallet top-up callback (?reference=... or ?trxref=...)
+  useEffect(() => {
+    const ref = searchParams.get("reference") || searchParams.get("trxref");
+    if (!ref || verifyingTopUp) return;
+    let active = true;
+    setVerifyingTopUp(true);
+    fetch("/api/pro/wallet/top-up", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "verify", reference: ref }),
+    })
+      .then((r) => r.json().then((j) => ({ ok: r.ok && j.ok, json: j })))
+      .then(({ ok, json }) => {
+        if (!active) return;
+        setFeedback({
+          ok,
+          text: ok
+            ? `Wallet top-up verified (${ref}). Any outstanding commissions were automatically settled in FIFO order.`
+            : json.error || "Unable to verify wallet top-up yet.",
+        });
+        if (ok) {
+          router.replace("/pro/earnings?tab=commissions");
+          router.refresh();
+        }
+      })
+      .finally(() => {
+        if (active) setVerifyingTopUp(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [searchParams, verifyingTopUp, router]);
+
+  async function handleStartWalletTopUp(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number(topUpAmountNaira);
+    if (!Number.isFinite(amount) || amount < 500) {
+      setFeedback({ ok: false, text: "Minimum wallet top-up amount is ₦500." });
+      return;
+    }
+    setTopUpBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pro/wallet/top-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "initiate", amountNaira: amount }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok || !json.authorizationUrl) {
+        setFeedback({
+          ok: false,
+          text: json.error || "Unable to launch Paystack wallet top-up checkout right now.",
+        });
+        return;
+      }
+      window.location.href = json.authorizationUrl;
+    } finally {
+      setTopUpBusy(false);
+    }
+  }
+
+  // Bank addition / Paystack NUBAN automatic resolution state
   const [showAddBankModal, setShowAddBankModal] = useState(false);
   const [nigerianBanks, setNigerianBanks] = useState<PaystackBankOption[]>([]);
+  const [paystackMode, setPaystackMode] = useState<"test" | "live" | "missing" | null>(null);
   const [loadingBanks, setLoadingBanks] = useState(false);
   const [bankSearch, setBankSearch] = useState("");
   const [selectedBankCode, setSelectedBankCode] = useState("");
   const [nubanInput, setNubanInput] = useState("");
-  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [resolvedAccount, setResolvedAccount] = useState<{
+    bankCode: string;
+    accountNumber: string;
+    accountName: string;
+  } | null>(null);
+  const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolvingNuban, setResolvingNuban] = useState(false);
+  const [resolveNonce, setResolveNonce] = useState(0);
   const [savingBank, setSavingBank] = useState(false);
 
   // Verified withdrawal modal state
@@ -85,7 +196,9 @@ export function ProEarningsClient({
   }, [bankAccounts, selectedBankAccountId]);
 
   const canWithdraw =
-    withdrawalPolicy.withdrawals_enabled && availableNaira >= minNaira;
+    withdrawalPolicy.withdrawals_enabled &&
+    outstandingKobo === 0 &&
+    availableNaira >= minNaira;
 
   const filteredBanks = useMemo(() => {
     const q = bankSearch.trim().toLowerCase();
@@ -100,11 +213,122 @@ export function ProEarningsClient({
     [nigerianBanks, selectedBankCode]
   );
 
+  const isCurrentNubanVerified = Boolean(
+    resolvedAccount &&
+      resolvedAccount.bankCode === selectedBankCode &&
+      resolvedAccount.accountNumber === nubanInput &&
+      resolvedAccount.accountName.trim().length > 0
+  );
+
+  // Keep selectedBankCode strictly synchronized with bankSearch filter so the visible
+  // dropdown option NEVER diverges from the bank code submitted to Paystack!
+  useEffect(() => {
+    if (!showAddBankModal || loadingBanks) return;
+    const q = bankSearch.trim();
+    if (!q) return;
+    if (filteredBanks.length === 1) {
+      const only = filteredBanks[0]!;
+      if (selectedBankCode !== only.code) {
+        setSelectedBankCode(only.code);
+        setResolvedAccount(null);
+        setResolveError(null);
+      }
+      return;
+    }
+    if (selectedBankCode && !filteredBanks.some((b) => b.code === selectedBankCode)) {
+      setSelectedBankCode("");
+      setResolvedAccount(null);
+      setResolveError(null);
+    }
+  }, [showAddBankModal, loadingBanks, bankSearch, filteredBanks, selectedBankCode]);
+
+  // Automatic server-side Paystack account-name resolution whenever a bank is selected
+  // and a valid 10-digit Nigerian NUBAN account number has been entered (debounced + abort-safe).
+  useEffect(() => {
+    if (!showAddBankModal) return;
+
+    if (!selectedBankCode || nubanInput.length !== 10) {
+      setResolvingNuban(false);
+      setResolveError(null);
+      if (
+        resolvedAccount &&
+        (resolvedAccount.bankCode !== selectedBankCode || resolvedAccount.accountNumber !== nubanInput)
+      ) {
+        setResolvedAccount(null);
+      }
+      return;
+    }
+
+    // Already verified for this exact (bankCode, accountNumber) pair unless user clicked Retry
+    if (
+      resolveNonce === 0 &&
+      resolvedAccount &&
+      resolvedAccount.bankCode === selectedBankCode &&
+      resolvedAccount.accountNumber === nubanInput
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setResolvingNuban(true);
+      setResolveError(null);
+      setFeedback(null);
+      try {
+        const res = await fetch("/api/pro/bank-accounts/resolve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bankCode: selectedBankCode,
+            accountNumber: nubanInput,
+            bypassCache: resolveNonce > 0,
+          }),
+          signal: controller.signal,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (controller.signal.aborted) return;
+
+        if (!res.ok || !json.ok || !json.accountName) {
+          setResolvedAccount(null);
+          setResolveError(
+            json.error ||
+              "Could not retrieve the account holder name. Please verify the bank and 10-digit account number."
+          );
+          return;
+        }
+
+        setResolvedAccount({
+          bankCode: selectedBankCode,
+          accountNumber: nubanInput,
+          accountName: String(json.accountName).trim(),
+        });
+        setResolveError(null);
+        setResolveNonce(0);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setResolvedAccount(null);
+        setResolveError("Network error while verifying bank account. Please retry.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setResolvingNuban(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [showAddBankModal, selectedBankCode, nubanInput, resolveNonce]);
+
   async function openAddBankModal() {
     setFeedback(null);
-    setResolvedName(null);
+    setResolvedAccount(null);
+    setResolveError(null);
+    setResolveNonce(0);
     setNubanInput("");
     setBankSearch("");
+    setSelectedBankCode("");
     setShowAddBankModal(true);
 
     if (nigerianBanks.length === 0) {
@@ -112,46 +336,39 @@ export function ProEarningsClient({
       try {
         const res = await fetch("/api/pro/banks", { cache: "no-store" });
         const json = await res.json();
+        if (json.mode) setPaystackMode(json.mode);
         if (res.ok && Array.isArray(json.banks)) {
           setNigerianBanks(json.banks);
-          if (json.banks[0]?.code) setSelectedBankCode(json.banks[0].code);
         } else {
           setFeedback({ ok: false, text: json.error || "Unable to fetch Nigerian bank list." });
         }
+      } catch {
+        setFeedback({ ok: false, text: "Network error loading Nigerian banks." });
       } finally {
         setLoadingBanks(false);
       }
     }
   }
 
-  async function handleResolveNuban() {
-    setFeedback(null);
-    setResolvedName(null);
+  function handleRetryResolveNuban() {
     if (!selectedBankCode || nubanInput.length !== 10) {
-      setFeedback({ ok: false, text: "Select a bank and enter a 10-digit Nigerian NUBAN account number." });
+      setResolveError("Select a Nigerian bank and enter a 10-digit account number first.");
       return;
     }
-    setResolvingNuban(true);
-    try {
-      const res = await fetch("/api/pro/bank-accounts/resolve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bankCode: selectedBankCode, accountNumber: nubanInput }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.accountName) {
-        setFeedback({ ok: false, text: json.error || "Could not verify bank account with Paystack." });
-        return;
-      }
-      setResolvedName(json.accountName);
-    } finally {
-      setResolvingNuban(false);
-    }
+    setResolvedAccount(null);
+    setResolveError(null);
+    setResolveNonce((n) => n + 1);
   }
 
   async function handleSaveVerifiedBank(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedBankCode || nubanInput.length !== 10) return;
+    if (!isCurrentNubanVerified || !selectedBankCode || nubanInput.length !== 10) {
+      setFeedback({
+        ok: false,
+        text: "Please wait for Paystack to verify the account holder's name before saving.",
+      });
+      return;
+    }
     setSavingBank(true);
     setFeedback(null);
     try {
@@ -182,6 +399,8 @@ export function ProEarningsClient({
         text: `Verified & saved ${json.bankAccount.bank_name} (${json.bankAccount.account_number_masked}) — ${json.bankAccount.account_name}.`,
       });
       router.refresh();
+    } catch {
+      setFeedback({ ok: false, text: "Network error saving verified bank account." });
     } finally {
       setSavingBank(false);
     }
@@ -250,17 +469,56 @@ export function ProEarningsClient({
             Wallet &amp; Earnings
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Track available funds, pending job earnings, verified Nigerian bank accounts, and payouts.
+            Track available funds, verified Nigerian bank accounts, commission deductions, and payouts.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openAddBankModal}
-          className="px-3 py-2 rounded-xl border border-[#E8590C]/40 bg-[#E8590C]/10 text-[#E8590C] text-xs font-bold shrink-0 cursor-pointer hover:bg-[#E8590C]/20 transition"
-        >
-          + Bank Account
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback(null);
+              setShowTopUpModal(true);
+            }}
+            className="px-3 py-2 rounded-xl bg-[#1F2328] dark:bg-white/10 text-white text-xs font-bold cursor-pointer hover:bg-black transition"
+          >
+            + Top Up Wallet
+          </button>
+          <button
+            type="button"
+            onClick={openAddBankModal}
+            className="px-3 py-2 rounded-xl border border-[#E8590C]/40 bg-[#E8590C]/10 text-[#E8590C] text-xs font-bold cursor-pointer hover:bg-[#E8590C]/20 transition"
+          >
+            + Bank Account
+          </button>
+        </div>
       </div>
+
+      {/* Outstanding Direct-Payment Commission Banner */}
+      {outstandingKobo > 0 && (
+        <section className="rounded-2xl border-2 border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              Outstanding Direct-Payment Commission
+            </span>
+            <p className="text-sm font-extrabold text-amber-950 dark:text-amber-100">
+              {formatNaira(outstandingKobo)} due from confirmed direct-payment bookings
+            </p>
+            <p className="text-[11px] text-amber-800/90 dark:text-amber-200/80">
+              Automatically recovered from future online earnings or instantly settled via a wallet top-up.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setTopUpAmountNaira(String(Math.max(500, Math.ceil(outstandingKobo / 100))));
+              setShowTopUpModal(true);
+            }}
+            className="min-h-[42px] px-4 py-2 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            Top Up &amp; Settle
+          </button>
+        </section>
+      )}
 
       {/* Hero Available Balance Card */}
       <section className="rounded-3xl bg-[#1F2328] text-white p-5 sm:p-6 space-y-4 shadow-sm">
@@ -324,9 +582,9 @@ export function ProEarningsClient({
             Pending Earnings
           </span>
           <p className="text-xl sm:text-2xl font-black text-[#E8590C] truncate">
-            {formatNaira(earnings.in_escrow_kobo)}
+            {formatNaira(earnings.pending_earnings_kobo)}
           </p>
-          <span className="text-[11px] text-slate-400 block">Releases on confirmed completion</span>
+          <span className="text-[11px] text-slate-400 block">Pending online settlement</span>
         </div>
 
         <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 space-y-1 shadow-2xs">
@@ -352,6 +610,32 @@ export function ProEarningsClient({
           </p>
           <span className="text-[11px] text-slate-400 block">EasyLife platform fees</span>
         </div>
+
+        <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 space-y-1 shadow-2xs">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
+            Outstanding Commission
+          </span>
+          <p
+            className={`text-xl sm:text-2xl font-black truncate ${
+              outstandingKobo > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
+            }`}
+          >
+            {formatNaira(outstandingKobo)}
+          </p>
+          <span className="text-[11px] text-slate-400 block">
+            Top-ups funded: {formatNaira(totalTopUpsKobo)}
+          </span>
+        </div>
+
+        <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 space-y-1 shadow-2xs">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
+            Online vs Direct Bookings
+          </span>
+          <p className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+            {formatNaira(totalOnlineEarnedKobo)} <span className="text-slate-400 font-normal">/</span> {formatNaira(totalDirectGmvKobo)}
+          </p>
+          <span className="text-[11px] text-slate-400 block">Online net / Direct GMV</span>
+        </div>
       </section>
 
       {feedback && !showWithdrawModal && !showAddBankModal && (
@@ -371,11 +655,12 @@ export function ProEarningsClient({
       <div
         role="tablist"
         aria-label="Wallet Sections"
-        className="grid grid-cols-4 gap-1 p-1 bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B]"
+        className="grid grid-cols-5 gap-1 p-1 bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B]"
       >
         {(
           [
             ["ledger", `Ledger (${earnings.ledger_entries?.length || 0})`],
+            ["commissions", `Commissions (${obligations.length})`],
             ["transactions", `Bookings (${earnings.transactions.length})`],
             ["withdrawals", `Payouts (${earnings.withdrawals.length})`],
             ["banks", `Banks (${bankAccounts.length})`],
@@ -409,7 +694,6 @@ export function ProEarningsClient({
               [
                 ["all", "All Activity"],
                 ["pro_earnings_released", "Earnings Released"],
-                ["pro_earnings_pending", "Pending Credits"],
                 ["commission_earned", "Commissions"],
                 ["withdrawal_reserved", "Withdrawals"],
                 ["pro_earnings_clawback", "Refund Adj."],
@@ -515,16 +799,20 @@ export function ProEarningsClient({
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                       tx.status === "paid_to_wallet"
                         ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                        : tx.status === "in_escrow"
+                        : tx.status === "pending_settlement"
                           ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300"
                           : "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
                     }`}
                   >
                     {tx.status === "paid_to_wallet"
-                      ? "Released"
-                      : tx.status === "in_escrow"
-                        ? "Pending"
-                        : "Awaiting Sign-off"}
+                      ? "Credited"
+                      : tx.status === "paystack_split"
+                        ? "Paystack Split"
+                        : tx.status === "direct_payment"
+                          ? "Direct Payment"
+                          : tx.status === "pending_settlement"
+                            ? "Pending"
+                            : "Processing"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -662,6 +950,14 @@ export function ProEarningsClient({
         </div>
       )}
 
+      {/* Wallet & Bank Withdrawal Direct Customer Support */}
+      <DirectSupportPanel
+        title="Wallet or Withdrawal Issue?"
+        description="Need help with a bank account, payout, wallet top-up, or commission deduction? Contact EasyLife Customer Support directly."
+        accountType="professional"
+        category="bank_withdrawal_issue"
+      />
+
       {/* MODAL 1: ADD & VERIFY NIGERIAN BANK ACCOUNT (PAYSTACK /bank & /bank/resolve) */}
       {showAddBankModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs">
@@ -697,80 +993,161 @@ export function ProEarningsClient({
               </div>
             )}
 
-            <form onSubmit={handleSaveVerifiedBank} className="space-y-3.5">
+            <form onSubmit={handleSaveVerifiedBank} className="space-y-4">
+              {paystackMode === "test" && (
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200">
+                  <strong>Paystack Test Mode Active:</strong> You can test automatic verification immediately using{" "}
+                  <strong>Test Bank (001)</strong> and account number <code className="font-mono font-bold">0001234567</code>.
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Search Nigerian Bank
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="pro-bank-select" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Bank Name
+                  </label>
+                  {nigerianBanks.length > 0 && (
+                    <span className="text-[11px] text-slate-400">
+                      {bankSearch.trim()
+                        ? `${filteredBanks.length} match${filteredBanks.length === 1 ? "" : "es"}`
+                        : `${nigerianBanks.length} banks`}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="search"
                   value={bankSearch}
                   onChange={(e) => setBankSearch(e.target.value)}
-                  placeholder="Type bank name (e.g. GTBank, Access, Kuda, OPay)..."
+                  placeholder="Filter banks (e.g. GTBank, Access, OPay, Kuda, Zenith)..."
+                  aria-label="Filter Nigerian banks"
                   className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#14171A] text-xs mb-2"
                 />
                 <select
+                  id="pro-bank-select"
                   required
                   disabled={loadingBanks}
                   value={selectedBankCode}
                   onChange={(e) => {
                     setSelectedBankCode(e.target.value);
-                    setResolvedName(null);
+                    setResolvedAccount(null);
+                    setResolveError(null);
+                    setResolveNonce(0);
                   }}
                   className="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#14171A] text-sm"
                 >
                   {loadingBanks ? (
                     <option value="">Loading Nigerian banks from Paystack...</option>
+                  ) : filteredBanks.length === 0 ? (
+                    <option value="">No banks match &ldquo;{bankSearch}&rdquo;</option>
                   ) : (
-                    filteredBanks.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.name}
-                      </option>
-                    ))
+                    <>
+                      <option value="">-- Select Bank --</option>
+                      {filteredBanks.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </>
                   )}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  10-Digit NUBAN Account Number
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    minLength={10}
-                    maxLength={10}
-                    value={nubanInput}
-                    onChange={(e) => {
-                      setNubanInput(e.target.value.replace(/\D/g, "").slice(0, 10));
-                      setResolvedName(null);
-                    }}
-                    placeholder="0123456789"
-                    className="flex-1 h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#14171A] text-sm font-mono"
-                  />
-                  <button
-                    type="button"
-                    disabled={resolvingNuban || nubanInput.length !== 10 || !selectedBankCode}
-                    onClick={handleResolveNuban}
-                    className="px-3.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="pro-bank-nuban" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Account Number (10-Digit NUBAN)
+                  </label>
+                  <span
+                    className={`text-[11px] font-mono font-bold ${
+                      nubanInput.length === 10
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-slate-400"
+                    }`}
                   >
-                    {resolvingNuban ? "Checking..." : "Verify"}
-                  </button>
+                    {nubanInput.length}/10 digits
+                  </span>
                 </div>
+                <input
+                  id="pro-bank-nuban"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  required
+                  minLength={10}
+                  maxLength={10}
+                  value={nubanInput}
+                  onChange={(e) => {
+                    const nextDigits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    setNubanInput(nextDigits);
+                    setResolvedAccount(null);
+                    setResolveError(null);
+                    setResolveNonce(0);
+                  }}
+                  placeholder="Enter 10-digit account number"
+                  className="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#14171A] text-sm font-mono tracking-wider"
+                />
               </div>
 
-              {resolvedName && (
-                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 text-xs">
-                  <div className="text-emerald-700 dark:text-emerald-300 font-bold">
-                    ✓ Account Holder Verified by Paystack
+              {/* Automatic Account Name Resolution Display */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  Account Name
+                </label>
+
+                {resolvingNuban ? (
+                  <div
+                    role="status"
+                    className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 p-3 flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300"
+                  >
+                    <span className="inline-block w-4 h-4 rounded-full border-2 border-[#E8590C] border-t-transparent animate-spin shrink-0" />
+                    <span className="font-semibold">
+                      Automatically verifying account holder name with Paystack...
+                    </span>
                   </div>
-                  <div className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
-                    {resolvedName}
+                ) : isCurrentNubanVerified && resolvedAccount ? (
+                  <div
+                    role="status"
+                    className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 p-3 text-xs space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                        ✓ Account Name Verified
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200">
+                        Paystack NUBAN
+                      </span>
+                    </div>
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white pt-0.5">
+                      {resolvedAccount.accountName}
+                    </div>
+                    {selectedBankMeta && (
+                      <div className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+                        {selectedBankMeta.name} • {nubanInput}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                ) : resolveError ? (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 p-3 text-xs text-red-800 dark:text-red-200 space-y-2"
+                  >
+                    <p className="font-semibold leading-relaxed">{resolveError}</p>
+                    <button
+                      type="button"
+                      onClick={handleRetryResolveNuban}
+                      className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Retry Account Verification
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 p-3 text-xs text-slate-500 dark:text-slate-400">
+                    {!selectedBankCode
+                      ? "Select your bank and enter your 10-digit account number — the account holder's name will appear here automatically."
+                      : "Enter all 10 digits of your account number to automatically retrieve the registered account holder's name."}
+                  </div>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <button
@@ -782,10 +1159,10 @@ export function ProEarningsClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={savingBank || nubanInput.length !== 10 || !selectedBankCode}
-                  className="min-h-[44px] rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+                  disabled={savingBank || resolvingNuban || !isCurrentNubanVerified}
+                  className="min-h-[44px] rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {savingBank ? "Verifying & Saving..." : "Save Bank Account"}
+                  {savingBank ? "Saving Verified Account..." : "Confirm & Save Account"}
                 </button>
               </div>
             </form>
@@ -905,6 +1282,171 @@ export function ProEarningsClient({
                   className="min-h-[44px] rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
                 >
                   {isPending ? "Reserving Funds..." : "Request Payout"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Commissions Tab: Direct-Payment Obligations & Automatic Deductions */}
+      {activeTab === "commissions" && (
+        <section className="space-y-4">
+          <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                Direct-Payment Commission Obligations
+              </h2>
+              <span className="text-[11px] font-bold text-slate-500">
+                FIFO Auto-Recovery
+              </span>
+            </div>
+
+            {obligations.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                No direct-payment commission obligations recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {obligations.map((ob) => (
+                  <div key={ob.id} className="py-3 flex items-start justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                          {ob.obligation_code}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {ob.direct_payment_method.replace(/_/g, " ")}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            ob.status === "collected"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : ob.status === "partially_collected"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              : "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300"
+                          }`}
+                        >
+                          {ob.status.replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                        {ob.booking?.title || ob.booking?.reference_code || "Direct-Payment Booking"} — Gross {formatNaira(ob.booking_gross_kobo)} ({(ob.commission_bps / 100).toFixed(1)}%)
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-extrabold text-slate-900 dark:text-white">
+                        Due: {formatNaira(ob.commission_due_kobo)}
+                      </p>
+                      <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                        Paid: {formatNaira(ob.commission_paid_kobo)}
+                      </p>
+                      {ob.commission_outstanding_kobo > 0 && (
+                        <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                          Bal: {formatNaira(ob.commission_outstanding_kobo)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-4 sm:p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              Automatic Wallet Deduction History
+            </h2>
+            {deductions.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
+                No automatic commission deductions recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {deductions.map((ded) => (
+                  <div key={ded.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-800 dark:text-slate-100">
+                        {ded.deduction_code} • {ded.source_type.replace(/_/g, " ")}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {new Date(ded.created_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })} • Remaining obligation: {formatNaira(ded.remaining_obligation_after_kobo)}
+                      </p>
+                    </div>
+                    <span className="font-extrabold text-[#E8590C] shrink-0">
+                      -{formatNaira(ded.amount_kobo)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Wallet Top-Up Modal (Paystack) */}
+      {showTopUpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1F2328] rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200 dark:border-[#2E343B]">
+            <div>
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                Top Up Professional Wallet
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Fund your EasyLife wallet securely via Paystack. Top-ups automatically clear your oldest outstanding commissions first (FIFO); any surplus stays available in your wallet.
+              </p>
+            </div>
+
+            {outstandingKobo > 0 && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs">
+                <span className="font-bold text-amber-900 dark:text-amber-200 block">
+                  Current Outstanding Commission: {formatNaira(outstandingKobo)}
+                </span>
+              </div>
+            )}
+
+            <form onSubmit={handleStartWalletTopUp} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  Top-Up Amount (₦ NGN)
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={500}
+                  max={5000000}
+                  step={100}
+                  value={topUpAmountNaira}
+                  onChange={(e) => setTopUpAmountNaira(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#14171A] text-sm font-bold"
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[2000, 5000, 10000, 25000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setTopUpAmountNaira(String(preset))}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:border-[#E8590C] cursor-pointer"
+                    >
+                      ₦{preset.toLocaleString("en-NG")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTopUpModal(false)}
+                  className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={topUpBusy}
+                  className="min-h-[44px] rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {topUpBusy ? "Launching Paystack..." : "Pay via Paystack"}
                 </button>
               </div>
             </form>

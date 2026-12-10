@@ -105,7 +105,6 @@ export default async function AdminAnalyticsPage({
         metrics={data?.metrics || EMPTY_METRICS}
         categoriesCount={data?.categoriesCount || 0}
         bookingsSample={(data?.bookingsSample as Array<{ status: string; city: string; agreed_amount_kobo: number }>) || []}
-        disputesSample={(data?.disputesSample as Array<{ status: string; category: string }>) || []}
         demandAnalytics={data?.demandAnalytics || null}
         activeDays={parsedDays}
       />

@@ -46,8 +46,6 @@ export default async function AdminBookingsPage({ searchParams }: AdminBookingsP
       case "confirmed":
       case "scheduled":
         return "bg-blue-100 text-blue-800 border-blue-200";
-      case "disputed":
-        return "bg-rose-100 text-rose-800 border-rose-200 animate-pulse";
       case "cancelled":
         return "bg-slate-100 text-slate-700 border-slate-200";
       default:
@@ -76,10 +74,10 @@ export default async function AdminBookingsPage({ searchParams }: AdminBookingsP
         </div>
 
         <Link
-          href="/admin/disputes"
-          className="text-xs font-semibold text-purple-700 hover:text-purple-800 hover:underline self-start sm:self-auto"
+          href="/admin/support"
+          className="text-xs font-semibold text-[#E8590C] hover:underline self-start sm:self-auto"
         >
-          Check Active Disputes →
+          View Customer Support Enquiries →
         </Link>
       </div>
 
@@ -88,7 +86,6 @@ export default async function AdminBookingsPage({ searchParams }: AdminBookingsP
           { id: "all", label: "All Orders" },
           { id: "active", label: "Active Pipeline" },
           { id: "completed", label: "Completed" },
-          { id: "disputed", label: "Disputed" },
           { id: "cancelled", label: "Cancelled" },
         ].map((tab) => {
           const isActive = status === tab.id;

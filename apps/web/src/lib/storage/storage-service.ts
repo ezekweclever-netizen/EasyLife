@@ -4,7 +4,7 @@
  * Strict compliance:
  * - Public vs Private access separation
  *   - Public: 'avatars', 'portfolio-media'
- *   - Private: 'booking-attachments', 'verification-documents', 'maintenance-invoices', 'dispute-evidence'
+ *   - Private: 'booking-attachments', 'verification-documents', 'maintenance-invoices', 'service-request-media'
  * - Server-side signed URLs for private asset access
  * - Input validation against file types and size quotas
  */

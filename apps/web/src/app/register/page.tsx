@@ -30,7 +30,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
               Join the EasyLife Network
             </h1>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto">
-              Everyday repairs and maintenance, backed by strict verification and escrow payment protection in Nigeria.
+              Everyday repairs and maintenance, backed by strict verification, flexible payments, and direct local support in Nigeria.
             </p>
           </div>
 

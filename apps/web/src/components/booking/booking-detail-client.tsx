@@ -7,8 +7,9 @@ import type { CustomerBookingItem } from "@/lib/supabase/customer";
 import { QuotationComparison } from "./quotation-comparison";
 import { JobCompletionCard } from "./job-completion-card";
 import { ReviewModal } from "./review-modal";
-import { DisputeModal } from "./dispute-modal";
 import { BookingAttachmentsGallery } from "./booking-attachments-gallery";
+import { BookingPaymentOptionsCard } from "./booking-payment-options-card";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 import {
   acceptQuotationAction,
   confirmAppointmentAction,
@@ -41,22 +42,19 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  // Review & Dispute modal states
+  // Review modal state
   const [showReviewModal, setShowReviewModal] = useState(false);
-  const [showDisputeModal, setShowDisputeModal] = useState(false);
 
   // Notification / Feedback banner
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const isCancelled = booking.status === "cancelled";
-  const isDisputed = booking.status === "disputed";
   const canCancel = ["draft", "submitted", "open", "pending_pro_response", "quoted", "accepted", "confirmed"].includes(
     booking.status
   );
 
   const getStepStatus = (stepKey: string) => {
     if (isCancelled) return "cancelled";
-    if (isDisputed) return "disputed";
 
     const progression = [
       "draft",
@@ -152,8 +150,6 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
                   ? "bg-cyan-100 text-cyan-800"
                   : booking.status === "cancelled"
                   ? "bg-red-100 text-red-800 dark:text-red-300"
-                  : booking.status === "disputed"
-                  ? "bg-purple-100 text-purple-800"
                   : "bg-amber-100 text-amber-800 dark:text-amber-300"
               }`}
             >
@@ -172,40 +168,8 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
               Cancel Request
             </button>
           )}
-          {!isCancelled && !isDisputed && ["in_progress", "pro_marked_complete", "scheduled", "confirmed"].includes(booking.status) && (
-            <button
-              type="button"
-              onClick={() => setShowDisputeModal(true)}
-              className="px-3 py-2 rounded-xl text-xs font-semibold border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:bg-amber-950/60 transition shadow-xs self-start sm:self-auto"
-            >
-              Report Problem
-            </button>
-          )}
         </div>
       </div>
-
-      {/* Formal Dispute Notice Banner */}
-      {isDisputed && (
-        <section className="bg-purple-50 rounded-3xl border-2 border-purple-300 p-6 sm:p-8 shadow-xs space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-600 animate-pulse" />
-            <span className="text-xs font-black text-purple-900 uppercase tracking-wider">
-              Dispute Under Administrative Arbitration
-            </span>
-          </div>
-          <h3 className="text-lg font-black text-purple-950">
-            Dispute Case Active: #{booking.active_dispute?.reference_code || "Arbitration Pending"}
-          </h3>
-          <p className="text-xs text-purple-900 leading-relaxed">
-            This booking is currently subject to formal arbitration. Automatic completion and escrow payout have been strictly halted. An EasyLife administrator is examining evidence from both parties to document a binding resolution.
-          </p>
-          {booking.active_dispute?.resolution_summary && (
-            <div className="p-3 bg-white dark:bg-[#1F2328]/80 rounded-xl border border-purple-200 text-xs text-purple-900">
-              <strong>Resolution Summary:</strong> {booking.active_dispute.resolution_summary}
-            </div>
-          )}
-        </section>
-      )}
 
       {/* Status Progress Timeline */}
       <section className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] p-6 sm:p-8 shadow-xs space-y-6">
@@ -258,8 +222,23 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
         reworkNotes={booking.rework_notes}
         reworkCount={booking.rework_count}
         hasReview={Boolean(booking.review)}
-        onOpenDispute={() => setShowDisputeModal(true)}
         onOpenReview={() => setShowReviewModal(true)}
+      />
+
+      {/* Hybrid Payment Method Selection & Confirmation (Online Paystack vs Direct Payment) */}
+      <BookingPaymentOptionsCard
+        booking={booking}
+        onUpdated={() => router.refresh()}
+      />
+
+      {/* Direct Customer Support (WhatsApp & Contact Form) */}
+      <DirectSupportPanel
+        title="Need Help With This Booking?"
+        description="Have a question or issue with this booking, service, or payment? Contact EasyLife Customer Support directly."
+        accountType="customer"
+        category="booking_issue"
+        bookingReference={booking.reference_code}
+        transactionReference={booking.payment_reference}
       />
 
       {/* Verified Customer Review (if published) */}
@@ -286,7 +265,7 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
             <h4 className="text-sm font-bold text-slate-900 dark:text-white">{booking.review.title}</h4>
           )}
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
-            "{booking.review.comment}"
+            &ldquo;{booking.review.comment}&rdquo;
           </p>
 
           {booking.review.photos && booking.review.photos.length > 0 && (
@@ -307,7 +286,7 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
           {booking.review.professional_response && (
             <div className="p-4 bg-teal-50 dark:bg-teal-950/60/70 rounded-2xl border border-teal-200 dark:border-teal-800 text-xs space-y-1 mt-3">
               <span className="font-bold text-teal-950 block">Response from {booking.assigned_pro?.business_name || "Specialist"}:</span>
-              <p className="text-teal-900 italic">"{booking.review.professional_response}"</p>
+              <p className="text-teal-900 italic">&ldquo;{booking.review.professional_response}&rdquo;</p>
               {booking.review.responded_at && (
                 <span className="text-[10px] text-teal-700 dark:text-teal-400 font-mono block pt-1">
                   Responded on {new Date(booking.review.responded_at).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" })}
@@ -338,7 +317,7 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
             {booking.agreed_amount_kobo && (
               <div className="text-right sm:border-l sm:border-teal-200 dark:border-teal-800 sm:pl-6 space-y-2">
                 <div>
-                  <span className="text-[11px] text-teal-700 dark:text-teal-400 block font-medium">Agreed Escrow Value</span>
+                  <span className="text-[11px] text-teal-700 dark:text-teal-400 block font-medium">Agreed Service Amount</span>
                   <span className="text-xl font-extrabold text-[#E8590C]">
                     ₦{(booking.agreed_amount_kobo / 100).toLocaleString("en-NG")}
                   </span>
@@ -473,7 +452,7 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
               • Once an appointment is confirmed, cancellations within 2 hours of the scheduled time may be subject to a technician diagnosis callout fee.
             </p>
             <p className="text-[11px] leading-relaxed">
-              • In-progress jobs cannot be cancelled directly; please open a dispute if issues arise.
+              • In-progress jobs cannot be cancelled directly; please contact EasyLife Customer Support via WhatsApp or our Contact Form if issues arise.
             </p>
           </div>
         </div>
@@ -543,24 +522,6 @@ export function BookingDetailClient({ booking, customerEmail }: BookingDetailCli
             setFeedback({
               type: "success",
               text: "Thank you! Your verified review has been submitted.",
-            });
-            router.refresh();
-          }}
-        />
-      )}
-
-      {/* Formal Dispute Modal */}
-      {showDisputeModal && (
-        <DisputeModal
-          bookingId={booking.id}
-          referenceCode={booking.reference_code}
-          agreedAmountNaira={booking.agreed_amount_kobo ? booking.agreed_amount_kobo / 100 : 0}
-          proName={booking.assigned_pro?.business_name || "Specialist"}
-          onClose={() => setShowDisputeModal(false)}
-          onSuccess={() => {
-            setFeedback({
-              type: "success",
-              text: "Formal dispute filed. An administrator will investigate your case.",
             });
             router.refresh();
           }}

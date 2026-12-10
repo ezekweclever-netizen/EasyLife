@@ -28,7 +28,7 @@ export default async function AdminRiskFlagsPage() {
             Risk Flags &amp; Activity Review
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Rules-based anomaly detection for duplicate accounts, abnormal velocity, repeated disputes, and circular reviews. Flags trigger administrative oversight and require documented human review.
+            Rules-based anomaly detection for duplicate accounts, abnormal velocity, repeated cancellations, and circular reviews. Flags trigger administrative oversight and require documented human review.
           </p>
         </div>
 

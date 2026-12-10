@@ -12,7 +12,6 @@ interface AdminAnalyticsClientProps {
   metrics: AdminDashboardMetrics;
   categoriesCount: number;
   bookingsSample: Array<{ status: string; city: string; agreed_amount_kobo: number }>;
-  disputesSample: Array<{ status: string; category: string }>;
   demandAnalytics: AdminDemandAnalytics | null;
   activeDays: number;
 }
@@ -54,7 +53,6 @@ export function AdminAnalyticsClient({
   metrics,
   categoriesCount,
   bookingsSample,
-  disputesSample,
   demandAnalytics,
   activeDays,
 }: AdminAnalyticsClientProps) {
@@ -91,13 +89,6 @@ export function AdminAnalyticsClient({
   const statusCounts: Record<string, number> = {};
   bookingsSample.forEach((b) => {
     statusCounts[b.status] = (statusCounts[b.status] || 0) + 1;
-  });
-
-  // Group disputes by category
-  const disputeCounts: Record<string, number> = {};
-  disputesSample.forEach((d) => {
-    const cat = d.category ? d.category.replace(/_/g, " ") : "Other";
-    disputeCounts[cat] = (disputeCounts[cat] || 0) + 1;
   });
 
   const avgOrderValueNaira =
@@ -1120,8 +1111,8 @@ export function AdminAnalyticsClient({
                         className={`h-full rounded-full transition-all duration-500 ${
                           status === "completed"
                             ? "bg-emerald-500"
-                            : status === "disputed"
-                            ? "bg-rose-500"
+                            : status === "cancelled"
+                            ? "bg-slate-400"
                             : "bg-blue-500"
                         }`}
                         style={{ width: `${pct}%` }}
@@ -1134,43 +1125,22 @@ export function AdminAnalyticsClient({
           </div>
         </div>
 
-        {/* Dispute Categories Breakdown */}
+        {/* Direct Customer Support Card */}
         <div className="bg-white dark:bg-[#1F2328] rounded-3xl p-6 border border-slate-200 dark:border-[#2E343B]/80 shadow-xs space-y-4">
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-              Dispute Category Patterns
+              Direct Customer Support Desk
             </h3>
             <p className="text-2xs text-slate-500 dark:text-slate-400">
-              Reported quality &amp; billing complaints
+              All customer, professional, and business issues are handled directly via WhatsApp Support and website contact enquiries.
             </p>
           </div>
-
-          <div className="space-y-3 pt-2">
-            {Object.keys(disputeCounts).length === 0 ? (
-              <div className="text-xs text-slate-400 py-6 text-center">
-                No customer disputes recorded. Quality integrity optimal.
-              </div>
-            ) : (
-              Object.entries(disputeCounts).map(([cat, count]) => {
-                const total = disputesSample.length || 1;
-                const pct = Math.round((count / total) * 100);
-                return (
-                  <div key={cat} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-bold text-slate-800 dark:text-slate-100 capitalize">{cat}</span>
-                      <span className="text-slate-500 dark:text-slate-400 font-mono">{count} cases ({pct}%)</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-purple-500 rounded-full transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+          <Link
+            href="/admin/support"
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#E8590C] text-white text-xs font-bold"
+          >
+            Open Customer Support Enquiries →
+          </Link>
         </div>
       </div>
     </div>

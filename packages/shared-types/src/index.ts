@@ -221,36 +221,6 @@ export type AppointmentStatus =
   | "pro_marked_complete"
   | "disputed";
 
-export type DisputeStatus =
-  | "open"
-  | "under_review"
-  | "awaiting_information"
-  | "resolved"
-  | "rejected"
-  | "closed"
-  | "resolved_for_customer"
-  | "resolved_for_professional";
-
-export type DisputeCategory =
-  | "incomplete_work"
-  | "poor_workmanship"
-  | "quality_issue"
-  | "unapproved_charges"
-  | "pricing_disagreement"
-  | "missed_appointment"
-  | "no_show"
-  | "property_damage"
-  | "safety_concern"
-  | "other";
-
-export type DisputeResolutionType =
-  | "full_refund"
-  | "partial_refund"
-  | "release_to_professional"
-  | "rework_required"
-  | "rejected_unfounded"
-  | "mutual_agreement";
-
 export type ReviewModerationStatus = "approved" | "pending" | "flagged" | "rejected";
 
 export type AssetCategory =
@@ -364,10 +334,8 @@ export type StorageBucketId =
   | "verification-documents"
   | "service-request-media"
   | "message-attachments"
-  | "maintenance-and-disputes"
   | "booking-attachments"
   | "maintenance-invoices"
-  | "dispute-evidence"
   | "applicant-cvs";
 
 export type NotificationChannel = "in_app" | "email" | "push" | "sms" | "whatsapp";
@@ -393,7 +361,6 @@ export type NotificationEvent =
   | "new_message"
   | "job_completion_request"
   | "customer_review"
-  | "dispute_update"
   | "verification_status_change";
 
 export type ApiErrorCode =
@@ -493,13 +460,13 @@ export const EASYLIFE_EXPERIENCES: readonly ExperiencePortalInfo[] = [
     role: "admin",
     title: "Administrator Dashboard",
     subtitle:
-      "Platform governance, professional verification, category & dispute arbitration",
+      "Platform governance, professional verification, service catalogue & customer support",
     routePrefix: "/admin",
     capabilities: [
       "Professional verification document review & approval",
       "Customer, professional & business account oversight",
       "Service category & location management",
-      "Dispute investigation & resolution workflow",
+      "Customer support enquiry desk & financial oversight",
     ],
   },
 ] as const;
@@ -944,7 +911,6 @@ export interface MarketplacePlatformSettings {
   require_service_approval: boolean;
   show_paused_services_in_catalogue: boolean;
   default_quotation_expiry_hours: number;
-  dispute_auto_escalate_hours: number;
   maintenance_mode_enabled: boolean;
   maintenance_mode_message: string;
 }

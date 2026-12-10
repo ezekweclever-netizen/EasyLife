@@ -9,6 +9,7 @@ import {
   updateProJobStatusAction,
 } from "@/app/actions/pro";
 import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 interface ProBookingsManagerProps {
   upcomingBookings: ProJobRequestItem[];
@@ -85,6 +86,32 @@ export function ProBookingsManager({
       }
     } catch {
       setFeedback({ ok: false, text: "Network error. Please try again." });
+    } finally {
+      setBusyId(null);
+      setIsPending(false);
+    }
+  };
+
+  const handleConfirmDirectReceipt = async (booking: ProJobRequestItem) => {
+    setFeedback(null);
+    setBusyId(booking.id);
+    setIsPending(true);
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/direct-payment/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          directPaymentMethod: booking.direct_payment_method || "cash",
+        }),
+      });
+      const json = await res.json();
+      setFeedback({
+        ok: res.ok && json.ok,
+        text: json.message || json.error || "Direct payment receipt confirmation saved.",
+      });
+      if (res.ok && json.ok) router.refresh();
+    } catch {
+      setFeedback({ ok: false, text: "Network error confirming direct payment." });
     } finally {
       setBusyId(null);
       setIsPending(false);
@@ -268,6 +295,37 @@ export function ProBookingsManager({
                         : `${booking.preferred_date}${booking.preferred_time_slot ? ` (${booking.preferred_time_slot})` : ""}`}
                     </p>
                   )}
+
+                  {/* Hybrid Payment Mode & Confirmation Status */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        booking.payment_mode === "direct_payment"
+                          ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                      }`}
+                    >
+                      {booking.payment_mode === "direct_payment"
+                        ? `Direct (${(booking.direct_payment_method || "cash").replace(/_/g, " ")})`
+                        : booking.online_split_applied
+                        ? "Online Paystack (Split)"
+                        : "Online (Paystack)"}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        booking.payment_status === "paid"
+                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {booking.payment_status === "paid" ? "Paid ✓" : "Unpaid"}
+                    </span>
+                    {booking.payment_mode === "direct_payment" && booking.commission_collection_status && booking.commission_collection_status !== "none" && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300">
+                        Commission: {booking.commission_collection_status.replace(/_/g, " ")}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Action Row */}
@@ -304,6 +362,19 @@ export function ProBookingsManager({
                     </button>
                   )}
 
+                  {booking.payment_mode === "direct_payment" &&
+                    !booking.pro_payment_confirmed_at &&
+                    !["cancelled", "pending_pro_response"].includes(booking.status) && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleConfirmDirectReceipt(booking)}
+                        className="flex-1 min-w-[170px] min-h-[44px] rounded-xl bg-[#1F2328] hover:bg-black dark:bg-amber-600 dark:hover:bg-amber-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {isBusy ? "Confirming..." : "Confirm Direct Payment Received"}
+                      </button>
+                    )}
+
                   {canComplete && (
                     <button
                       type="button"
@@ -337,6 +408,13 @@ export function ProBookingsManager({
           })}
         </div>
       )}
+
+      <DirectSupportPanel
+        title="Need Help With a Booking?"
+        description="Contact EasyLife Customer Support directly on WhatsApp or via our support form for assistance with any booking."
+        accountType="professional"
+        category="booking_issue"
+      />
 
       {/* Mobile-Fitted Completion Modal */}
       {completingJob && (

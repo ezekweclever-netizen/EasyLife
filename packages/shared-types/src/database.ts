@@ -11,9 +11,6 @@ import type {
   ContentModerationStatus,
   DirectoryReportReason,
   DirectoryReportStatus,
-  DisputeCategory,
-  DisputeResolutionType,
-  DisputeStatus,
   FaultSeverityLevel,
   HealthcareFacilityType,
   InvitationStatus,
@@ -776,7 +773,6 @@ export interface RefundRow {
   reference: string;
   payment_id: string;
   booking_id: string;
-  dispute_id: string | null;
   amount_kobo: number;
   currency_code: string;
   reason: string;
@@ -821,49 +817,6 @@ export interface ReviewHistoryRow {
   photos: string[];
   changed_by: string;
   change_reason: string | null;
-  created_at: string;
-}
-
-export interface DisputeRow {
-  id: string;
-  reference_code: string;
-  booking_id: string;
-  opened_by_user_id: string;
-  against_user_id: string;
-  category: DisputeCategory;
-  description: string;
-  disputed_amount_kobo: number;
-  currency_code: string;
-  status: DisputeStatus;
-  assigned_admin_id: string | null;
-  internal_notes: string | null;
-  resolution_type: DisputeResolutionType | null;
-  resolution_summary: string | null;
-  refund_amount_kobo: number;
-  resolved_by: string | null;
-  resolved_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface DisputeInternalNoteRow {
-  id: string;
-  dispute_id: string;
-  admin_user_id: string;
-  note: string;
-  created_at: string;
-}
-
-export interface DisputeEvidenceRow {
-  id: string;
-  dispute_id: string;
-  submitted_by_user_id: string;
-  storage_bucket: "maintenance-and-disputes";
-  storage_path: string;
-  file_name: string;
-  mime_type: string;
-  file_size_bytes: number;
-  description: string | null;
   created_at: string;
 }
 

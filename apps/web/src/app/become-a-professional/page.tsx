@@ -30,9 +30,9 @@ export default function BecomeAProfessionalPage() {
     },
     {
       icon: "lock" as const,
-      title: "Guaranteed Escrow Payouts",
+      title: "Fast, Transparent Payouts",
       description:
-        "Customer funds are locked in escrow before you begin work. No more unpaid balances, excuses, or delayed payments.",
+        "Accept verified online Paystack payments or direct payments from customers with transparent commission tracking in your EasyLife Wallet.",
     },
     {
       icon: "file-text" as const,
@@ -42,9 +42,9 @@ export default function BecomeAProfessionalPage() {
     },
     {
       icon: "shield" as const,
-      title: "Fair Mediation & Support",
+      title: "Direct Customer Support",
       description:
-        "Our local operations desk protects good technicians. If a client is unreasonable, our dispute team reviews photographic evidence.",
+        "Our local operations desk is available via WhatsApp and our website contact form whenever you need assistance with a booking or payment.",
     },
   ];
 
@@ -80,12 +80,12 @@ export default function BecomeAProfessionalPage() {
     {
       question: "How do I get paid after completing a job?",
       answer:
-        "When the customer inspects and signs off on the completed work, the escrowed funds are automatically released to your EasyLife wallet and transferred directly to your registered Nigerian bank account.",
+        "Online Paystack payments settle smoothly with transparent commission accounting, and you can withdraw available earnings directly to your verified Nigerian bank account anytime.",
     },
     {
-      question: "What if the customer refuses to sign off after I did good work?",
+      question: "What if I need assistance with a booking or customer?",
       answer:
-        "EasyLife protects professionals. You can submit completion photos, job logs, and material receipts through the app to raise a dispute. Our local ground operations team will review the evidence and mediate a fair resolution.",
+        "Reach EasyLife Customer Support directly through our official WhatsApp channel or the website Contact Form with your booking reference and supporting photos, and our support team will assist you directly.",
     },
     {
       question: "What documents do I need to get verified?",
@@ -104,7 +104,7 @@ export default function BecomeAProfessionalPage() {
       <PageHero
         eyebrow="For Skilled Technicians &amp; Trade Specialists"
         title="Earn More, Work Smarter, and Get Paid on Time"
-        description="EasyLife provides certified Nigerian technicians with genuine customer requests, structured digital quoting, and escrow payment protection in Port Harcourt, Lagos, and Abuja."
+        description="EasyLife provides certified Nigerian technicians with genuine customer requests, structured digital quoting, and fast online or direct payment support in Port Harcourt, Lagos, and Abuja."
       >
         <div className="flex flex-wrap gap-4">
           <ButtonLink href="/pro/register" size="lg">
@@ -211,7 +211,7 @@ export default function BecomeAProfessionalPage() {
       <CtaBanner
         id="pro-cta"
         title="Ready to Grow Your Trade Business?"
-        description="Join thousands of skilled Nigerian technicians building sustainable businesses with guaranteed escrow payments."
+        description="Join thousands of skilled Nigerian technicians building sustainable businesses with transparent bookings and flexible payouts."
         primary={{ label: "Apply Now as a Professional", href: "/pro/register" }}
         secondary={{ label: "Contact Professional Desk", href: "/contact?topic=professional_onboarding" }}
       />

@@ -171,7 +171,7 @@ export function RiskFlagsClient({ initialData, initialSummary }: RiskFlagsClient
             🔍 On-Demand Profile Risk Audit
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Scan any user ID for duplicate accounts, rapid cancellations, or dispute frequency.
+            Scan any user ID for duplicate accounts, rapid cancellations, or anomalous activity.
           </p>
         </div>
 

@@ -501,7 +501,7 @@ export function QuotationComparison({
                 Accept {selectedQuoteForAccept.professional_profiles?.business_name || "Specialist"}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Review appointment time and escrow commitment for{" "}
+                Review appointment time and service commitment for{" "}
                 <span className="font-mono font-semibold">{selectedQuoteForAccept.reference_code}</span>.
               </p>
             </div>
@@ -515,7 +515,7 @@ export function QuotationComparison({
             <form onSubmit={handleAcceptSubmit} className="space-y-4">
               <div className="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 space-y-2">
                 <div className="flex justify-between text-xs text-teal-900">
-                  <span>Agreed Escrow Amount:</span>
+                  <span>Agreed Service Amount:</span>
                   <span className="font-bold font-mono text-sm text-[#E8590C]">
                     ₦{(selectedQuoteForAccept.total_amount_kobo / 100).toLocaleString("en-NG")}
                   </span>
@@ -525,7 +525,7 @@ export function QuotationComparison({
                   <span>Materials: ₦{((selectedQuoteForAccept.materials_costs_kobo || 0) / 100).toLocaleString("en-NG")}</span>
                 </div>
                 <p className="text-[10px] text-teal-700 dark:text-teal-400 italic border-t border-teal-200 dark:border-teal-800 pt-1.5">
-                  🛡️ Protected by EasyLife Escrow Guarantee. No payment is released until you approve the completed job.
+                  ✓ Transparent upfront pricing. Pay online via Paystack or pay your professional directly once confirmed.
                 </p>
               </div>
 

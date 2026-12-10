@@ -97,7 +97,7 @@ export const ADMIN_ROLES: readonly AdminRoleMeta[] = [
     label: "Customer Support Administrator",
     shortLabel: "Support",
     description:
-      "Handles customer accounts, support tickets, complaints, disputes, and permitted booking/profile inquiries without sensitive financial execution.",
+      "Handles customer accounts, customer support enquiries, complaints, and permitted booking/profile inquiries without sensitive financial execution.",
     badgeColor: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
   },
   {
@@ -156,7 +156,7 @@ export const ADMIN_PERMISSION_SECTIONS: readonly {
   { section: "bookings", label: "Bookings & Quotations", group: "Operations & Directory" },
   { section: "services_catalogue", label: "Services & Categories", group: "Operations & Directory" },
   { section: "jobs", label: "Jobs & Recruitment", group: "Operations & Directory" },
-  { section: "disputes_support", label: "Disputes, Reviews & Safety", group: "Operations & Directory" },
+  { section: "disputes_support", label: "Customer Support, Reviews & Safety", group: "Operations & Directory" },
   { section: "content_marketing", label: "Content, Directory & Promos", group: "Operations & Directory" },
   { section: "notifications", label: "Notifications", group: "System" },
   { section: "settings", label: "Platform & Security Settings", group: "System" },
@@ -325,7 +325,7 @@ export const ADMIN_ROUTE_SECTIONS: ReadonlyArray<{
   { prefix: "/admin/services", section: "services_catalogue" },
   { prefix: "/admin/bookings", section: "bookings" },
   { prefix: "/admin/quotations", section: "bookings" },
-  { prefix: "/admin/disputes", section: "disputes_support" },
+  { prefix: "/admin/support", section: "disputes_support" },
   { prefix: "/admin/reviews", section: "disputes_support" },
   { prefix: "/admin/risk-flags", section: "disputes_support" },
   { prefix: "/admin/notifications", section: "notifications" },

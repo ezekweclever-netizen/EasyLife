@@ -19,7 +19,7 @@
  *     * Preserving all historical financial records & ledger entries
  *     * Allowing legitimate previously initiated in-flight payments to verify within
  *       the stream's configured `in_flight_validity_hours` window (default 24h)
- *     * Preserving refunds, disputes, active subscriptions/badges, and ALL professional
+ *     * Preserving refunds, reversals, active subscriptions/badges, and ALL professional
  *       wallet balances & legitimate pending withdrawals.
  */
 

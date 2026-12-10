@@ -69,7 +69,7 @@ export async function proSubmitCompletionAction(
 }
 
 /**
- * Customer confirms job completion, unlocking escrow release and verified review submission.
+ * Customer confirms job completion and unlocks verified review submission.
  */
 export async function customerConfirmCompletionAction(
   bookingId: string

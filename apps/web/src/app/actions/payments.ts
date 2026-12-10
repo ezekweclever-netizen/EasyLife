@@ -52,6 +52,18 @@ export async function initializePaymentAction(
 export async function verifyPaymentAction(
   reference: string
 ): Promise<VerifyPaymentResult> {
+  const auth = await getAuthenticatedUser();
+  if (!auth) {
+    return {
+      success: false,
+      status: "failed",
+      reference: "",
+      amountKobo: 0,
+      channel: "paystack",
+      error: "Authentication required to verify payment.",
+    };
+  }
+
   if (!reference || !reference.trim()) {
     return {
       success: false,
@@ -63,7 +75,11 @@ export async function verifyPaymentAction(
     };
   }
 
-  return await paystackService.verifyTransaction(reference.trim());
+  const adminSession = await verifyAdminSession();
+  return await paystackService.verifyTransaction(
+    reference.trim(),
+    adminSession.ok ? undefined : { userId: auth.user.id }
+  );
 }
 
 /**

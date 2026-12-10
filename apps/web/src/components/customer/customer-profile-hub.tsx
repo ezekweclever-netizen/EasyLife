@@ -3,6 +3,7 @@
 import React, { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 import { ProfilePhotoUploader } from "@/components/ui/profile-photo-uploader";
 import { ProfileFormClient } from "@/components/customer/profile-form-client";
 import {
@@ -49,9 +50,9 @@ const initialPasswordState: ProfileFormState = {
 
 function formatPaymentStatus(status: string): { label: string; className: string } {
   const s = (status || "").toLowerCase();
-  if (s === "paid" || s === "held_in_escrow" || s === "escrow_held") {
+  if (s === "paid") {
     return {
-      label: "Held in Escrow",
+      label: "Paid",
       className:
         "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
     };
@@ -444,14 +445,14 @@ export function CustomerProfileHub({
           <div className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-6 shadow-xs space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base sm:text-lg font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-                Payment Methods &amp; Escrow Protection
+                Payment Methods &amp; Security
               </h2>
               <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                 Paystack Secured
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] leading-relaxed">
-              EasyLife processes card, bank transfer, and USSD payments directly through Paystack Checkout when you approve a booking quote. For your security, EasyLife does not store raw card numbers on platform servers — every payment is held in escrow until you confirm completed work.
+              EasyLife supports online payments through Paystack Checkout (card, bank transfer, USSD) as well as direct payments to your professional (cash, bank transfer, or POS). EasyLife never stores raw card numbers on platform servers.
             </p>
           </div>
 
@@ -477,7 +478,7 @@ export function CustomerProfileHub({
                     >
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-sm font-bold text-[#1F2328] dark:text-[#FAF7F3] truncate">
-                          {p.booking?.title || "Service Escrow Payment"}
+                          {p.booking?.title || "Service Payment"}
                         </p>
                         <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF] font-mono truncate">
                           {p.booking?.reference_code ? `${p.booking.reference_code} · ` : ""}
@@ -510,11 +511,18 @@ export function CustomerProfileHub({
                   No payments recorded yet
                 </p>
                 <p className="text-xs text-[#4A525C] dark:text-[#C3C8CF]">
-                  Once you fund a booking quote through Paystack escrow, your receipts will appear here.
+                  Once you complete an online Paystack payment for a booking, your receipts will appear here.
                 </p>
               </div>
             )}
           </div>
+
+          <DirectSupportPanel
+            title="Need Help With a Payment?"
+            description="Have a question about a receipt, online checkout, or refund? Contact EasyLife Customer Support directly."
+            accountType="customer"
+            category="payment_issue"
+          />
         </section>
       )}
 
@@ -526,7 +534,7 @@ export function CustomerProfileHub({
               Notification Preferences
             </h2>
             <p className="text-xs sm:text-sm text-[#4A525C] dark:text-[#C3C8CF] mt-0.5">
-              Choose which updates you want to receive. Essential payment and escrow security receipts remain enabled.
+              Choose which updates you want to receive. Essential payment and account security receipts remain enabled.
             </p>
           </div>
 
@@ -566,8 +574,8 @@ export function CustomerProfileHub({
                 },
                 {
                   key: "paymentReceipts" as const,
-                  title: "Payment & Escrow Receipts",
-                  desc: "Always enabled for transaction safety and dispute protection.",
+                  title: "Payment & Transaction Receipts",
+                  desc: "Always enabled for transaction safety and account audit records.",
                   locked: true,
                 },
                 {

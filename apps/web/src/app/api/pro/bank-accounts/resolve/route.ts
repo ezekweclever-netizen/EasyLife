@@ -21,11 +21,28 @@ export async function POST(req: NextRequest) {
   const res = await paystackTransfersService.resolveNigerianBankAccount({
     accountNumber: String(body.accountNumber || ""),
     bankCode: String(body.bankCode || ""),
+    bypassCache: body.bypassCache === true,
   });
 
   if (!res.ok) {
-    return NextResponse.json({ error: res.error || "Account verification failed." }, { status: 422 });
+    const status =
+      res.errorCode === "PAYSTACK_NOT_CONFIGURED"
+        ? 503
+        : res.errorCode === "TEST_MODE_RATE_LIMIT"
+          ? 429
+          : res.errorCode === "INVALID_FORMAT"
+            ? 400
+            : 422;
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: res.mode,
+        errorCode: res.errorCode,
+        error: res.error || "Account verification failed.",
+      },
+      { status }
+    );
   }
 
-  return NextResponse.json(res);
+  return NextResponse.json(res, { headers: { "Cache-Control": "no-store" } });
 }

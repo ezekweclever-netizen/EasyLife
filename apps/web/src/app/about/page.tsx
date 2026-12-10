@@ -16,7 +16,7 @@ import { ButtonLink } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "About EasyLife — Everyday Problems. Smarter Solutions.",
   description:
-    "Learn about EasyLife: Nigeria's everyday services marketplace, trade jobs platform, and local business hub built for trust, clear pricing, and safe escrow payments.",
+    "Learn about EasyLife: Nigeria's everyday services marketplace, trade jobs platform, and local business hub built for trust, clear pricing, and flexible online or direct payments.",
 };
 
 export default function AboutPage() {
@@ -35,7 +35,7 @@ export default function AboutPage() {
     },
     {
       icon: "lock" as const,
-      title: "Safe Escrow Payments",
+      title: "Flexible Online & Direct Payments",
       description:
         "Your money is held safely until the job is done. We only release payment after you approve the work.",
     },
@@ -82,7 +82,7 @@ export default function AboutPage() {
                 At the same time, skilled Nigerian artisans face their own persistent hurdles: inconsistent work, unfair client bargaining, and frequent payment delays after delivering quality craftsmanship.
               </p>
               <p className="font-semibold text-[#1F2328] dark:text-[#FAF7F3]">
-                EasyLife bridges this trust deficit. We connect households and businesses with thoroughly vetted trade professionals through an escrow-backed platform where both parties are completely protected.
+                EasyLife bridges this trust deficit. We connect households and businesses with thoroughly vetted trade professionals, transparent upfront quotes, and flexible online or direct payment options backed by responsive customer support.
               </p>
             </div>
           </div>
@@ -113,7 +113,7 @@ export default function AboutPage() {
               <div>
                 <span className="text-slate-400 block mb-1">Foundational Model</span>
                 <span className="text-white font-semibold text-sm">
-                  Multi-Tier Vetting + Escrow Payment Protection + Preventive Maintenance
+                  Multi-Tier Vetting + Transparent Payments + Direct Customer Support
                 </span>
               </div>
             </div>

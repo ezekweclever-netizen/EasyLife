@@ -115,7 +115,7 @@ export function NotificationDispatchClient({
                   { value: "compliance_notice", label: "Compliance & Policy Notice" },
                   { value: "security_warning", label: "Security & Account Warning" },
                   { value: "verification_update", label: "ID Verification Update" },
-                  { value: "dispute_notice", label: "Dispute Update Notice" },
+                  { value: "support_update", label: "Customer Support Update" },
                 ]}
                 value={type}
                 onChange={setType}

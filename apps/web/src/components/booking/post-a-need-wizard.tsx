@@ -897,7 +897,7 @@ export function PostANeedWizard({
             : "Post My Need & Get Quotes →"}
         </button>
         <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
-          Free to submit • Escrow-protected payments • Only pay when you approve a quote
+          Free to submit • Pay online via Paystack or directly to your pro • Only pay when you approve a quote
         </p>
       </div>
     </form>

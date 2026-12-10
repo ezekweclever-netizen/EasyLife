@@ -15,6 +15,7 @@ import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import { paystackTransfersService } from "@/lib/payments/paystack-transfers-service";
 import { recordFinancialAuditLog } from "./ledger-service";
 import { reserveWalletWithdrawal } from "./wallet-service";
+import { resolveBookingCommission } from "./commission-engine";
 
 export interface WithdrawalPolicyConfig {
   withdrawals_enabled: boolean;
@@ -51,6 +52,7 @@ export interface ProfessionalBankAccountRecord {
   account_name: string;
   currency_code: "NGN";
   paystack_recipient_code: string | null;
+  paystack_subaccount_code?: string | null;
   verification_status: "pending" | "verified" | "failed" | "revoked";
   verified_at: string | null;
   is_default: boolean;
@@ -135,7 +137,7 @@ export async function listProfessionalBankAccounts(
   professionalId: string
 ): Promise<ProfessionalBankAccountRecord[]> {
   const res = await supabaseAdminFetch<ProfessionalBankAccountRecord[]>(
-    `/rest/v1/professional_bank_accounts?professional_id=eq.${encodeURIComponent(professionalId)}&is_active=eq.true&select=id,professional_id,user_id,bank_code,bank_name,account_number_last4,account_number_masked,account_name,currency_code,paystack_recipient_code,verification_status,verified_at,is_default,is_active,created_at&order=is_default.desc,created_at.desc`
+    `/rest/v1/professional_bank_accounts?professional_id=eq.${encodeURIComponent(professionalId)}&is_active=eq.true&select=id,professional_id,user_id,bank_code,bank_name,account_number_last4,account_number_masked,account_name,currency_code,paystack_recipient_code,paystack_subaccount_code,verification_status,verified_at,is_default,is_active,created_at&order=is_default.desc,created_at.desc`
   );
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
@@ -172,21 +174,39 @@ export async function addAndVerifyProfessionalBankAccount(params: {
     return { ok: false, status: 409, message: "This Nigerian bank account is already saved to your profile." };
   }
 
-  // 1. Live NUBAN verification with Paystack /bank/resolve
+  // Resolve official bank name from Paystack list (never trust arbitrary client bankName alone)
+  const bankListRes = await paystackTransfersService.listNigerianBanks();
+  const officialBank = bankListRes.ok
+    ? bankListRes.banks.find((b) => b.code === bankCode)
+    : undefined;
+  const resolvedBankLabel = officialBank?.name || bankName;
+
+  // 1. Live NUBAN verification with Paystack /bank/resolve (uses 10m verified server cache if just resolved)
   const resolved = await paystackTransfersService.resolveNigerianBankAccount({
     accountNumber: digits,
     bankCode,
   });
 
   if (!resolved.ok || !resolved.accountName) {
+    const status =
+      resolved.errorCode === "PAYSTACK_NOT_CONFIGURED"
+        ? 503
+        : resolved.errorCode === "TEST_MODE_RATE_LIMIT"
+          ? 429
+          : 422;
     return {
       ok: false,
-      status: 422,
+      status,
       message: resolved.error || "Unable to verify this bank account with Paystack.",
     };
   }
 
   // 2. Register Paystack NUBAN Transfer Recipient (/transferrecipient)
+  // In live mode, transfer recipient registration is strictly required before saving.
+  // In Paystack test mode (`sk_test_`), Paystack's official Test Bank (`001`) resolves cleanly via
+  // /bank/resolve but /transferrecipient does not accept code `001` (or may hit the 3/day test cap);
+  // allow saving the already Paystack-verified account with `paystack_recipient_code: null` in test mode only.
+  const paystackMode = paystackTransfersService.getKeyMode();
   const recipient = await paystackTransfersService.createTransferRecipient({
     name: resolved.accountName,
     accountNumber: digits,
@@ -198,12 +218,41 @@ export async function addAndVerifyProfessionalBankAccount(params: {
     },
   });
 
-  if (!recipient.ok || !recipient.recipientCode) {
+  const allowDeferredRecipientInTestMode =
+    paystackMode === "test" && (!recipient.ok || !recipient.recipientCode);
+
+  if ((!recipient.ok || !recipient.recipientCode) && !allowDeferredRecipientInTestMode) {
     return {
       ok: false,
       status: 502,
       message: recipient.error || "Verified account name, but failed to register Paystack transfer recipient.",
     };
+  }
+
+  // 2b. Best-effort Paystack Subaccount enrollment for online booking payment splitting
+  // Dynamically loads the active commission rate from the central commission engine (never hardcoded).
+  let subaccountCode: string | null = null;
+  try {
+    const resolvedRule = await resolveBookingCommission({
+      grossAmountKobo: 100_000,
+      professionalId: params.professionalId,
+    });
+    const dynamicPercentageCharge = Math.min(
+      50,
+      Math.max(0, Number((resolvedRule.commissionBps / 100).toFixed(2)))
+    );
+    const subRes = await paystackTransfersService.createPaymentSplitSubaccount({
+      businessName: resolved.accountName,
+      bankCode,
+      accountNumber: digits,
+      percentageCharge: dynamicPercentageCharge,
+      description: `EasyLife Pro Split Subaccount (${params.professionalId})`,
+    });
+    if (subRes.ok && subRes.subaccountCode) {
+      subaccountCode = subRes.subaccountCode;
+    }
+  } catch {
+    // Non-blocking fallback: online payments continue cleanly via standard wallet settlement
   }
 
   const existingActive = await listProfessionalBankAccounts(params.professionalId);
@@ -224,7 +273,7 @@ export async function addAndVerifyProfessionalBankAccount(params: {
   const nowIso = new Date().toISOString();
 
   const insRes = await supabaseAdminFetch<ProfessionalBankAccountRecord[]>(
-    "/rest/v1/professional_bank_accounts?select=id,professional_id,user_id,bank_code,bank_name,account_number_last4,account_number_masked,account_name,currency_code,paystack_recipient_code,verification_status,verified_at,is_default,is_active,created_at",
+    "/rest/v1/professional_bank_accounts?select=id,professional_id,user_id,bank_code,bank_name,account_number_last4,account_number_masked,account_name,currency_code,paystack_recipient_code,paystack_subaccount_code,verification_status,verified_at,is_default,is_active,created_at",
     {
       method: "POST",
       headers: { Prefer: "return=representation" },
@@ -232,20 +281,25 @@ export async function addAndVerifyProfessionalBankAccount(params: {
         professional_id: params.professionalId,
         user_id: params.userId,
         bank_code: bankCode,
-        bank_name: recipient.bankName || bankName,
+        bank_name: recipient.bankName || resolvedBankLabel,
         account_number_hash: acctHash,
         account_number_last4: last4,
         account_number_masked: masked,
         account_name: resolved.accountName,
         currency_code: "NGN",
-        paystack_recipient_code: recipient.recipientCode,
-        paystack_recipient_id: recipient.recipientId || null,
+        paystack_recipient_code: recipient.ok ? recipient.recipientCode || null : null,
+        paystack_recipient_id: recipient.ok ? recipient.recipientId || null : null,
+        paystack_subaccount_code: subaccountCode,
         verification_status: "verified",
         verified_at: nowIso,
         is_default: shouldBeDefault,
         is_active: true,
         metadata: {
-          paystack_mode: paystackTransfersService.getKeyMode(),
+          paystack_mode: paystackMode,
+          recipient_deferred_in_test_mode: allowDeferredRecipientInTestMode,
+          ...(allowDeferredRecipientInTestMode && recipient.error
+            ? { recipient_test_note: recipient.error }
+            : {}),
         },
       },
     }
@@ -392,11 +446,18 @@ export async function requestVerifiedProWithdrawal(params: {
   // Verify bank account ownership, verified status, and Paystack recipient code
   const accounts = await listProfessionalBankAccounts(params.professionalId);
   const bank = accounts.find((a) => a.id === params.bankAccountId);
-  if (!bank || bank.verification_status !== "verified" || !bank.paystack_recipient_code) {
+  const paystackMode = paystackTransfersService.getKeyMode();
+  const isDeferredTestBank =
+    paystackMode === "test" && Boolean(bank && bank.verification_status === "verified" && !bank.paystack_recipient_code);
+
+  if (!bank || bank.verification_status !== "verified" || (!bank.paystack_recipient_code && !isDeferredTestBank)) {
     return {
       ok: false,
       status: 400,
-      message: "Please select a Paystack-verified Nigerian bank account before requesting a withdrawal.",
+      message:
+        bank && bank.verification_status === "verified" && !bank.paystack_recipient_code
+          ? "This bank account requires a Paystack transfer recipient code before live bank withdrawals can be initiated. Please re-add a supported Nigerian bank account."
+          : "Please select a Paystack-verified Nigerian bank account before requesting a withdrawal.",
     };
   }
 
@@ -427,6 +488,9 @@ export async function requestVerifiedProWithdrawal(params: {
   }
 
   // Atomic wallet reservation via Stage 2 row-locked SQL RPC (prevents overdraft & race conditions)
+  const effectiveNotes = isDeferredTestBank
+    ? [params.notes?.trim(), "[Test Mode] Bank verified via Paystack Test Bank; live payout requires a live Nigerian bank transfer recipient."].filter(Boolean).join(" | ")
+    : params.notes;
   const reserve = await reserveWalletWithdrawal({
     professionalId: params.professionalId,
     amountKobo,
@@ -436,8 +500,8 @@ export async function requestVerifiedProWithdrawal(params: {
     accountName: bank.account_name,
     accountNumberMasked: bank.account_number_masked,
     bankAccountId: bank.id,
-    transferRecipientCode: bank.paystack_recipient_code,
-    notes: params.notes,
+    transferRecipientCode: bank.paystack_recipient_code || undefined,
+    notes: effectiveNotes,
   });
 
   if (!reserve.ok) {

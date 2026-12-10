@@ -39,7 +39,6 @@ function matchesCategory(n: NotificationItem, filter: NotificationCategoryFilter
       t.includes("appointment") ||
       t.includes("completion") ||
       t.includes("review") ||
-      t.includes("dispute") ||
       entity === "booking" ||
       entity === "quotation"
     );

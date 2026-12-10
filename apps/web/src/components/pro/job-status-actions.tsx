@@ -171,7 +171,7 @@ export function JobStatusActions({
         {/* If completion already requested */}
         {currentStatus === "pro_marked_complete" && (
           <span className="px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-[#F06A1F] text-xs font-semibold">
-            ⏳ Waiting for customer inspection and payment release
+            ⏳ Waiting for customer completion confirmation
           </span>
         )}
 
@@ -180,19 +180,6 @@ export function JobStatusActions({
           <span className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
             ✓ Done
           </span>
-        )}
-
-        {/* If disputed */}
-        {currentStatus === "disputed" && (
-          <div className="w-full p-4 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 space-y-1">
-            <span className="font-extrabold flex items-center gap-1.5 text-purple-950">
-              <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
-              Dispute Under Administrative Arbitration
-            </span>
-            <p className="text-[11px] text-purple-800">
-              A customer dispute has been filed. Actions are locked pending administrator investigation and decision.
-            </p>
-          </div>
         )}
 
         {/* Update Appointment Information */}
@@ -215,7 +202,7 @@ export function JobStatusActions({
               Submit Job Completion Request
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Provide brief notes on the work completed. Once submitted, the customer is invited to inspect the work and release escrow funds.
+              Provide brief notes on the work completed. Once submitted, the customer is invited to inspect and confirm job completion.
             </p>
 
             <form onSubmit={handleCompleteJob} className="mt-4 space-y-4">

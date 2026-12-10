@@ -118,7 +118,7 @@ export async function updateNotificationPreferencesAction(
   const normalized: CustomerNotificationPrefs = {
     bookingUpdates: Boolean(prefs.bookingUpdates),
     newMessages: Boolean(prefs.newMessages),
-    paymentReceipts: true, // Always keep payment/escrow receipts enabled
+    paymentReceipts: true, // Always keep payment receipts enabled
     serviceTips: Boolean(prefs.serviceTips),
     emailAlerts: Boolean(prefs.emailAlerts),
   };

@@ -18,7 +18,7 @@ import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import type { AdminCheckResult } from "@/lib/auth/admin-guard";
 import { paystackTransfersService } from "@/lib/payments/paystack-transfers-service";
 import { getWithdrawalPolicy } from "./bank-accounts-service";
-import { recordFinancialAuditLog } from "./ledger-service";
+import { recordFinancialAuditLog, recordRefundAndLedgerAdjustment } from "./ledger-service";
 import { finalizeWalletWithdrawal, reconcileProfessionalWallet } from "./wallet-service";
 
 async function notifyProPayoutEvent(params: {
@@ -461,18 +461,24 @@ export async function processPaystackTransferOrRefundWebhook(payload: {
   event: string;
   data?: {
     reference?: string;
+    transaction_reference?: string;
     transfer_code?: string;
     id?: number | string;
     status?: string;
     reason?: string;
+    merchant_note?: string;
+    customer_note?: string;
     amount?: number;
   };
 }): Promise<{ processed: boolean; idempotent?: boolean; status: string; reason?: string }> {
   const eventType = String(payload.event || "");
   const reference = payload.data?.reference ? String(payload.data.reference) : null;
+  const txReference = payload.data?.transaction_reference
+    ? String(payload.data.transaction_reference)
+    : reference;
   const transferCode = payload.data?.transfer_code ? String(payload.data.transfer_code) : null;
   const paystackId = payload.data?.id !== undefined ? String(payload.data.id) : null;
-  const eventKey = `${eventType}:${reference || transferCode || paystackId || Date.now()}`;
+  const eventKey = `${eventType}:${reference || txReference || transferCode || paystackId || Date.now()}`;
 
   // 1. Idempotency check in paystack_webhook_events
   const existingEvt = await supabaseAdminFetch<Array<{ id: string; processing_status: string }>>(
@@ -556,7 +562,50 @@ export async function processPaystackTransferOrRefundWebhook(payload: {
     return { processed: true, idempotent: fin.idempotent, status: `transfer_${outcome}` };
   }
 
-  // Record refund.processed or other Paystack webhook events cleanly
+  // Process Paystack refund.processed webhooks into financial_refunds & central ledger idempotently
+  if (eventType === "refund.processed") {
+    const refundAmountKobo = Math.round(Number(payload.data?.amount || 0));
+    if (!txReference || refundAmountKobo <= 0) {
+      await markWebhookStatus(eventKey, "ignored", "Missing transaction reference or positive refund amount");
+      return { processed: false, status: "ignored", reason: "Missing refund transaction reference or amount" };
+    }
+
+    const txRes = await supabaseAdminFetch<
+      Array<{ id: string; user_id: string; booking_id: string | null; reference: string; amount_kobo: number }>
+    >(
+      `/rest/v1/payment_transactions?reference=eq.${encodeURIComponent(txReference)}&select=id,user_id,booking_id,reference,amount_kobo&limit=1`
+    );
+    const tx = txRes.ok ? txRes.data?.[0] : null;
+    if (!tx) {
+      await markWebhookStatus(eventKey, "ignored", `Payment transaction ${txReference} not found`);
+      return { processed: false, status: "ignored", reason: "Matching payment transaction not found" };
+    }
+
+    const refundReason =
+      payload.data?.merchant_note ||
+      payload.data?.customer_note ||
+      payload.data?.reason ||
+      "Paystack refund processed";
+    const adj = await recordRefundAndLedgerAdjustment({
+      paymentTransactionId: tx.id,
+      userId: tx.user_id,
+      bookingId: tx.booking_id || null,
+      amountKobo: Math.min(refundAmountKobo, Number(tx.amount_kobo || refundAmountKobo)),
+      reason: refundReason,
+      paystackRefundId: paystackId,
+      idempotencyKey: `paystack_webhook_refund:${paystackId || tx.id}:${refundAmountKobo}`,
+    });
+
+    if (!adj.ok) {
+      await markWebhookStatus(eventKey, "failed", adj.error || "Refund ledger adjustment failed");
+      return { processed: false, status: "failed", reason: adj.error };
+    }
+
+    await markWebhookStatus(eventKey, "processed");
+    return { processed: true, idempotent: Boolean(adj.idempotent), status: "refund_processed" };
+  }
+
+  // Record other refund.* lifecycle events cleanly
   await markWebhookStatus(eventKey, "processed");
   return { processed: true, status: "logged" };
 }

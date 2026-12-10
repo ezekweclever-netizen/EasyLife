@@ -370,7 +370,6 @@ export function canAccessPrivateStorageObject(
   context?: {
     bookingCustomerId?: string;
     bookingProfessionalUserId?: string;
-    disputeParticipantUserIds?: readonly string[];
   }
 ): AuthorizationDecision {
   if (!actor.isActive || actor.isSuspended) {
@@ -405,20 +404,6 @@ export function canAccessPrivateStorageObject(
     return {
       allowed: false,
       reason: "FORBIDDEN: Cannot access private attachments of an unrelated booking.",
-    };
-  }
-
-  if (bucketId === "maintenance-and-disputes") {
-    const uploaderUserId = segments[1];
-    if (
-      uploaderUserId === actor.userId ||
-      context?.disputeParticipantUserIds?.includes(actor.userId)
-    ) {
-      return { allowed: true, reason: "Dispute participant access granted." };
-    }
-    return {
-      allowed: false,
-      reason: "FORBIDDEN: Cannot access private maintenance or dispute files.",
     };
   }
 

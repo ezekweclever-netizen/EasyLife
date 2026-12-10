@@ -9,7 +9,6 @@ import {
   renderNewQuotationEmail,
   renderAppointmentConfirmationEmail,
   renderVerificationUpdateEmail,
-  renderDisputeUpdateEmail,
 } from "@/lib/email/templates";
 import { EmailDeliveryResult } from "@/lib/email/types";
 
@@ -138,26 +137,6 @@ export async function sendVerificationUpdateEmailAction(params: {
     to: params.toEmail,
     subject: tpl.subject,
     type: "verification_update",
-    html: tpl.html,
-    text: tpl.text,
-  });
-}
-
-export async function sendDisputeUpdateEmailAction(params: {
-  toEmail: string;
-  userName: string;
-  disputeRef: string;
-  bookingRef: string;
-  disputeStatus: string;
-  resolutionSummary?: string;
-}): Promise<EmailDeliveryResult> {
-  const denied = await requireAdminEmailAccess();
-  if (denied) return denied;
-  const tpl = renderDisputeUpdateEmail(params);
-  return emailService.sendEmail({
-    to: params.toEmail,
-    subject: tpl.subject,
-    type: "dispute_update",
     html: tpl.html,
     text: tpl.text,
   });

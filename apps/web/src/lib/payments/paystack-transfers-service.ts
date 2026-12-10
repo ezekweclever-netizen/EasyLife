@@ -26,11 +26,30 @@ export interface PaystackBankItem {
   currency: string;
 }
 
+export type BankResolutionErrorCode =
+  | "PAYSTACK_NOT_CONFIGURED"
+  | "INVALID_FORMAT"
+  | "TEST_MODE_RATE_LIMIT"
+  | "INVALID_ACCOUNT"
+  | "NETWORK_ERROR";
+
 export interface ResolveBankAccountResult {
   ok: boolean;
   accountNumber?: string;
   accountName?: string;
+  bankCode?: string;
   bankId?: number;
+  mode?: "test" | "live" | "missing";
+  cached?: boolean;
+  errorCode?: BankResolutionErrorCode;
+  error?: string;
+}
+
+export interface CreateSubaccountResult {
+  ok: boolean;
+  subaccountCode?: string;
+  subaccountId?: string;
+  percentageCharge?: number;
   error?: string;
 }
 
@@ -65,12 +84,34 @@ export interface VerifyPaystackTransferResult {
 }
 
 interface BankCache {
+  mode: "test" | "live";
   banks: PaystackBankItem[];
   fetchedAt: number;
 }
 
+interface ResolvedNubanCacheEntry {
+  result: ResolveBankAccountResult;
+  cachedAt: number;
+}
+
 let cachedNigerianBanks: BankCache | null = null;
 const BANK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+// Short-lived server-side cache of ACTUAL Paystack-verified NUBAN lookups (never populated by client input)
+// Prevents burning a duplicate Paystack /bank/resolve call when the user confirms & saves immediately after auto-resolution.
+const resolvedNubanCache = new Map<string, ResolvedNubanCacheEntry>();
+const RESOLVED_NUBAN_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_RESOLVED_CACHE_ENTRIES = 500;
+
+const PAYSTACK_OFFICIAL_TEST_BANK: PaystackBankItem = {
+  id: 0,
+  name: "Test Bank (Paystack Test Mode — 001)",
+  slug: "paystack-test-bank-001",
+  code: "001",
+  active: true,
+  type: "nuban",
+  currency: "NGN",
+};
 
 export class PaystackTransfersService {
   private getSecretKey(): string | null {
@@ -86,25 +127,37 @@ export class PaystackTransfersService {
 
   /**
    * Lists active Nigerian banks from Paystack (cached 1h in memory).
+   * In Paystack test mode (`sk_test_`), also exposes Paystack's official Test Bank (`001`).
    */
   async listNigerianBanks(forceRefresh = false): Promise<{
     ok: boolean;
+    mode: "test" | "live" | "missing";
     banks: PaystackBankItem[];
+    errorCode?: BankResolutionErrorCode;
     error?: string;
   }> {
+    const mode = this.getKeyMode();
+    if (mode === "missing") {
+      return {
+        ok: false,
+        mode,
+        banks: [],
+        errorCode: "PAYSTACK_NOT_CONFIGURED",
+        error: "Paystack API credentials (PAYSTACK_SECRET_KEY) are not configured on the server.",
+      };
+    }
+
     if (
       !forceRefresh &&
       cachedNigerianBanks &&
+      cachedNigerianBanks.mode === mode &&
       Date.now() - cachedNigerianBanks.fetchedAt < BANK_CACHE_TTL_MS &&
       cachedNigerianBanks.banks.length > 0
     ) {
-      return { ok: true, banks: cachedNigerianBanks.banks };
+      return { ok: true, mode, banks: cachedNigerianBanks.banks };
     }
 
-    const secretKey = this.getSecretKey();
-    if (!secretKey) {
-      return { ok: false, banks: [], error: "Paystack secret key is not configured." };
-    }
+    const secretKey = this.getSecretKey()!;
 
     try {
       const res = await fetch(
@@ -120,7 +173,9 @@ export class PaystackTransfersService {
       if (!res.ok || !json.status || !Array.isArray(json.data)) {
         return {
           ok: false,
+          mode,
           banks: [],
+          errorCode: "NETWORK_ERROR",
           error: json.message || `Paystack bank listing failed (HTTP ${res.status}).`,
         };
       }
@@ -129,12 +184,13 @@ export class PaystackTransfersService {
       const byCode = new Map<string, PaystackBankItem>();
       for (const b of json.data as PaystackBankItem[]) {
         if (!b.code || !b.name || b.active === false) continue;
-        if (!byCode.has(b.code)) {
-          byCode.set(b.code, {
+        const code = String(b.code).trim();
+        if (!byCode.has(code)) {
+          byCode.set(code, {
             id: Number(b.id),
             name: String(b.name).trim(),
             slug: String(b.slug || ""),
-            code: String(b.code).trim(),
+            code,
             active: Boolean(b.active),
             type: String(b.type || "nuban"),
             currency: String(b.currency || "NGN"),
@@ -146,12 +202,18 @@ export class PaystackTransfersService {
         a.name.localeCompare(b.name)
       );
 
-      cachedNigerianBanks = { banks, fetchedAt: Date.now() };
-      return { ok: true, banks };
+      if (mode === "test" && !byCode.has("001")) {
+        banks.unshift(PAYSTACK_OFFICIAL_TEST_BANK);
+      }
+
+      cachedNigerianBanks = { mode, banks, fetchedAt: Date.now() };
+      return { ok: true, mode, banks };
     } catch (err) {
       return {
         ok: false,
+        mode,
         banks: [],
+        errorCode: "NETWORK_ERROR",
         error: err instanceof Error ? err.message : "Failed to fetch Nigerian banks from Paystack.",
       };
     }
@@ -159,23 +221,50 @@ export class PaystackTransfersService {
 
   /**
    * Resolves a 10-digit Nigerian NUBAN account number against Paystack /bank/resolve.
+   * Server-side only; never fabricates account names.
    */
   async resolveNigerianBankAccount(params: {
     accountNumber: string;
     bankCode: string;
+    bypassCache?: boolean;
   }): Promise<ResolveBankAccountResult> {
+    const mode = this.getKeyMode();
     const secretKey = this.getSecretKey();
-    if (!secretKey) {
-      return { ok: false, error: "Paystack secret key is not configured." };
+    if (!secretKey || mode === "missing") {
+      return {
+        ok: false,
+        mode: "missing",
+        errorCode: "PAYSTACK_NOT_CONFIGURED",
+        error:
+          "Bank account verification is unavailable because Paystack API credentials (PAYSTACK_SECRET_KEY) are not configured.",
+      };
     }
 
     const digits = params.accountNumber.replace(/\D/g, "");
     const bankCode = params.bankCode.trim();
     if (digits.length !== 10) {
-      return { ok: false, error: "Nigerian NUBAN account number must be exactly 10 digits." };
+      return {
+        ok: false,
+        mode,
+        errorCode: "INVALID_FORMAT",
+        error: "Nigerian bank account number (NUBAN) must be exactly 10 digits.",
+      };
     }
     if (!bankCode) {
-      return { ok: false, error: "Bank code is required." };
+      return {
+        ok: false,
+        mode,
+        errorCode: "INVALID_FORMAT",
+        error: "Please select a Nigerian bank first.",
+      };
+    }
+
+    const cacheKey = `${mode}:${bankCode}:${digits}`;
+    if (!params.bypassCache) {
+      const hit = resolvedNubanCache.get(cacheKey);
+      if (hit && Date.now() - hit.cachedAt < RESOLVED_NUBAN_CACHE_TTL_MS) {
+        return { ...hit.result, cached: true };
+      }
     }
 
     try {
@@ -186,26 +275,117 @@ export class PaystackTransfersService {
         signal: AbortSignal.timeout(12_000),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.status || !json.data?.account_name) {
+      const json = await res.json().catch(() => ({}));
+
+      if (res.status === 429) {
+        const paystackMsg = typeof json?.message === "string" ? json.message : "";
         return {
           ok: false,
+          mode,
+          errorCode: "TEST_MODE_RATE_LIMIT",
           error:
-            json.message ||
-            "Could not verify this Nigerian bank account number. Please check the bank and 10-digit NUBAN.",
+            mode === "test"
+              ? `Paystack test-mode daily lookup limit reached for live bank codes${paystackMsg ? ` (${paystackMsg})` : ""}. In test mode, you can verify immediately with "Test Bank (Paystack Test Mode — 001)" and test account 0001234567, or switch to a live Paystack key in production.`
+              : paystackMsg || "Too many bank verification requests right now. Please wait a moment and try again.",
+        };
+      }
+
+      if (!res.ok || !json?.status || !json?.data?.account_name) {
+        return {
+          ok: false,
+          mode,
+          errorCode: "INVALID_ACCOUNT",
+          error:
+            json?.message ||
+            "Could not verify this account number with the selected bank. Please check both the bank and 10-digit account number and retry.",
+        };
+      }
+
+      const verifiedResult: ResolveBankAccountResult = {
+        ok: true,
+        mode,
+        bankCode,
+        accountNumber: String(json.data.account_number || digits),
+        accountName: String(json.data.account_name).trim(),
+        bankId: json.data.bank_id ? Number(json.data.bank_id) : undefined,
+      };
+
+      if (resolvedNubanCache.size >= MAX_RESOLVED_CACHE_ENTRIES) {
+        const oldestKey = resolvedNubanCache.keys().next().value;
+        if (oldestKey) resolvedNubanCache.delete(oldestKey);
+      }
+      resolvedNubanCache.set(cacheKey, { result: verifiedResult, cachedAt: Date.now() });
+
+      return verifiedResult;
+    } catch (err) {
+      return {
+        ok: false,
+        mode,
+        errorCode: "NETWORK_ERROR",
+        error: err instanceof Error ? err.message : "Network error contacting Paystack for bank account verification.",
+      };
+    }
+  }
+
+  /**
+   * Creates a Paystack Subaccount (`ACCT_...`) for online payment splitting.
+   * Official endpoint: POST https://api.paystack.co/subaccount
+   */
+  async createPaymentSplitSubaccount(params: {
+    businessName: string;
+    bankCode: string;
+    accountNumber: string;
+    percentageCharge: number;
+    description?: string;
+  }): Promise<CreateSubaccountResult> {
+    const secretKey = this.getSecretKey();
+    if (!secretKey) {
+      return { ok: false, error: "Paystack secret key is not configured." };
+    }
+
+    const digits = params.accountNumber.replace(/\D/g, "");
+    if (digits.length !== 10) {
+      return { ok: false, error: "Nigerian NUBAN account number must be exactly 10 digits." };
+    }
+
+    const pct = Math.min(50, Math.max(0, Number(params.percentageCharge) || 10));
+
+    try {
+      const res = await fetch("https://api.paystack.co/subaccount", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          business_name: params.businessName.trim().slice(0, 120),
+          settlement_bank: params.bankCode.trim(),
+          account_number: digits,
+          percentage_charge: pct,
+          description: params.description || "EasyLife Professional Split Subaccount",
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.status || !json.data?.subaccount_code) {
+        return {
+          ok: false,
+          error: json.message || `Failed to create Paystack split subaccount (HTTP ${res.status}).`,
         };
       }
 
       return {
         ok: true,
-        accountNumber: String(json.data.account_number || digits),
-        accountName: String(json.data.account_name).trim(),
-        bankId: json.data.bank_id ? Number(json.data.bank_id) : undefined,
+        subaccountCode: String(json.data.subaccount_code),
+        subaccountId: json.data.id ? String(json.data.id) : undefined,
+        percentageCharge: pct,
       };
     } catch (err) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : "Network error resolving bank account.",
+        error: err instanceof Error ? err.message : "Network error creating Paystack subaccount.",
       };
     }
   }

@@ -25,9 +25,22 @@ interface FinanceHubClientProps {
     toolProducts: any[];
     toolPurchases: any[];
     refunds: any[];
-    disputes: any[];
     expenses: any[];
+    hybridCommissions?: {
+      obligations: any[];
+      deductions: any[];
+      directBookings: any[];
+      onlineBookings: any[];
+      totals: {
+        total_obligations_count: number;
+        unpaid_obligations_count: number;
+        total_commission_due_kobo: number;
+        total_commission_collected_from_direct_kobo: number;
+        total_commission_outstanding_kobo: number;
+      };
+    };
   };
+  initialTab?: string;
   capabilities: {
     canEditFinance: boolean;
     canExportReports: boolean;
@@ -43,6 +56,7 @@ interface FinanceHubClientProps {
 
 type HubTab =
   | "overview"
+  | "hybrid"
   | "transactions"
   | "commissions"
   | "subscriptions"
@@ -55,6 +69,7 @@ type HubTab =
 
 const TABS: Array<{ id: HubTab; label: string }> = [
   { id: "overview", label: "Overview & Reports" },
+  { id: "hybrid", label: "Hybrid Payments & Obligations" },
   { id: "transactions", label: "Transactions & Ledger" },
   { id: "commissions", label: "Booking Commissions" },
   { id: "subscriptions", label: "Subscriptions" },
@@ -62,7 +77,7 @@ const TABS: Array<{ id: HubTab; label: string }> = [
   { id: "advertising", label: "Advertising" },
   { id: "jobs", label: "Job Revenue" },
   { id: "tools", label: "Premium Tools" },
-  { id: "refunds", label: "Refunds & Disputes" },
+  { id: "refunds", label: "Refunds & Reversals" },
   { id: "expenses", label: "Expenses" },
 ];
 
@@ -82,10 +97,14 @@ function fmtDate(iso: string | null | undefined): string {
 
 export function FinanceHubClient({
   initialSnapshot,
+  initialTab,
   capabilities,
 }: FinanceHubClientProps) {
+  const resolvedInitialTab: HubTab = TABS.some((t) => t.id === initialTab)
+    ? (initialTab as HubTab)
+    : "overview";
   const [data, setData] = useState(initialSnapshot);
-  const [activeTab, setActiveTab] = useState<HubTab>("overview");
+  const [activeTab, setActiveTab] = useState<HubTab>(resolvedInitialTab);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -157,6 +176,28 @@ export function FinanceHubClient({
     if (res.ok) {
       const json = await res.json();
       setData(json);
+    }
+  }
+
+  async function runHybridAction(payload: Record<string, unknown>, successMsg: string) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch("/api/admin/finance/commissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || json.ok === false) {
+        setBanner({ type: "error", text: json.error || json.message || "Hybrid commission action failed." });
+        return false;
+      }
+      setBanner({ type: "success", text: successMsg });
+      await refreshHub();
+      return true;
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -622,6 +663,253 @@ export function FinanceHubClient({
       )}
 
       {/* ================================================================= */}
+      {/* TAB 2: HYBRID PAYMENTS, DIRECT OBLIGATIONS & FIFO RECOVERY        */}
+      {/* ================================================================= */}
+      {activeTab === "hybrid" && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-slate-200 dark:border-[#343B44] bg-white dark:bg-[#252A30] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Hybrid Payment &amp; Commission Collection Accounting
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Direct booking GMV, unpaid commission obligations, wallet top-ups, and Paystack split pro settlements are strictly separated from EasyLife recognised platform revenue.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-slate-500 block">Online Booking GMV</span>
+                <span className="text-base font-black text-slate-900 dark:text-white">
+                  {fmtNaira(s.online_booking_gmv_kobo ?? s.booking_gmv_kobo)}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-slate-500 block">Direct Booking GMV</span>
+                <span className="text-base font-black text-slate-900 dark:text-white">
+                  {fmtNaira(s.direct_booking_gmv_kobo ?? 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block">Not EasyLife revenue</span>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900">
+                <span className="text-emerald-700 dark:text-emerald-300 block">Collected Commissions</span>
+                <span className="text-base font-black text-emerald-700 dark:text-emerald-300">
+                  {fmtNaira(s.booking_commission_revenue_kobo)}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
+                <span className="text-amber-800 dark:text-amber-300 block">Outstanding Obligations</span>
+                <span className="text-base font-black text-amber-800 dark:text-amber-300">
+                  {fmtNaira(s.outstanding_commission_obligations_kobo ?? data.hybridCommissions?.totals.total_commission_outstanding_kobo ?? 0)}
+                </span>
+                <span className="text-[10px] text-amber-700/80 dark:text-amber-300/80 block">Excluded from revenue</span>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-slate-500 block">Wallet Top-Ups / Splits</span>
+                <span className="text-sm font-black text-slate-900 dark:text-white block">
+                  {fmtNaira(s.wallet_top_ups_kobo ?? 0)} / {fmtNaira(s.pro_split_settled_kobo ?? 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block">Top-ups / Paystack split pros</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Commission Obligations Table */}
+          <div className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-[#343B44] flex items-center justify-between">
+              <h3 className="text-sm font-extrabold">
+                Direct-Payment Commission Obligations ({data.hybridCommissions?.obligations.length || 0})
+              </h3>
+              <span className="text-xs text-slate-500">
+                Unpaid: {data.hybridCommissions?.totals.unpaid_obligations_count || 0}
+              </span>
+            </div>
+            {!data.hybridCommissions?.obligations.length ? (
+              <p className="text-xs text-slate-500 p-6 text-center">
+                No direct-payment commission obligations recorded yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[760px]">
+                  <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-2.5 px-4">Code / Booking</th>
+                      <th className="py-2.5 px-4">Professional</th>
+                      <th className="py-2.5 px-4">Method</th>
+                      <th className="py-2.5 px-4">Gross</th>
+                      <th className="py-2.5 px-4">Due / Paid / Bal</th>
+                      <th className="py-2.5 px-4">Status</th>
+                      <th className="py-2.5 px-4">Admin Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {data.hybridCommissions.obligations.map((ob: any) => (
+                      <tr key={ob.id}>
+                        <td className="py-2.5 px-4">
+                          <div className="font-mono font-bold">{ob.obligation_code}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {ob.booking?.reference_code || ob.booking_id.slice(0, 8)}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 font-semibold">
+                          {ob.professional?.business_name || ob.professional_id.slice(0, 8)}
+                        </td>
+                        <td className="py-2.5 px-4 capitalize">
+                          {String(ob.direct_payment_method || "cash").replace(/_/g, " ")}
+                        </td>
+                        <td className="py-2.5 px-4 font-bold">{fmtNaira(ob.booking_gross_kobo)}</td>
+                        <td className="py-2.5 px-4">
+                          <div>Due: <strong>{fmtNaira(ob.commission_due_kobo)}</strong></div>
+                          <div className="text-[11px] text-emerald-600">Paid: {fmtNaira(ob.commission_paid_kobo)}</div>
+                          {ob.commission_outstanding_kobo > 0 && (
+                            <div className="text-[11px] text-amber-600 font-bold">
+                              Bal: {fmtNaira(ob.commission_outstanding_kobo)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 uppercase font-bold">
+                          {String(ob.status).replace(/_/g, " ")}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div className="flex flex-wrap gap-1.5">
+                            {(ob.status === "outstanding" || ob.status === "partially_collected") &&
+                              capabilities.canEditFinance && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    runHybridAction(
+                                      { action: "trigger_fifo_recovery", professionalId: ob.professional_id },
+                                      `Executed FIFO wallet commission recovery for ${ob.professional?.business_name || "professional"}.`
+                                    )
+                                  }
+                                  className="px-2 py-1 rounded-lg bg-[#E8590C] text-white text-[11px] font-bold"
+                                >
+                                  Recover Now
+                                </button>
+                              )}
+                            {ob.status !== "waived" && ob.status !== "reversed" && capabilities.canApproveRefunds && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  const reason = window.prompt(
+                                    `Enter audit reason to waive unpaid commission for ${ob.obligation_code}:`
+                                  );
+                                  if (!reason || reason.trim().length < 5) return;
+                                  runHybridAction(
+                                    { action: "waive_obligation", obligationId: ob.id, reason: reason.trim() },
+                                    `Commission obligation ${ob.obligation_code} waived.`
+                                  );
+                                }}
+                                className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] font-bold"
+                              >
+                                Waive
+                              </button>
+                            )}
+                            {ob.status !== "reversed" && capabilities.canApproveRefunds && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => {
+                                  const reason = window.prompt(
+                                    `Enter audit reason to reverse commission obligation ${ob.obligation_code}:`
+                                  );
+                                  if (!reason || reason.trim().length < 5) return;
+                                  runHybridAction(
+                                    { action: "reverse_obligation", obligationId: ob.id, reason: reason.trim() },
+                                    `Commission obligation ${ob.obligation_code} reversed.`
+                                  );
+                                }}
+                                className="px-2 py-1 rounded-lg border border-red-300 text-red-600 text-[11px] font-bold"
+                              >
+                                Reverse
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Direct-Payment Bookings Awaiting Confirmation / Arbitration */}
+          <div className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-[#343B44]">
+              <h3 className="text-sm font-extrabold">
+                Direct-Payment Bookings ({data.hybridCommissions?.directBookings.length || 0}) &amp; Online Bookings ({data.hybridCommissions?.onlineBookings.length || 0})
+              </h3>
+            </div>
+            {!data.hybridCommissions?.directBookings.length ? (
+              <p className="text-xs text-slate-500 p-6 text-center">
+                No direct-payment bookings recorded yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[680px]">
+                  <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-2.5 px-4">Booking</th>
+                      <th className="py-2.5 px-4">Method</th>
+                      <th className="py-2.5 px-4">Amount</th>
+                      <th className="py-2.5 px-4">Dual Confirmation</th>
+                      <th className="py-2.5 px-4">Commission Status</th>
+                      <th className="py-2.5 px-4">Arbitration</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {data.hybridCommissions.directBookings.map((b: any) => (
+                      <tr key={b.id}>
+                        <td className="py-2.5 px-4">
+                          <div className="font-mono font-bold">{b.reference_code}</div>
+                          <div className="text-[11px] text-slate-400 truncate max-w-[200px]">{b.title}</div>
+                        </td>
+                        <td className="py-2.5 px-4 capitalize">
+                          {String(b.direct_payment_method || "cash").replace(/_/g, " ")}
+                        </td>
+                        <td className="py-2.5 px-4 font-bold">
+                          {fmtNaira(b.direct_payment_amount_kobo || b.agreed_amount_kobo)}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div>Customer: {b.customer_payment_confirmed_at ? "✓ Confirmed" : "Pending"}</div>
+                          <div>Pro: {b.pro_payment_confirmed_at ? "✓ Confirmed" : "Pending"}</div>
+                        </td>
+                        <td className="py-2.5 px-4 uppercase font-bold">
+                          {String(b.commission_collection_status || "none").replace(/_/g, " ")}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          {b.payment_status !== "paid" && capabilities.canApproveRefunds && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                runHybridAction(
+                                  { action: "arbitrate_direct_payment", bookingId: b.id },
+                                  `Arbitrated and settled direct-payment commission for ${b.reference_code}.`
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-[#1F2328] text-white text-[11px] font-bold"
+                            >
+                              Admin Settle
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
       {/* TAB 4: SUBSCRIPTIONS (PRO / BUSINESS / EMPLOYER)                  */}
       {/* ================================================================= */}
       {activeTab === "subscriptions" && (
@@ -1001,7 +1289,7 @@ export function FinanceHubClient({
       )}
 
       {/* ================================================================= */}
-      {/* TAB 9: REFUNDS & DISPUTES                                         */}
+      {/* TAB 9: REFUNDS & REVERSALS                                      */}
       {/* ================================================================= */}
       {activeTab === "refunds" && (
         <div className="space-y-5">

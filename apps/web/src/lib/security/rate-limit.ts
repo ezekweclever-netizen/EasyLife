@@ -1,7 +1,7 @@
 /**
  * Sliding-Window Rate Limiter for Sensitive Server Endpoints
  * Protects Auth, AI Problem Categorization, Quotation Submission,
- * Dispute Creation, and Administrative Endpoints.
+ * Support Enquiries, and Administrative Endpoints.
  */
 
 export interface RateLimitConfig {
@@ -25,11 +25,6 @@ export const RATE_LIMIT_POLICIES = {
     id: "quotation_submission",
     windowMs: 60_000, // 1 minute
     maxRequests: 15,
-  },
-  DISPUTE_CREATION: {
-    id: "dispute_creation",
-    windowMs: 300_000, // 5 minutes
-    maxRequests: 5,
   },
   ADMIN_MUTATION: {
     id: "admin_mutation",

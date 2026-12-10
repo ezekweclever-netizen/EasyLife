@@ -260,7 +260,7 @@ export default async function PostANeedPage({
           preloadedPros={preloadedPros}
         />
 
-        {/* How Post a Need Works (The 4-Step Escrow & Quotation Guarantee) */}
+        {/* How Post a Need Works (The 4-Step Quotation & Flexible Payment Flow) */}
         <div className="space-y-6 pt-6">
           <div className="text-center max-w-xl mx-auto space-y-1.5">
             <h2 className="text-xl sm:text-2xl font-bold text-[#1F2328] dark:text-[#FAF7F3]">

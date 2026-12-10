@@ -43,8 +43,9 @@ export function getNotificationIcon(type: string): string {
       return "🛡️";
     case "customer_review":
       return "⭐";
-    case "dispute_update":
-      return "⚖️";
+    case "support_enquiry":
+    case "support_update":
+      return "💬";
     default:
       return "🔔";
   }

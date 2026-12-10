@@ -40,7 +40,7 @@ export default async function AdminLoginPage({
               Administrator Sign In
             </h1>
             <p className="text-xs text-slate-400 max-w-sm">
-              Sign in with an authorised EasyLife administrator account to review KYC verifications, resolve disputes, and govern hub operations across Port Harcourt, Lagos, and Abuja.
+              Sign in with an authorised EasyLife administrator account to review KYC verifications, assist customer support enquiries, and govern hub operations across Port Harcourt, Lagos, and Abuja.
             </p>
           </div>
         </div>

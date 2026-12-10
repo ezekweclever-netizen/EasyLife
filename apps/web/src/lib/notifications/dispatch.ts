@@ -102,7 +102,7 @@ export async function notifyNewBookingCreated(params: {
 }
 
 /**
- * Synchronised Customer + Professional notifications when a booking escrow payment succeeds.
+ * Synchronised Customer + Professional notifications when an online booking payment succeeds.
  */
 export async function notifyBookingPaymentConfirmed(params: {
   reference: string;
@@ -153,7 +153,7 @@ export async function notifyBookingPaymentConfirmed(params: {
           userId: customerId,
           notificationType: "payment_confirmed",
           title: `Payment Confirmed — ${formattedAmount}`,
-          body: `Your escrow payment for booking #${bookingRef} (${formattedAmount}) was received and is safely protected.`,
+          body: `Your online payment for booking #${bookingRef} (${formattedAmount}) has been confirmed.`,
           actionUrl: params.bookingId ? `/bookings/${params.bookingId}` : "/profile",
           entityType: "payment",
           entityId: params.bookingId ?? null,
@@ -171,8 +171,8 @@ export async function notifyBookingPaymentConfirmed(params: {
         dispatchPlatformNotification({
           userId: proUserId,
           notificationType: "payment_confirmed",
-          title: `Escrow Funded for #${bookingRef}`,
-          body: `Customer funded ${formattedAmount} into escrow for booking #${bookingRef}. You are clear to proceed.`,
+          title: `Online Payment Confirmed for #${bookingRef}`,
+          body: `Customer completed online payment of ${formattedAmount} for booking #${bookingRef}. You are clear to proceed.`,
           actionUrl: params.bookingId ? `/pro/jobs/${params.bookingId}` : "/pro/earnings",
           entityType: "payment",
           entityId: params.bookingId ?? null,

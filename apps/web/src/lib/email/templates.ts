@@ -114,7 +114,7 @@ export function renderBookingConfirmationEmail(params: {
       <p><strong>Amount:</strong> ₦${Number(params.totalNaira || 0).toLocaleString("en-NG")}</p>
     </div>
     <div class="alert">
-      🛡️ <strong>EasyLife Escrow Protection:</strong> Your funds are held securely. You will release payout using your 4-digit Job Completion PIN only after inspecting finished work.
+      🛡️ <strong>Payment Confirmed:</strong> Your online booking payment has been verified via Paystack. Need assistance at any stage? Contact EasyLife Customer Support directly via WhatsApp or our website Contact Form.
     </div>
     <p style="text-align: center;">
       <a href="${APP_URL}/bookings" class="btn">View Booking Details →</a>
@@ -209,36 +209,6 @@ export function renderVerificationUpdateEmail(params: {
   return { html, text, subject };
 }
 
-export function renderDisputeUpdateEmail(params: {
-  userName: string;
-  disputeRef: string;
-  bookingRef: string;
-  disputeStatus: string;
-  resolutionSummary?: string;
-}): { html: string; text: string; subject: string } {
-  const subject = `Dispute Update: Case ${params.disputeRef} (${params.disputeStatus.toUpperCase()})`;
-  const html = baseHtmlLayout(
-    subject,
-    `<h2>Dispute Case Status Update</h2>
-    <p>Hello ${params.userName}, an update has been recorded on your service case.</p>
-    <div class="card">
-      <p><strong>Dispute Ref:</strong> ${params.disputeRef}</p>
-      <p><strong>Booking Ref:</strong> ${params.bookingRef}</p>
-      <p><strong>Current Status:</strong> <span style="text-transform: uppercase; font-weight: bold;">${params.disputeStatus}</span></p>
-      ${params.resolutionSummary ? `<p><strong>Administrator Determination:</strong> ${params.resolutionSummary}</p>` : ""}
-    </div>
-    <div class="alert">
-      ⚖️ <strong>Escrow Protection Active:</strong> Escrow payout remains protected under administrative oversight until binding resolution.
-    </div>
-    <p style="text-align: center;">
-      <a href="${APP_URL}/bookings" class="btn">View Dispute Case →</a>
-    </p>`
-  );
-
-  const text = `Dispute Case Update: ${params.disputeRef}\nStatus: ${params.disputeStatus}\nView at: ${APP_URL}/bookings`;
-  return { html, text, subject };
-}
-
 export function renderEmailTemplate(
   type: TransactionalEmailType,
   data: any
@@ -286,14 +256,6 @@ export function renderEmailTemplate(
         professionalName: data.professionalName || "Professional",
         status: data.status || "reviewed",
         adminNotes: data.notes || data.adminNotes,
-      });
-    case "dispute_update":
-      return renderDisputeUpdateEmail({
-        userName: data.name || data.userName || "User",
-        disputeRef: data.disputeId || data.disputeRef || "DSP-EASYLIFE",
-        bookingRef: data.bookingId || data.bookingRef || "BK-EASYLIFE",
-        disputeStatus: data.status || data.disputeStatus || "under_review",
-        resolutionSummary: data.notes || data.resolutionSummary,
       });
     default:
       throw new Error(`Unsupported email template type: ${type}`);

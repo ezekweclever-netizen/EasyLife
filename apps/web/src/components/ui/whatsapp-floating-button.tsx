@@ -1,17 +1,22 @@
 "use client";
 
 import React from "react";
+import { OFFICIAL_SUPPORT_WHATSAPP_NUMBER } from "@/lib/support/support-config";
 
 export function WhatsAppFloatingButton({
-  phone = "2347049948582",
+  phone = OFFICIAL_SUPPORT_WHATSAPP_NUMBER,
   message,
 }: {
   phone?: string;
   message?: string;
 }) {
+  const digits = (phone || OFFICIAL_SUPPORT_WHATSAPP_NUMBER).replace(/\D/g, "");
+  const normalizedPhone = digits.startsWith("0") && digits.length === 11
+    ? `234${digits.slice(1)}`
+    : digits || OFFICIAL_SUPPORT_WHATSAPP_NUMBER;
   const url = message
-    ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
-    : `https://wa.me/${phone}`;
+    ? `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/${normalizedPhone}`;
 
   return (
     <aside

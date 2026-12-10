@@ -57,18 +57,6 @@ export const STORAGE_BUCKET_RULES: Record<
     ],
     allowedExtensions: ["jpg", "jpeg", "png", "webp", "pdf"],
   },
-  "maintenance-and-disputes": {
-    bucketId: "maintenance-and-disputes",
-    isPublic: false,
-    maxSizeBytes: 10 * 1024 * 1024, // 10 MB
-    allowedMimeTypes: [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "application/pdf",
-    ],
-    allowedExtensions: ["jpg", "jpeg", "png", "webp", "pdf"],
-  },
   "message-attachments": {
     bucketId: "message-attachments",
     isPublic: false,
@@ -95,18 +83,6 @@ export const STORAGE_BUCKET_RULES: Record<
   },
   "maintenance-invoices": {
     bucketId: "maintenance-invoices",
-    isPublic: false,
-    maxSizeBytes: 10 * 1024 * 1024, // 10 MB
-    allowedMimeTypes: [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "application/pdf",
-    ],
-    allowedExtensions: ["jpg", "jpeg", "png", "webp", "pdf"],
-  },
-  "dispute-evidence": {
-    bucketId: "dispute-evidence",
     isPublic: false,
     maxSizeBytes: 10 * 1024 * 1024, // 10 MB
     allowedMimeTypes: [
@@ -219,10 +195,7 @@ export function validateStorageUpload(
           "FORBIDDEN: First folder segment must match the authenticated uploader user_id.",
       };
     }
-  } else if (
-    input.bucketId === "service-request-media" ||
-    input.bucketId === "maintenance-and-disputes"
-  ) {
+  } else if (input.bucketId === "service-request-media") {
     if (
       segments.length < 3 ||
       (segments[1] !== input.uploaderUserId && input.uploaderRole !== "admin")

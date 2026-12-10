@@ -432,8 +432,8 @@ export function BookingWizard({
             <div className="flex items-start gap-3">
               <span className="w-6 h-6 rounded-full bg-[#E6E0D8] text-[#475569] flex items-center justify-center font-bold text-xs shrink-0">3</span>
               <div>
-                <p className="font-bold text-[#1F2328]">Escrow Payment & Arrival</p>
-                <p className="text-[#64748B]">Your funds are held securely in escrow. Technician arrives at your preferred schedule.</p>
+                <p className="font-bold text-[#1F2328]">Flexible Payment &amp; Arrival</p>
+                <p className="text-[#64748B]">Pay online via Paystack or pay your professional directly. Technician arrives at your preferred schedule.</p>
               </div>
             </div>
           </div>
@@ -999,13 +999,13 @@ export function BookingWizard({
               )}
             </div>
 
-            {/* Escrow Guarantee Callout */}
+            {/* Payment Info Callout */}
             <div className="p-4 rounded-xl bg-[#FCEBDD] border border-[#FCEBDD] text-xs text-[#E8590C] space-y-1">
               <p className="font-bold flex items-center gap-1.5">
                 <span>🛡️ Zero Upfront Risk Guarantee</span>
               </p>
               <p className="text-[#4A525C] leading-relaxed">
-                Submitting this request does not charge your card. You will receive quotation(s) with parts and labor breakdown. Payment is funded into protected EasyLife escrow only when you approve the quote.
+                Submitting this request does not charge your card. You will receive quotation(s) with parts and labor breakdown. Once you approve a quote, choose to pay online via Paystack or pay your professional directly.
               </p>
             </div>
 

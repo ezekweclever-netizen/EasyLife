@@ -228,7 +228,7 @@ export function AIAssistantChat({
                 onClick={() => handleSendMessage(s)}
                 className="text-left px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#1F2328] hover:bg-teal-50 dark:bg-teal-950/60 hover:text-teal-900 border border-slate-200 dark:border-[#2E343B] hover:border-teal-300 dark:border-teal-700 transition text-slate-700 dark:text-slate-200 leading-snug"
               >
-                "{s}"
+                &ldquo;{s}&rdquo;
               </button>
             ))}
           </div>

@@ -150,7 +150,7 @@ export function RevenueStreamControlsClient({
             🛡️ Financial Integrity &amp; Professional Wallet Protection
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Disabling any stream immediately blocks <strong>new</strong> payment initiation on both frontend and backend while preserving historical financial records, active subscriptions/badges, refunds, disputes, already-initiated in-flight payments (within validity window), and all existing professional wallet balances &amp; pending withdrawals.
+            Disabling any stream immediately blocks <strong>new</strong> payment initiation on both frontend and backend while preserving historical financial records, active subscriptions/badges, refunds, already-initiated in-flight payments (within validity window), and all existing professional wallet balances &amp; pending withdrawals.
           </p>
         </div>
       </div>

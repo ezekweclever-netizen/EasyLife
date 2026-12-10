@@ -50,8 +50,6 @@ const NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
       { href: "/admin/finance", label: "Revenue & Monetisation", icon: "🏦", section: "finance_transactions" },
       { href: "/admin/payouts", label: "Payouts & Wallets", icon: "💸", section: "wallets_payouts" },
       { href: "/admin/revenue-controls", label: "Revenue Stream Controls", icon: "⚡", section: "revenue_controls" },
-      { href: "/admin/commissions", label: "Commission Rates", icon: "💰", section: "finance_transactions" },
-      { href: "/admin/subscriptions", label: "Subscriptions", icon: "💳", section: "subscriptions" },
     ],
   },
   {
@@ -73,7 +71,7 @@ const NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
     items: [
       { href: "/admin/bookings", label: "Bookings", icon: "📋", section: "bookings" },
       { href: "/admin/quotations", label: "Quotes", icon: "📑", section: "bookings" },
-      { href: "/admin/disputes", label: "Disputes", icon: "⚖️", section: "disputes_support" },
+      { href: "/admin/support", label: "Customer Support", icon: "💬", section: "disputes_support" },
       { href: "/admin/reviews", label: "Reviews", icon: "⭐", section: "disputes_support" },
       { href: "/admin/risk-flags", label: "Safety Flags", icon: "🚩", section: "disputes_support" },
       { href: "/admin/notifications", label: "Notifications", icon: "🔔", section: "notifications" },

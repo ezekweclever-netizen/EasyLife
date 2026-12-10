@@ -6,10 +6,15 @@ import type { ControlledRevenueStreamKey } from "@/lib/finance/revenue-stream-co
 
 export interface InitializePaymentInput {
   bookingId?: string;
+  professionalId?: string;
   userId: string;
   userEmail: string;
   amountNaira: number;
-  revenueStream?: ControlledRevenueStreamKey;
+  revenueStream?: ControlledRevenueStreamKey | "wallet_top_up";
+  paymentMode?: "online_paystack" | "wallet_top_up";
+  splitSubaccountCode?: string | null;
+  splitTransactionChargeKobo?: number | null;
+  splitBearer?: "account" | "subaccount";
   metadata?: Record<string, any>;
   callbackUrl?: string;
 }
@@ -53,7 +58,13 @@ export interface PaymentTransactionRecord {
   currency: string;
   channel: string;
   status: "pending" | "processing" | "successful" | "failed" | "refunded" | "partially_refunded" | "abandoned";
-  revenue_stream?: ControlledRevenueStreamKey;
+  revenue_stream?: ControlledRevenueStreamKey | "wallet_top_up";
+  payment_mode?: "online_paystack" | "wallet_top_up" | "direct_payment";
+  professional_id?: string | null;
+  split_applied?: boolean;
+  paystack_subaccount_code?: string | null;
+  split_platform_commission_kobo?: number;
+  split_pro_settlement_kobo?: number;
   initiated_before_stream_disable?: boolean;
   expires_at?: string | null;
   paystack_reference: string | null;

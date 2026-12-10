@@ -12,6 +12,7 @@ import {
 import { getUnreadMessageCount } from "@/lib/supabase/messages";
 import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 import { MessageProButton } from "@/components/booking/message-pro-button";
 import { getSimpleBookingStatus } from "@/lib/catalogue-display";
 
@@ -42,9 +43,9 @@ interface BookingsPageProps {
 
 function getPaymentStatusBadge(booking: CustomerBookingItem): { label: string; className: string } {
   const ps = (booking.payment_status || "").toLowerCase();
-  if (ps === "paid" || ps === "held_in_escrow" || ps === "escrow_held") {
+  if (ps === "paid") {
     return {
-      label: "Paid · Escrow",
+      label: "Paid",
       className:
         "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
     };
@@ -374,6 +375,13 @@ export default async function CustomerBookingsPage({ searchParams }: BookingsPag
             </div>
           </div>
         )}
+
+        <DirectSupportPanel
+          title="Issue With a Booking?"
+          description="Reach EasyLife Customer Support directly on WhatsApp or send us a message with your booking reference."
+          accountType="customer"
+          category="booking_issue"
+        />
       </main>
     </div>
   );

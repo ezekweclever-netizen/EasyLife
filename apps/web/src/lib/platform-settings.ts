@@ -44,7 +44,6 @@ export const DEFAULT_MARKETPLACE_SETTINGS: MarketplacePlatformSettings = {
   require_service_approval: true,
   show_paused_services_in_catalogue: false,
   default_quotation_expiry_hours: 48,
-  dispute_auto_escalate_hours: 48,
   maintenance_mode_enabled: false,
   maintenance_mode_message: "",
 };
@@ -273,10 +272,6 @@ export function buildStructuredPlatformSettings(
     default_quotation_expiry_hours: asNumber(
       rawMkt.default_quotation_expiry_hours,
       DEFAULT_MARKETPLACE_SETTINGS.default_quotation_expiry_hours
-    ),
-    dispute_auto_escalate_hours: asNumber(
-      rawMkt.dispute_auto_escalate_hours,
-      DEFAULT_MARKETPLACE_SETTINGS.dispute_auto_escalate_hours
     ),
     maintenance_mode_enabled: asBool(
       rawMkt.maintenance_mode_enabled,

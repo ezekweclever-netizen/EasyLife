@@ -206,12 +206,12 @@ export function AdminReviewModerator({ initialReviews }: AdminReviewModeratorPro
               <div className="space-y-1">
                 {r.title && <h4 className="text-sm font-bold text-slate-900 dark:text-white">{r.title}</h4>}
                 <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
-                  "{r.comment}"
+                  &ldquo;{r.comment}&rdquo;
                 </p>
                 {r.original_comment && r.original_comment !== r.comment && (
                   <div className="p-3 bg-slate-50 dark:bg-[#1F2328] rounded-xl border border-slate-200 dark:border-[#2E343B] text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-1">
                     <span className="font-bold block text-slate-700 dark:text-slate-200">Original Submission:</span>
-                    "{r.original_comment}"
+                    &ldquo;{r.original_comment}&rdquo;
                   </div>
                 )}
               </div>
@@ -219,7 +219,7 @@ export function AdminReviewModerator({ initialReviews }: AdminReviewModeratorPro
               {/* Professional Response if any */}
               {r.professional_response && (
                 <div className="p-3 bg-teal-50 dark:bg-teal-950/60/70 rounded-2xl border border-teal-200 dark:border-teal-800 text-xs text-teal-950 italic">
-                  <strong>Specialist Response:</strong> "{r.professional_response}"
+                  <strong>Specialist Response:</strong> &ldquo;{r.professional_response}&rdquo;
                 </div>
               )}
 

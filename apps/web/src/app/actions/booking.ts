@@ -84,6 +84,8 @@ export async function createBookingAction(
   const aiCategorizationMetaRaw = String(formData.get("aiCategorizationMeta") || "").trim();
   const isCustomTask = formData.get("isCustomTask") === "true" || isCustomCategory;
   const neighbourhood = String(formData.get("neighbourhood") || "").trim();
+  const rawPaymentMode = String(formData.get("paymentMode") || "").trim();
+  const rawDirectMethod = String(formData.get("directPaymentMethod") || "").trim();
 
   const budgetEstimateNaira = budgetEstimateNairaRaw
     ? parseFloat(budgetEstimateNairaRaw.replace(/[^0-9.]/g, ""))
@@ -249,6 +251,15 @@ export async function createBookingAction(
     preferred_date: preferredDate || null,
     preferred_time_slot: preferredTimeSlot || null,
     currency_code: "NGN",
+    payment_mode:
+      rawPaymentMode === "online_paystack" || rawPaymentMode === "direct_payment"
+        ? rawPaymentMode
+        : "unselected",
+    direct_payment_method:
+      rawPaymentMode === "direct_payment" &&
+      ["cash", "bank_transfer", "pos", "other"].includes(rawDirectMethod)
+        ? rawDirectMethod
+        : null,
   };
 
   if (budgetEstimateKobo && budgetEstimateKobo > 0) {

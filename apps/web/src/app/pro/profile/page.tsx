@@ -16,6 +16,7 @@ import { getOperatingNeighbourhoods } from "@/lib/supabase/matching";
 import { getUserVerificationSummary } from "@/lib/verification/verification-service";
 import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
 import { ProProfileHub } from "@/components/pro/pro-profile-hub";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -100,15 +101,23 @@ export default async function ProProfilePage({ searchParams }: ProProfilePagePro
     : "details";
 
   return (
-    <ProProfileHub
-      profile={profile}
-      categories={categories}
-      catalogueTree={catalogueTree}
-      neighbourhoods={neighbourhoods}
-      eligibilities={eligibilities}
-      checklist={checklist}
-      verificationSummary={verificationSummary}
-      initialTab={initialTab}
-    />
+    <div className="space-y-6">
+      <ProProfileHub
+        profile={profile}
+        categories={categories}
+        catalogueTree={catalogueTree}
+        neighbourhoods={neighbourhoods}
+        eligibilities={eligibilities}
+        checklist={checklist}
+        verificationSummary={verificationSummary}
+        initialTab={initialTab}
+      />
+      <DirectSupportPanel
+        title="Account &amp; Profile Support"
+        description="Need help updating your profile, verification documents, or settings? Contact EasyLife Customer Support directly."
+        accountType="professional"
+        category="verification_issue"
+      />
+    </div>
   );
 }

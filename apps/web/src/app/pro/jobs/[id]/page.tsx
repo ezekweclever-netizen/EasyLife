@@ -8,7 +8,9 @@ import {
   getProJobById,
 } from "@/lib/supabase/pro";
 import { JobStatusActions } from "@/components/pro/job-status-actions";
+import { ProJobPaymentCard } from "@/components/pro/pro-job-payment-card";
 import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 export const metadata: Metadata = {
   title: "Service Request Details — EasyLife Pro",
@@ -174,7 +176,7 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
               </p>
               {isAcceptedOrBeyond && (
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium mt-1">
-                  ✓ Booking confirmed. Escrow secured.
+                  ✓ Booking confirmed and ready for service delivery.
                 </p>
               )}
             </div>
@@ -199,23 +201,22 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
           </div>
         )}
 
-        {/* Agreed Financials if assigned */}
-        {job.agreed_amount_kobo && (
-          <div className="p-4 rounded-xl bg-teal-50 dark:bg-teal-950/60/70 border border-teal-200 dark:border-teal-800 flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Agreed Escrow Job Value
-              </span>
-              <p className="text-[11px] text-teal-800 dark:text-[#F06A1F]">
-                Locked securely in EasyLife Escrow. Transferred to wallet upon completion sign-off.
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-xl font-extrabold text-[#E8590C]">
-                ₦{(job.agreed_amount_kobo / 100).toLocaleString("en-NG")}
-              </span>
-            </div>
-          </div>
+        {/* Hybrid Payment Mode, Direct-Payment Confirmation & Financials */}
+        {isAssigned && (
+          <ProJobPaymentCard
+            bookingId={job.id}
+            referenceCode={job.reference_code}
+            agreedAmountKobo={job.agreed_amount_kobo}
+            paymentMode={job.payment_mode}
+            paymentStatus={job.payment_status}
+            directPaymentMethod={job.direct_payment_method}
+            directPaymentAmountKobo={job.direct_payment_amount_kobo}
+            customerPaymentConfirmedAt={job.customer_payment_confirmed_at}
+            proPaymentConfirmedAt={job.pro_payment_confirmed_at}
+            commissionCollectionStatus={job.commission_collection_status}
+            onlineSplitApplied={job.online_split_applied}
+            bookingStatus={job.status}
+          />
         )}
 
         {/* Completion Notes if present */}
@@ -277,6 +278,14 @@ export default async function ProJobDetailsPage({ params }: ProJobDetailsPagePro
           )}
         </div>
       </div>
+
+      <DirectSupportPanel
+        title="Need Help With This Job?"
+        description="Contact EasyLife Customer Support directly via WhatsApp or the support form with this booking reference."
+        accountType="professional"
+        category="booking_issue"
+        bookingReference={job.reference_code}
+      />
     </div>
   );
 }

@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   customerConfirmCompletionAction,
   customerReportIncompleteWorkAction,
 } from "@/app/actions/completion";
+import {
+  buildContactSupportPath,
+  buildWhatsAppSupportUrl,
+} from "@/lib/support/support-config";
 
 interface JobCompletionCardProps {
   bookingId: string;
@@ -16,7 +21,6 @@ interface JobCompletionCardProps {
   proMarkedCompleteAt?: string | null;
   reworkNotes?: string | null;
   reworkCount?: number;
-  onOpenDispute: () => void;
   onOpenReview: () => void;
   hasReview?: boolean;
 }
@@ -30,7 +34,6 @@ export function JobCompletionCard({
   proMarkedCompleteAt,
   reworkNotes,
   reworkCount = 0,
-  onOpenDispute,
   onOpenReview,
   hasReview = false,
 }: JobCompletionCardProps) {
@@ -109,7 +112,7 @@ export function JobCompletionCard({
               {proName} Marked This Job as Complete
             </h2>
             <p className="text-xs sm:text-sm text-amber-900">
-              Please inspect the completed work. Confirm to release payment from escrow, or report any incomplete tasks.
+              Please inspect the completed work. Confirm once satisfied, report any incomplete tasks, or contact Customer Support if you need help.
             </p>
           </div>
           {proMarkedCompleteAt && (
@@ -127,7 +130,7 @@ export function JobCompletionCard({
               Specialist Completion Notes
             </span>
             <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line font-medium">
-              "{proNotes}"
+              &ldquo;{proNotes}&rdquo;
             </p>
           </div>
         )}
@@ -152,7 +155,7 @@ export function JobCompletionCard({
             onClick={handleConfirmCompletion}
             className="flex-1 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2"
           >
-            ✓ Confirm Completion &amp; Release Escrow
+            ✓ Confirm Job Completion
           </button>
 
           <button
@@ -167,14 +170,28 @@ export function JobCompletionCard({
             Report Incomplete Work
           </button>
 
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={onOpenDispute}
-            className="px-4 py-3.5 rounded-2xl border border-red-200 dark:border-red-800 text-red-600 hover:bg-red-50 dark:bg-red-950/60 font-bold text-xs transition"
+          <a
+            href={buildWhatsAppSupportUrl({
+              accountType: "customer",
+              topic: "booking_issue",
+              bookingReference: referenceCode,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1FB857] text-white font-bold text-xs transition text-center"
           >
-            File Formal Dispute
-          </button>
+            WhatsApp Support ↗
+          </a>
+          <Link
+            href={buildContactSupportPath({
+              accountType: "customer",
+              category: "booking_issue",
+              bookingReference: referenceCode,
+            })}
+            className="px-4 py-3.5 rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-slate-700 dark:text-slate-200 font-bold text-xs transition text-center"
+          >
+            Contact Support
+          </Link>
         </div>
 
         {/* Rework Modal */}
@@ -279,16 +296,32 @@ export function JobCompletionCard({
           <span>⚠ Rework in Progress (Cycle #{reworkCount})</span>
         </div>
         <p className="text-slate-800 dark:text-slate-100 font-medium">
-          You requested corrections on this job: <span className="italic">"{reworkNotes}"</span>. The specialist has been notified to resolve these items.
+          You requested corrections on this job: <span className="italic">&ldquo;{reworkNotes}&rdquo;</span>. The specialist has been notified to resolve these items.
         </p>
-        <div className="flex items-center gap-4 pt-1">
-          <button
-            type="button"
-            onClick={onOpenDispute}
-            className="text-red-600 hover:text-red-800 dark:text-red-300 font-bold text-xs"
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            href={buildWhatsAppSupportUrl({
+              bookingReference: referenceCode,
+              topic: "Booking issue",
+              customMessage: `Hello EasyLife Support, I need assistance with specialist rework follow-up on booking ${referenceCode}.`,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 font-bold text-xs underline"
           >
-            File Formal Dispute if specialist does not return →
-          </button>
+            WhatsApp Support →
+          </a>
+          <Link
+            href={buildContactSupportPath({
+              bookingReference: referenceCode,
+              category: "booking_issue",
+              accountType: "customer",
+              subject: `Rework follow-up for ${referenceCode}`,
+            })}
+            className="text-[#E8590C] hover:text-[#C84A06] font-bold text-xs underline"
+          >
+            Contact Support Form →
+          </Link>
         </div>
       </section>
     );
@@ -307,7 +340,7 @@ export function JobCompletionCard({
               This Service Request is Successfully Closed
             </h2>
             <p className="text-xs text-emerald-800 dark:text-emerald-300">
-              Escrow funds have been released to {proName}.
+              Job completion has been confirmed for {proName}.
             </p>
           </div>
 

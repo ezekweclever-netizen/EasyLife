@@ -27,7 +27,7 @@ export function VerificationBanner({
               Verified EasyLife Professional
             </h3>
             <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
-              Your identity and trade credentials have been verified by EasyLife Operations. You are fully eligible to send quotes, accept service requests, and receive guaranteed escrow payouts.
+              Your identity and trade credentials have been verified by EasyLife Operations. You are fully eligible to send quotes, accept service requests, and receive direct or online Paystack payouts.
             </p>
           </div>
         </div>

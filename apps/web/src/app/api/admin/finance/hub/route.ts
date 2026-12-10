@@ -206,7 +206,6 @@ export async function POST(req: NextRequest) {
       paymentTransactionId: String(body.paymentTransactionId || ""),
       amountNaira: Number(body.amountNaira || 0),
       reason: String(body.reason || ""),
-      disputeId: typeof body.disputeId === "string" ? body.disputeId : null,
     });
     return NextResponse.json(res, { status: res.ok ? 200 : res.status || 400 });
   }

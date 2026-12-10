@@ -10,7 +10,7 @@ interface PerformanceStatsProps {
   activeJobsCount: number;
   responseRatePct: number;
   walletBalanceKobo: number;
-  inEscrowKobo: number;
+  pendingEarningsKobo: number;
 }
 
 export function PerformanceStats({
@@ -20,7 +20,7 @@ export function PerformanceStats({
   activeJobsCount,
   responseRatePct,
   walletBalanceKobo,
-  inEscrowKobo,
+  pendingEarningsKobo,
 }: PerformanceStatsProps) {
   const formatNaira = (kobo: number) => {
     const naira = kobo / 100;
@@ -61,11 +61,11 @@ export function PerformanceStats({
       highlight: false,
     },
     {
-      label: "Safe Payment Held",
-      value: formatNaira(inEscrowKobo),
-      subtext: "Held until job is done",
+      label: "Pending Earnings",
+      value: formatNaira(pendingEarningsKobo),
+      subtext: "Awaiting settlement",
       href: "/pro/earnings",
-      highlight: inEscrowKobo > 0,
+      highlight: pendingEarningsKobo > 0,
     },
     {
       label: "Available to Withdraw",

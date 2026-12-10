@@ -18,6 +18,7 @@ import {
   recordRefundAndLedgerAdjustment,
 } from "./ledger-service";
 import { assertRevenueStreamEnabled, getRevenueStreamControlsWithHistory } from "./revenue-stream-controls";
+import { getAdminHybridCommissionSnapshot } from "./hybrid-payments-service";
 import type { ControlledRevenueStreamKey } from "./revenue-stream-controls";
 import type { NonBookingRevenueStream, PlatformFinancialSummary } from "./types";
 
@@ -51,8 +52,8 @@ export async function getFinanceHubSnapshot(params?: {
     toolProductsRes,
     toolPurchasesRes,
     refundsRes,
-    disputesRes,
     expensesRes,
+    hybridCommissions,
   ] = await Promise.all([
     getPlatformFinancialSummary({ startAt: params?.startAt, endAt: params?.endAt }),
     getRevenueStreamControlsWithHistory(),
@@ -106,11 +107,9 @@ export async function getFinanceHubSnapshot(params?: {
       "/rest/v1/financial_refunds?select=*&order=created_at.desc&limit=100"
     ),
     supabaseAdminFetch<any[]>(
-      "/rest/v1/disputes?select=id,reference_code,booking_id,category,status,disputed_amount_kobo,refund_amount_kobo,created_at&order=created_at.desc&limit=50"
-    ),
-    supabaseAdminFetch<any[]>(
       "/rest/v1/financial_expenses?select=*&order=expense_date.desc,created_at.desc&limit=100"
     ),
+    getAdminHybridCommissionSnapshot(),
   ]);
 
   return {
@@ -133,8 +132,8 @@ export async function getFinanceHubSnapshot(params?: {
     toolProducts: toolProductsRes.ok && Array.isArray(toolProductsRes.data) ? toolProductsRes.data : [],
     toolPurchases: toolPurchasesRes.ok && Array.isArray(toolPurchasesRes.data) ? toolPurchasesRes.data : [],
     refunds: refundsRes.ok && Array.isArray(refundsRes.data) ? refundsRes.data : [],
-    disputes: disputesRes.ok && Array.isArray(disputesRes.data) ? disputesRes.data : [],
     expenses: expensesRes.ok && Array.isArray(expensesRes.data) ? expensesRes.data : [],
+    hybridCommissions,
   };
 }
 
@@ -641,7 +640,6 @@ export async function processAdminRefund(
     paymentTransactionId: string;
     amountNaira: number;
     reason: string;
-    disputeId?: string | null;
   }
 ) {
   const amountKobo = Math.round(Number(input.amountNaira) * 100);
@@ -659,7 +657,6 @@ export async function processAdminRefund(
     paymentTransactionId: tx.id,
     userId: tx.user_id,
     bookingId: tx.booking_id || null,
-    disputeId: input.disputeId || null,
     amountKobo,
     reason: input.reason.trim(),
     actorUserId,

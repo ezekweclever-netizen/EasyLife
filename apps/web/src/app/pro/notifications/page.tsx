@@ -8,7 +8,7 @@ import { NotificationsClient } from "@/components/notifications/notifications-cl
 
 export const metadata: Metadata = {
   title: "Notifications — EasyLife Pro",
-  description: "Real-time booking requests, customer messages, and escrow payment notifications.",
+  description: "Real-time booking requests, customer messages, and wallet payment notifications.",
 };
 
 export default async function ProNotificationsPage() {

@@ -5,7 +5,7 @@
  * 1. Duplicate accounts (shared phone numbers / emails)
  * 2. Repeated suspicious activity (high cancellation rate)
  * 3. Unusual booking patterns (rapid booking velocity)
- * 4. Repeated complaints (multiple disputes in short timeframe)
+ * 4. Repeated complaints (multiple support escalations in short timeframe)
  * 5. Suspicious review activity (self-review attempts, identical reviews)
  * 
  * STRICT COMPLIANCE:

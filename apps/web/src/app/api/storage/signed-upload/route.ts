@@ -10,7 +10,6 @@ const ALLOWED_CLIENT_BUCKETS = new Set<StorageBucketId>([
   "verification-documents",
   "avatars",
   "portfolio-media",
-  "dispute-evidence",
   "maintenance-invoices",
   "catalogue-assets",
   "applicant-cvs",

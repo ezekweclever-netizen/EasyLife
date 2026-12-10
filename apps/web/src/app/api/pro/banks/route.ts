@@ -10,8 +10,20 @@ export async function GET() {
 
   const res = await paystackTransfersService.listNigerianBanks();
   if (!res.ok) {
-    return NextResponse.json({ error: res.error || "Unable to load Nigerian banks." }, { status: 502 });
+    const status = res.errorCode === "PAYSTACK_NOT_CONFIGURED" ? 503 : 502;
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: res.mode,
+        errorCode: res.errorCode,
+        error: res.error || "Unable to load Nigerian banks.",
+      },
+      { status }
+    );
   }
 
-  return NextResponse.json({ ok: true, banks: res.banks });
+  return NextResponse.json(
+    { ok: true, mode: res.mode, banks: res.banks },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

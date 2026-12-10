@@ -13,7 +13,7 @@ import { AdminSidebar } from "@/components/admin/admin-sidebar";
 export const metadata: Metadata = {
   title: "EasyLife Operations & Marketplace Administration",
   description:
-    "Enterprise management console for user accounts, professional verification, dispute arbitration, financial governance, and marketplace operations.",
+    "Enterprise management console for user accounts, professional verification, customer support, financial governance, and marketplace operations.",
 };
 
 export default async function AdminLayout({

@@ -106,7 +106,7 @@ export async function generateMetadata({
     description:
       service.short_description ||
       service.description ||
-      `Book verified ${service.name} specialists across Port Harcourt, Lagos, and Abuja with escrow protection.`,
+      `Book verified ${service.name} specialists across Port Harcourt, Lagos, and Abuja with flexible online or direct payments.`,
   };
 }
 
@@ -543,7 +543,7 @@ export default async function ServiceDetailPage({
               </div>
 
               <p className="text-[11px] text-[#68797C] leading-relaxed">
-                Final pricing is agreed via an itemised quotation after technician review. Funds stay protected in EasyLife escrow until job sign-off.
+                Final pricing is agreed via an itemised quotation after technician review. Pay online via Paystack or pay your verified professional directly.
               </p>
             </aside>
           </div>

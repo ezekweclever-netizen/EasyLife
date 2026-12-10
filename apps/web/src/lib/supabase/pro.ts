@@ -218,6 +218,16 @@ export interface ProJobRequestItem {
   accepted_quotation_id: string | null;
   agreed_amount_kobo: number | null;
   currency_code: string;
+  payment_status?: string | null;
+  payment_mode?: "unselected" | "online_paystack" | "direct_payment" | null;
+  direct_payment_method?: "cash" | "bank_transfer" | "pos" | "other" | null;
+  direct_payment_amount_kobo?: number | null;
+  direct_payment_notes?: string | null;
+  customer_payment_confirmed_at?: string | null;
+  pro_payment_confirmed_at?: string | null;
+  commission_collection_status?: string | null;
+  platform_commission_kobo?: number | null;
+  online_split_applied?: boolean | null;
   pro_completion_notes: string | null;
   created_at: string;
   category?: {
@@ -252,11 +262,17 @@ export interface ProWithdrawalItem {
 
 export interface ProEarningsSummary {
   wallet_balance_kobo: number;
-  in_escrow_kobo: number;
+  pending_earnings_kobo: number;
   total_earned_kobo: number;
   total_platform_fees_kobo: number;
   withdrawn_kobo: number;
   pending_withdrawals_kobo: number;
+  outstanding_commission_kobo?: number;
+  total_commission_deducted_kobo?: number;
+  total_top_ups_kobo?: number;
+  total_direct_gmv_kobo?: number;
+  total_online_earned_kobo?: number;
+  total_split_settled_kobo?: number;
   completed_jobs_count: number;
   pending_quotations_count: number;
   transactions: Array<{
@@ -268,7 +284,10 @@ export interface ProEarningsSummary {
     gross_kobo: number;
     platform_fee_kobo: number;
     net_kobo: number;
-    status: "paid_to_wallet" | "in_escrow" | "pending_customer_signoff";
+    payment_mode?: string;
+    direct_payment_method?: string | null;
+    commission_collection_status?: string | null;
+    status: "paid_to_wallet" | "pending_settlement" | "pending_customer_signoff" | "direct_payment" | "paystack_split";
   }>;
   withdrawals: ProWithdrawalItem[];
   ledger_entries: Array<{
@@ -773,7 +792,7 @@ export async function getProEarningsSummary(
   if (!config) {
     return {
       wallet_balance_kobo: 0,
-      in_escrow_kobo: 0,
+      pending_earnings_kobo: 0,
       total_earned_kobo: 0,
       total_platform_fees_kobo: 0,
       withdrawn_kobo: 0,
@@ -796,14 +815,20 @@ export async function getProEarningsSummary(
       total_earned_kobo: number;
       total_commission_kobo: number;
       total_withdrawn_kobo: number;
+      outstanding_commission_kobo?: number;
+      total_commission_deducted_kobo?: number;
+      total_top_ups_kobo?: number;
+      total_direct_gmv_kobo?: number;
+      total_online_earned_kobo?: number;
+      total_split_settled_kobo?: number;
     }>>(
       config,
-      `/rest/v1/professional_wallets?professional_id=eq.${proId}&select=id,pending_balance_kobo,available_balance_kobo,reserved_withdrawal_kobo,total_earned_kobo,total_commission_kobo,total_withdrawn_kobo&limit=1`,
+      `/rest/v1/professional_wallets?professional_id=eq.${proId}&select=id,pending_balance_kobo,available_balance_kobo,reserved_withdrawal_kobo,total_earned_kobo,total_commission_kobo,total_withdrawn_kobo,outstanding_commission_kobo,total_commission_deducted_kobo,total_top_ups_kobo,total_direct_gmv_kobo,total_online_earned_kobo,total_split_settled_kobo&limit=1`,
       { accessToken }
     ),
     supabaseFetch<any[]>(
       config,
-      `/rest/v1/bookings?professional_id=eq.${proId}&select=id,reference_code,title,city,lga_or_district,status,payment_status,earnings_status,agreed_amount_kobo,platform_commission_kobo,professional_net_earnings_kobo,created_at&order=created_at.desc`,
+      `/rest/v1/bookings?professional_id=eq.${proId}&select=id,reference_code,title,city,lga_or_district,status,payment_status,payment_mode,direct_payment_method,direct_payment_amount_kobo,commission_collection_status,online_split_applied,earnings_status,agreed_amount_kobo,platform_commission_kobo,professional_net_earnings_kobo,created_at&order=created_at.desc`,
       { accessToken }
     ),
     supabaseFetch<ProWithdrawalItem[]>(
@@ -841,53 +866,41 @@ export async function getProEarningsSummary(
       b.earnings_status === "available";
     if (!isFinanciallyTracked) continue;
 
-    const gross = Number(b.agreed_amount_kobo || 0);
+    const gross = Number(b.direct_payment_amount_kobo || b.agreed_amount_kobo || 0);
     const fee = Number(b.platform_commission_kobo ?? 0);
     const net = Number(b.professional_net_earnings_kobo ?? Math.max(0, gross - fee));
     if (!gross) continue;
 
-    if (b.earnings_status === "available") {
-      transactions.push({
-        id: b.id,
-        date: b.created_at,
-        booking_reference: b.reference_code,
-        title: b.title,
-        customer_location: `${b.lga_or_district ? b.lga_or_district + ", " : ""}${b.city}`,
-        gross_kobo: gross,
-        platform_fee_kobo: fee,
-        net_kobo: net,
-        status: "paid_to_wallet",
-      });
+    const txBase = {
+      id: b.id,
+      date: b.created_at,
+      booking_reference: b.reference_code,
+      title: b.title,
+      customer_location: `${b.lga_or_district ? b.lga_or_district + ", " : ""}${b.city}`,
+      gross_kobo: gross,
+      platform_fee_kobo: fee,
+      net_kobo: net,
+      payment_mode: b.payment_mode || "online_paystack",
+      direct_payment_method: b.direct_payment_method || null,
+      commission_collection_status: b.commission_collection_status || "none",
+    };
+
+    if (b.payment_mode === "direct_payment") {
+      transactions.push({ ...txBase, status: "direct_payment" });
+    } else if (b.online_split_applied) {
+      transactions.push({ ...txBase, status: "paystack_split" });
+    } else if (b.earnings_status === "available") {
+      transactions.push({ ...txBase, status: "paid_to_wallet" });
     } else if (b.status === "pro_marked_complete") {
-      transactions.push({
-        id: b.id,
-        date: b.created_at,
-        booking_reference: b.reference_code,
-        title: b.title,
-        customer_location: `${b.lga_or_district ? b.lga_or_district + ", " : ""}${b.city}`,
-        gross_kobo: gross,
-        platform_fee_kobo: fee,
-        net_kobo: net,
-        status: "pending_customer_signoff",
-      });
+      transactions.push({ ...txBase, status: "pending_customer_signoff" });
     } else {
-      transactions.push({
-        id: b.id,
-        date: b.created_at,
-        booking_reference: b.reference_code,
-        title: b.title,
-        customer_location: `${b.lga_or_district ? b.lga_or_district + ", " : ""}${b.city}`,
-        gross_kobo: gross,
-        platform_fee_kobo: fee,
-        net_kobo: net,
-        status: "in_escrow",
-      });
+      transactions.push({ ...txBase, status: "pending_settlement" });
     }
   }
 
   // Authoritative balances directly from the ledger-reconciled professional_wallets table
   const walletBalanceKobo = Number(wallet?.available_balance_kobo ?? 0);
-  const inEscrowKobo = Number(wallet?.pending_balance_kobo ?? 0);
+  const pendingEarningsKobo = Number(wallet?.pending_balance_kobo ?? 0);
   const totalEarnedKobo = Number(wallet?.total_earned_kobo ?? 0);
   const totalPlatformFeesKobo = Number(wallet?.total_commission_kobo ?? 0);
   const withdrawnKobo = Number(wallet?.total_withdrawn_kobo ?? 0);
@@ -895,11 +908,17 @@ export async function getProEarningsSummary(
 
   return {
     wallet_balance_kobo: walletBalanceKobo,
-    in_escrow_kobo: inEscrowKobo,
+    pending_earnings_kobo: pendingEarningsKobo,
     total_earned_kobo: totalEarnedKobo,
     total_platform_fees_kobo: totalPlatformFeesKobo,
     withdrawn_kobo: withdrawnKobo,
     pending_withdrawals_kobo: pendingWithdrawalsKobo,
+    outstanding_commission_kobo: Number(wallet?.outstanding_commission_kobo ?? 0),
+    total_commission_deducted_kobo: Number(wallet?.total_commission_deducted_kobo ?? 0),
+    total_top_ups_kobo: Number(wallet?.total_top_ups_kobo ?? 0),
+    total_direct_gmv_kobo: Number(wallet?.total_direct_gmv_kobo ?? 0),
+    total_online_earned_kobo: Number(wallet?.total_online_earned_kobo ?? 0),
+    total_split_settled_kobo: Number(wallet?.total_split_settled_kobo ?? 0),
     completed_jobs_count: completedJobsCount,
     pending_quotations_count: 0,
     transactions,

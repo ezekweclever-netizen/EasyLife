@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getEligibleJobRequests, getProfessionalProfile } from "@/lib/supabase/pro";
@@ -19,7 +20,10 @@ export default async function ProLayout({
   children: React.ReactNode;
 }) {
   // Enforce One Account = One Primary Role: only 'professional' accounts may access /pro/*
-  const guard = await requirePrimaryRole(["professional"], "/pro/dashboard");
+  const reqHeaders = await headers();
+  const requestedPath = reqHeaders.get("x-next-path") || reqHeaders.get("x-pathname") || "/pro/dashboard";
+  const nextPath = requestedPath.startsWith("/pro") ? requestedPath : "/pro/dashboard";
+  const guard = await requirePrimaryRole(["professional"], nextPath);
   if (!guard.ok) {
     redirect(guard.redirectPath);
   }

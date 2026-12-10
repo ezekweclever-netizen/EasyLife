@@ -3,6 +3,7 @@ import { EASYLIFE_BRAND } from "@easylife/shared-config";
 import { EasyLifeLogo } from "@/components/ui/logo";
 import { PUBLIC_FOOTER_LINKS } from "@/lib/public-catalog";
 import { SocialLinks } from "@/components/site/social-links";
+import { buildWhatsAppSupportUrl } from "@/lib/support/support-config";
 import {
   getPublicPlatformSettings,
   type PublicPlatformSettings,
@@ -44,15 +45,36 @@ export async function SiteFooter({
               operating across {citiesText}.
             </p>
             {displayPhone && (
-              <p className="mt-3 text-sm text-[#C3C8CF]/75">
-                Support:{" "}
-                <a
-                  href={`tel:${displayPhone.replace(/\s+/g, "")}`}
-                  className="text-[#E8590C] hover:underline font-medium"
-                >
-                  {displayPhone}
-                </a>
-              </p>
+              <div className="mt-3 space-y-2 text-sm text-[#C3C8CF]/75">
+                <p>
+                  Support:{" "}
+                  <a
+                    href={`tel:${displayPhone.replace(/\s+/g, "")}`}
+                    className="text-[#E8590C] hover:underline font-medium"
+                  >
+                    {displayPhone}
+                  </a>
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <a
+                    href={buildWhatsAppSupportUrl({
+                      topic: "General support",
+                      customMessage: "Hello EasyLife Support, I need assistance.",
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366]/15 border border-[#25D366]/40 text-[#4ADE80] hover:bg-[#25D366]/25 text-xs font-bold transition"
+                  >
+                    💬 WhatsApp Support
+                  </a>
+                  <Link
+                    href="/contact"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8590C]/15 border border-[#E8590C]/40 text-[#FF9254] hover:bg-[#E8590C]/25 text-xs font-bold transition"
+                  >
+                    ✉️ Contact Support Form
+                  </Link>
+                </div>
+              </div>
             )}
           </div>
 

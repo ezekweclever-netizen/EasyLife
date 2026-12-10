@@ -270,7 +270,7 @@ export const EASYLIFE_EXPERIENCE_DESIGN_PROFILES: Record<
     signatureCharacteristics: [
       "High-density data tables with multi-column filtering and instant status pills",
       "Side-by-side KYC document inspection & verification decision panel",
-      "Dispute arbitration timeline and immutable audit log inspector",
+      "Customer support queue and immutable audit log inspector",
     ],
   },
 } as const;
@@ -327,6 +327,6 @@ export const ACCESSIBLE_COLOR_COMBINATIONS = [
     pair: "Error Red (#C53030) on Error Bg (#FDE8E8)",
     contrastRatio: "6.8:1",
     wcagLevel: "AA",
-    usage: "Form validation errors, rejected status pills, dispute alerts",
+    usage: "Form validation errors, rejected status pills, critical alerts",
   },
 ] as const;

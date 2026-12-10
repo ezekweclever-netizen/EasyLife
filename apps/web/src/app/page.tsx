@@ -67,9 +67,9 @@ export default async function HomePage({
     },
     {
       icon: "lock" as const,
-      title: "Safe Escrow Payments",
+      title: "Flexible Online & Direct Payments",
       description:
-        "Your money stays safe with us. We only pay the technician after you approve their work.",
+        "Pay online securely via Paystack or pay your professional directly via cash, transfer, or POS — with transparent records.",
     },
     {
       icon: "file-text" as const,
@@ -81,7 +81,7 @@ export default async function HomePage({
       icon: "clock" as const,
       title: "Fast Local Support",
       description:
-        "Active in Port Harcourt, Lagos, and Abuja with quick support and fair dispute resolution.",
+        "Active in Port Harcourt, Lagos, and Abuja with direct WhatsApp and website customer support.",
     },
   ];
 
@@ -94,9 +94,9 @@ export default async function HomePage({
     },
     {
       icon: "check" as const,
-      title: "Guaranteed Payment",
+      title: "Fast Wallet Earnings",
       description:
-        "No more arguing over payments. The customer's money is secured before you start work.",
+        "Receive online payments directly into your EasyLife wallet or collect direct payments from customers with clear commission tracking.",
     },
     {
       icon: "file-text" as const,
@@ -106,9 +106,9 @@ export default async function HomePage({
     },
     {
       icon: "users" as const,
-      title: "Fair Dispute Support",
+      title: "Direct Customer Support",
       description:
-        "Our local team steps in with clear photo evidence if any misunderstanding happens.",
+        "Our local support desk is available on WhatsApp and via the contact form whenever you need assistance.",
     },
   ];
 
@@ -124,9 +124,9 @@ export default async function HomePage({
         "Every technician completes government ID verification and a check of their physical workshop or operating address.",
     },
     {
-      question: "How does the escrow payment protect me?",
+      question: "How do payments work on EasyLife?",
       answer:
-        "Your money is held safely until the job is done. We only release funds after you inspect the work and confirm you are satisfied.",
+        "EasyLife offers flexible payment options. You can pay online through EasyLife using Paystack, or pay your verified professional directly by cash, bank transfer, or POS.",
     },
     {
       question: "How does Business Hub help my business?",
@@ -134,9 +134,9 @@ export default async function HomePage({
         "Business accounts can list their business profile, showcase products and services, publish promotions and seasonal deals, post job openings, and book verified technicians whenever business repairs are needed.",
     },
     {
-      question: "What happens if I'm not satisfied with a job?",
+      question: "What happens if I need help with a booking or payment?",
       answer:
-        "You can request free corrections or report a problem with photos. Your payment stays frozen until our support team resolves it fairly.",
+        "You can request a correction from your professional or reach EasyLife Customer Support directly on WhatsApp or through our website contact form with your booking reference.",
     },
   ];
 
@@ -484,10 +484,10 @@ export default async function HomePage({
               02
             </div>
             <h3 className="mt-4 text-lg sm:text-xl font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-              Safe Escrow Payments
+              Flexible, Transparent Payments
             </h3>
             <p className="mt-2.5 text-sm sm:text-base text-[#4A525C] dark:text-[#C3C8CF] leading-relaxed">
-              Your money is held safely until the job is done. We only release funds after you inspect the work.
+              Pay online through Paystack or pay your verified professional directly by cash, bank transfer, or POS.
             </p>
           </div>
 

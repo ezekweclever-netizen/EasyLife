@@ -35,7 +35,7 @@ export async function recordBookingPaymentToLedger(params: {
   const feeKobo = validateNonNegativeKobo(params.gatewayFeeKobo ?? 0, "gatewayFeeKobo");
 
   const res = await supabaseAdminFetch<Record<string, unknown>>(
-    "/rest/v1/rpc/finance_record_booking_payment_pending",
+    "/rest/v1/rpc/finance_settle_online_booking_payment",
     {
       method: "POST",
       body: {
@@ -172,7 +172,6 @@ export async function recordRefundAndLedgerAdjustment(params: {
   amountKobo: number;
   reason: string;
   bookingId?: string | null;
-  disputeId?: string | null;
   paystackRefundId?: string | null;
   actorUserId?: string | null;
   idempotencyKey?: string;
@@ -208,7 +207,6 @@ export async function recordRefundAndLedgerAdjustment(params: {
           reference,
           payment_transaction_id: params.paymentTransactionId,
           booking_id: params.bookingId || null,
-          dispute_id: params.disputeId || null,
           user_id: params.userId,
           amount_kobo: amountKobo,
           currency_code: "NGN",

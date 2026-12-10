@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
               <strong>Service Request &amp; Maintenance Data:</strong> Property service addresses, diagnostic descriptions, photographs of faulty equipment (generators, HVAC, plumbing, inverters), itemised quotations, milestone status, and customer-artisan communication transcripts.
             </li>
             <li>
-              <strong>Financial &amp; Transactional Data:</strong> Escrow payment records, payment gateway reference tokens (Paystack), and Nigerian bank account numbers (NUBAN) for technician payout disbursements. <em>Note: EasyLife does not store complete debit/credit card numbers or card CVV codes.</em>
+              <strong>Financial &amp; Transactional Data:</strong> Online payment records, Paystack reference tokens, direct-payment confirmation records, and verified Nigerian bank account numbers (NUBAN) for technician payout disbursements. <em>Note: EasyLife does not store complete debit/credit card numbers or card CVV codes.</em>
             </li>
             <li>
               <strong>Technical &amp; Log Data:</strong> Internet Protocol (IP) addresses, device identifiers, session cookies, and security audit logs to protect platform integrity and prevent fraud.
@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
             We process your personal information strictly under the following legal bases:
           </p>
           <ul className="text-sm text-slate-700 dark:text-slate-200 space-y-2 list-disc pl-5 mt-2">
-            <li><strong>Performance of a Contract:</strong> To match requests with technicians, generate itemised quotations, hold escrow funds, and disburse payouts.</li>
+            <li><strong>Performance of a Contract:</strong> To match requests with technicians, generate itemised quotations, process verified payments, track platform commissions, and disburse payouts.</li>
             <li><strong>Legal &amp; Regulatory Obligation:</strong> To satisfy anti-money laundering (AML), customer vetting (KYC), tax compliance, and commercial disclosure requirements in Nigeria.</li>
             <li><strong>Legitimate Interests:</strong> To detect fraudulent bookings, prevent harassment, ensure on-site physical safety, and improve system reliability.</li>
             <li><strong>Explicit Consent:</strong> Where you provide consent for optional communications or specialized data sharing.</li>
@@ -78,8 +78,8 @@ export default function PrivacyPolicyPage() {
             We share information only under controlled and necessary conditions:
           </p>
           <ul className="text-sm text-slate-700 dark:text-slate-200 space-y-2 list-disc pl-5 mt-2">
-            <li><strong>Between Customer and Assigned Professional:</strong> Once a quotation is accepted and escrow funded, service location and direct telephone contact details are shared to coordinate on-site execution.</li>
-            <li><strong>Payment &amp; Escrow Infrastructure:</strong> Licensed Nigerian payment service providers (e.g., Paystack) to securely process card payments, bank transfers, and payouts.</li>
+            <li><strong>Between Customer and Assigned Professional:</strong> Once a quotation is accepted, service location and direct telephone contact details are shared to coordinate on-site execution.</li>
+            <li><strong>Payment Infrastructure:</strong> Licensed Nigerian payment service providers (e.g., Paystack) to securely process card payments, bank transfers, and payouts.</li>
             <li><strong>Law Enforcement &amp; Regulatory Authorities:</strong> When required by a valid court order or statutory request under Nigerian law.</li>
           </ul>
 

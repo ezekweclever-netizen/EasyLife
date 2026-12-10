@@ -14,6 +14,7 @@ import { getUnreadMessageCount } from "@/lib/supabase/messages";
 import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
 import { getActiveVerificationBadgesByUserIds } from "@/lib/verification/public-badges";
 import { CustomerHeader } from "@/components/customer/customer-header";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 import { MessageProButton } from "@/components/booking/message-pro-button";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { Icon } from "@/components/site/icons";
@@ -47,9 +48,9 @@ const ACTIVE_STATUSES = new Set([
 
 function getPaymentBadge(booking: CustomerBookingItem): { label: string; className: string } {
   const ps = (booking.payment_status || "").toLowerCase();
-  if (ps === "paid" || ps === "held_in_escrow" || ps === "escrow_held") {
+  if (ps === "paid") {
     return {
-      label: "Paid (Escrow)",
+      label: "Paid",
       className:
         "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
     };
@@ -570,6 +571,13 @@ export default async function CustomerDashboardPage({ searchParams }: DashboardP
             </div>
           </section>
         )}
+
+        <DirectSupportPanel
+          title="Need Assistance? Contact EasyLife Support"
+          description="Questions about a booking, service provider, or payment? Reach our support team directly on WhatsApp or via our contact form."
+          accountType="customer"
+          category="booking_issue"
+        />
       </main>
     </div>
   );

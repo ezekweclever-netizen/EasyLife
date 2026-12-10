@@ -8,6 +8,19 @@
 
 export type CurrencyCode = "NGN";
 
+export type BookingPaymentMode = "unselected" | "online_paystack" | "direct_payment";
+
+export type DirectPaymentMethod = "cash" | "bank_transfer" | "pos" | "other";
+
+export type CommissionCollectionStatus =
+  | "none"
+  | "paystack_split"
+  | "collected"
+  | "partially_collected"
+  | "outstanding"
+  | "waived"
+  | "reversed";
+
 export type FinancialRevenueStream =
   | "booking_commission"
   | "professional_subscription"
@@ -17,6 +30,7 @@ export type FinancialRevenueStream =
   | "advertising"
   | "job_posting"
   | "premium_tools"
+  | "wallet_top_up"
   | "operating_expense"
   | "payout"
   | "adjustment";
@@ -33,6 +47,7 @@ export type NonBookingRevenueStream =
 export type LedgerAccountBucket =
   | "platform_cash_clearing"
   | "platform_booking_gmv"
+  | "platform_direct_booking_gmv"
   | "platform_commission_revenue"
   | "platform_subscription_revenue"
   | "platform_verification_revenue"
@@ -47,14 +62,26 @@ export type LedgerAccountBucket =
   | "pro_available_liability"
   | "pro_withdrawal_reserve"
   | "pro_payout_disbursed"
+  | "pro_commission_obligation"
+  | "pro_wallet_top_up"
+  | "pro_split_settled"
   | "platform_adjustment";
 
 export type LedgerEntryType =
   | "customer_payment"
   | "booking_gmv_recorded"
+  | "direct_booking_gmv_recorded"
   | "commission_earned"
+  | "commission_obligation_created"
+  | "commission_deducted_from_wallet"
+  | "commission_recovered_from_earning"
+  | "commission_recovered_from_top_up"
+  | "commission_obligation_waived"
+  | "commission_obligation_reversed"
   | "pro_earnings_pending"
   | "pro_earnings_released"
+  | "online_split_pro_settled"
+  | "wallet_top_up_credited"
   | "subscription_revenue"
   | "verification_revenue"
   | "advertising_revenue"
@@ -116,6 +143,12 @@ export interface ProfessionalWalletRecord {
   total_earned_kobo: number;
   total_commission_kobo: number;
   total_withdrawn_kobo: number;
+  outstanding_commission_kobo?: number;
+  total_commission_deducted_kobo?: number;
+  total_top_ups_kobo?: number;
+  total_direct_gmv_kobo?: number;
+  total_online_earned_kobo?: number;
+  total_split_settled_kobo?: number;
   status: "active" | "frozen" | "suspended";
   frozen_reason: string | null;
   last_reconciled_at: string | null;
@@ -145,8 +178,13 @@ export interface CommissionCalculationResult {
 export interface PlatformFinancialSummary {
   currency_code: CurrencyCode;
   cash_collected_kobo: number;
+  online_booking_gmv_kobo?: number;
+  direct_booking_gmv_kobo?: number;
   booking_gmv_kobo: number;
   booking_commission_revenue_kobo: number;
+  outstanding_commission_obligations_kobo?: number;
+  wallet_top_ups_kobo?: number;
+  pro_split_settled_kobo?: number;
   subscription_revenue_kobo: number;
   verification_revenue_kobo: number;
   advertising_revenue_kobo: number;

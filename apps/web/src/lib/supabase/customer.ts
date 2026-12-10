@@ -219,6 +219,16 @@ export interface CustomerBookingItem {
   payment_status?: string | null;
   payment_amount_kobo?: number | null;
   payment_reference?: string | null;
+  payment_mode?: "unselected" | "online_paystack" | "direct_payment" | null;
+  direct_payment_method?: "cash" | "bank_transfer" | "pos" | "other" | null;
+  direct_payment_amount_kobo?: number | null;
+  direct_payment_notes?: string | null;
+  customer_payment_confirmed_at?: string | null;
+  pro_payment_confirmed_at?: string | null;
+  commission_collection_status?: string | null;
+  platform_commission_kobo?: number | null;
+  professional_net_earnings_kobo?: number | null;
+  online_split_applied?: boolean | null;
   attachments?: Array<{
     id: string;
     file_name: string;
@@ -303,17 +313,6 @@ export interface CustomerBookingItem {
     photos?: string[];
     professional_response: string | null;
     responded_at: string | null;
-    created_at: string;
-  } | null;
-  active_dispute?: {
-    id: string;
-    reference_code: string;
-    category: string;
-    description: string;
-    disputed_amount_kobo: number;
-    status: string;
-    resolution_type?: string | null;
-    resolution_summary?: string | null;
     created_at: string;
   } | null;
 }
@@ -1168,7 +1167,7 @@ export async function getCustomerBookingsPaginated(
   } else if (options.statusFilter === "completed") {
     queryParts.push("status=eq.completed");
   } else if (options.statusFilter === "cancelled") {
-    queryParts.push("status=in.(cancelled,disputed)");
+    queryParts.push("status=eq.cancelled");
   }
 
   const path = `/rest/v1/bookings?${queryParts.join("&")}`;
@@ -1192,14 +1191,14 @@ export async function getCustomerBookingsPaginated(
           Array<{
             booking_id: string;
             status: string;
-            gross_amount_kobo: number | null;
+            amount_kobo: number | null;
             reference: string | null;
             paid_at: string | null;
             created_at: string;
           }>
         >(
           config,
-          `/rest/v1/payments?booking_id=in.(${bookingIds.map((id) => `"${id}"`).join(",")})&select=booking_id,status,gross_amount_kobo,reference,paid_at,created_at&order=created_at.desc`,
+          `/rest/v1/payment_transactions?booking_id=in.(${bookingIds.map((id) => `"${id}"`).join(",")})&select=booking_id,status,amount_kobo,reference,paid_at,created_at&order=created_at.desc`,
           { accessToken }
         )
       : Promise.resolve({ ok: true, data: [] as any[] }),
@@ -1244,8 +1243,8 @@ export async function getCustomerBookingsPaginated(
     for (const p of paymentsRes.data) {
       if (p.booking_id && !paymentByBookingId.has(p.booking_id)) {
         paymentByBookingId.set(p.booking_id, {
-          status: p.status,
-          gross_amount_kobo: p.gross_amount_kobo ?? null,
+          status: p.status === "successful" ? "paid" : p.status,
+          gross_amount_kobo: p.amount_kobo ?? null,
           reference: p.reference ?? null,
         });
       }
@@ -1280,8 +1279,15 @@ export async function getCustomerBookingsPaginated(
               primary_city: proRow?.primary_city || dirPro?.primary_city || null,
             }
           : null,
-      payment_status: pay?.status || null,
-      payment_amount_kobo: pay?.gross_amount_kobo ?? row.agreed_amount_kobo ?? null,
+      payment_status:
+        row.payment_status && row.payment_status !== "unpaid"
+          ? row.payment_status
+          : pay?.status || row.payment_status || "unpaid",
+      payment_amount_kobo:
+        pay?.gross_amount_kobo ??
+        row.direct_payment_amount_kobo ??
+        row.agreed_amount_kobo ??
+        null,
       payment_reference: pay?.reference || null,
     };
   });
@@ -1326,7 +1332,7 @@ export interface CustomerPaymentRecord {
 }
 
 /**
- * Fetch customer's real payment history from the payments table.
+ * Fetch customer's real payment history from the authoritative payment_transactions table.
  */
 export async function getCustomerPayments(
   userId: string,
@@ -1338,9 +1344,9 @@ export async function getCustomerPayments(
 
   const res = await supabaseFetch<any[]>(
     config,
-    `/rest/v1/payments?payer_user_id=eq.${encodeURIComponent(
+    `/rest/v1/payment_transactions?user_id=eq.${encodeURIComponent(
       userId
-    )}&select=id,reference,booking_id,gross_amount_kobo,currency_code,provider,status,paid_at,created_at,bookings(reference_code,title)&order=created_at.desc&limit=${limit}`,
+    )}&select=id,reference,booking_id,amount_kobo,currency,channel,status,paid_at,created_at,bookings(reference_code,title)&order=created_at.desc&limit=${limit}`,
     { accessToken }
   );
 
@@ -1349,10 +1355,10 @@ export async function getCustomerPayments(
     id: row.id,
     reference: row.reference,
     booking_id: row.booking_id ?? null,
-    gross_amount_kobo: Number(row.gross_amount_kobo || 0),
-    currency_code: row.currency_code || "NGN",
-    provider: row.provider || "paystack",
-    status: row.status || "pending",
+    gross_amount_kobo: Number(row.amount_kobo || 0),
+    currency_code: row.currency || "NGN",
+    provider: row.channel || "paystack",
+    status: row.status === "successful" ? "paid" : row.status || "pending",
     paid_at: row.paid_at ?? null,
     created_at: row.created_at,
     booking: row.bookings
@@ -1375,7 +1381,7 @@ export async function getCustomerBookingById(
   const config = getSupabasePublicConfig();
   if (!config) return null;
 
-  const [bookingRes, quotesRes, appointmentsRes, historyRes, reviewRes, disputeRes] = await Promise.all([
+  const [bookingRes, quotesRes, appointmentsRes, historyRes, reviewRes, txRes] = await Promise.all([
     supabaseFetch<any[]>(
       config,
       `/rest/v1/bookings?id=eq.${bookingId}&customer_id=eq.${userId}&select=*,service_categories!bookings_category_id_fkey(name,slug,icon_name),booking_attachments(*),professional_profiles(id,business_name,headline,verification_status)&limit=1`,
@@ -1401,9 +1407,9 @@ export async function getCustomerBookingById(
       `/rest/v1/reviews?booking_id=eq.${bookingId}&limit=1&select=*`,
       { accessToken }
     ),
-    supabaseFetch<any[]>(
+    supabaseFetch<Array<{ reference: string; status: string; amount_kobo: number }>>(
       config,
-      `/rest/v1/disputes?booking_id=eq.${bookingId}&order=created_at.desc&limit=1&select=*`,
+      `/rest/v1/payment_transactions?booking_id=eq.${bookingId}&select=reference,status,amount_kobo&order=created_at.desc&limit=1`,
       { accessToken }
     ),
   ]);
@@ -1414,7 +1420,6 @@ export async function getCustomerBookingById(
 
   const row = bookingRes.data[0];
   const review = reviewRes.ok && Array.isArray(reviewRes.data) && reviewRes.data.length > 0 ? reviewRes.data[0] : null;
-  const dispute = disputeRes.ok && Array.isArray(disputeRes.data) && disputeRes.data.length > 0 ? disputeRes.data[0] : null;
 
   const rawAttachments = Array.isArray(row.booking_attachments) ? row.booking_attachments : [];
   const signedAttachments = await Promise.all(
@@ -1435,8 +1440,13 @@ export async function getCustomerBookingById(
     })
   );
 
+  const latestTx = txRes.ok && Array.isArray(txRes.data) && txRes.data[0] ? txRes.data[0] : null;
+
   return {
     ...row,
+    payment_reference: latestTx?.reference || row.payment_reference || null,
+    payment_amount_kobo:
+      latestTx?.amount_kobo ?? row.direct_payment_amount_kobo ?? row.agreed_amount_kobo ?? null,
     category: row.service_categories
       ? {
           name: row.service_categories.name,
@@ -1457,7 +1467,6 @@ export async function getCustomerBookingById(
     appointments: appointmentsRes.ok && Array.isArray(appointmentsRes.data) ? appointmentsRes.data : [],
     status_history: historyRes.ok && Array.isArray(historyRes.data) ? historyRes.data : [],
     review,
-    active_dispute: dispute,
   };
 }
 

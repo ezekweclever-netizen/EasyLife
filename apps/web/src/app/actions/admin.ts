@@ -637,12 +637,8 @@ function validateSectionPayload<K extends PlatformSettingsSectionKey>(
   if (section === "marketplace") {
     const m = raw as MarketplacePlatformSettings;
     const quoteHours = Math.round(Number(m.default_quotation_expiry_hours));
-    const disputeHours = Math.round(Number(m.dispute_auto_escalate_hours));
     if (!Number.isFinite(quoteHours) || quoteHours < 1 || quoteHours > 720) {
       return { ok: false, message: "Quotation validity window must be between 1 and 720 hours." };
-    }
-    if (!Number.isFinite(disputeHours) || disputeHours < 1 || disputeHours > 720) {
-      return { ok: false, message: "Dispute escalation window must be between 1 and 720 hours." };
     }
     return {
       ok: true,
@@ -653,7 +649,6 @@ function validateSectionPayload<K extends PlatformSettingsSectionKey>(
         require_service_approval: Boolean(m.require_service_approval),
         show_paused_services_in_catalogue: Boolean(m.show_paused_services_in_catalogue),
         default_quotation_expiry_hours: quoteHours,
-        dispute_auto_escalate_hours: disputeHours,
         maintenance_mode_enabled: Boolean(m.maintenance_mode_enabled),
         maintenance_mode_message: String(m.maintenance_mode_message || "").trim().slice(0, 300),
       },
@@ -835,12 +830,6 @@ export async function adminSavePlatformSettingsSectionAction<
         isPublic: true,
       },
       {
-        key: "marketplace.dispute_auto_escalate_hours",
-        value: clean.dispute_auto_escalate_hours,
-        description: "Hours after submission before an unreviewed dispute alerts supervisor",
-        isPublic: false,
-      },
-      {
         key: "maintenance_mode",
         value: {
           enabled: clean.maintenance_mode_enabled,
@@ -1003,17 +992,17 @@ export async function adminUpdateCommissionSettingAction(
     return { ok: false, message: res.message || "Failed to save commission setting." };
   }
 
-  revalidatePath("/admin/commissions");
+  revalidatePath("/admin/finance");
   return { ok: true, message: "Commission tier configured successfully.", data: res.data ?? undefined };
 }
 
 /**
- * 16. Fetch Business Subscriptions
+ * 16. Fetch Active User & Business Subscriptions (Unified Finance Hub)
  */
 export async function fetchAdminSubscriptions() {
   const auth = await getAuthenticatedUser();
   const res = await runAdminQuery<Array<Record<string, unknown>>>(
-    "/rest/v1/business_subscriptions?select=*,businesses:business_id(name,slug,contact_email)&order=created_at.desc&limit=50",
+    "/rest/v1/user_subscriptions?select=*,subscription_plans:plan_id(name,audience,billing_cycle,price_kobo)&order=created_at.desc&limit=50",
     { accessToken: auth?.accessToken }
   );
 
@@ -1112,7 +1101,7 @@ export async function fetchAdminAnalytics(days: number = 90) {
   const safeDays =
     Number.isFinite(days) && days > 0 ? Math.min(Math.floor(days), 3650) : 0;
 
-  const [metricsRes, demandRes, categoriesRes, bookingsRes, disputesRes] =
+  const [metricsRes, demandRes, categoriesRes, bookingsRes] =
     await Promise.all([
       runAdminQuery<AdminDashboardMetrics>(
         "/rest/v1/rpc/get_admin_dashboard_metrics",
@@ -1141,10 +1130,6 @@ export async function fetchAdminAnalytics(days: number = 90) {
         "/rest/v1/bookings?select=status,city,agreed_amount_kobo&deleted_at=is.null&limit=200",
         { accessToken: auth?.accessToken }
       ),
-      runAdminQuery<Array<{ status: string; category: string }>>(
-        "/rest/v1/disputes?select=status,category&limit=100",
-        { accessToken: auth?.accessToken }
-      ),
     ]);
 
   return {
@@ -1156,8 +1141,6 @@ export async function fetchAdminAnalytics(days: number = 90) {
         : 0,
     bookingsSample:
       bookingsRes.ok && Array.isArray(bookingsRes.data) ? bookingsRes.data : [],
-    disputesSample:
-      disputesRes.ok && Array.isArray(disputesRes.data) ? disputesRes.data : [],
   };
 }
 

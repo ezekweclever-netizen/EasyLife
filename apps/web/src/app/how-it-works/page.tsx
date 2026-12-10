@@ -15,7 +15,7 @@ import { ButtonLink } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "How It Works — EasyLife Nigeria",
   description:
-    "Learn how EasyLife connects households, verified trade professionals, and businesses with transparent pricing and escrow payment protection in Nigeria.",
+    "Learn how EasyLife connects households, verified trade professionals, and businesses with transparent pricing and flexible online or direct payments in Nigeria.",
 };
 
 export default function HowItWorksPage() {
@@ -112,7 +112,7 @@ export default function HowItWorksPage() {
           id="customers-heading"
           eyebrow="Households &amp; Residents"
           title="For Customers: Safe, Clear, and In Control"
-          description="Book everyday services with confidence knowing your money is safe until the job is done."
+          description="Book everyday services with transparent upfront quotes and flexible payment choices."
         />
         <div className="mt-10">
           <StepList steps={customerSteps} />
@@ -120,10 +120,10 @@ export default function HowItWorksPage() {
 
         <div className="mt-12 rounded-2xl bg-[#FCEBDD] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] p-6 sm:p-8">
           <h3 className="text-base font-bold text-[#1F2328] dark:text-[#FAF7F3]">
-            Why Escrow Protection Matters
+            Flexible Marketplace Payments
           </h3>
           <p className="mt-2 text-sm text-[#4A525C] dark:text-[#C3C8CF] leading-relaxed">
-            Paying 100% upfront to technicians often leads to abandoned jobs or inflated fees. On EasyLife, your money is held safely until you confirm the job is done right. The technician knows funds are ready, and you stay in full control.
+            On EasyLife, you stay in full control of how you pay. Review clear itemized quotes upfront, then choose to pay online via Paystack or pay your professional directly via cash, bank transfer, or POS — backed by direct WhatsApp and contact-form customer support.
           </p>
         </div>
       </Section>
@@ -150,8 +150,8 @@ export default function HowItWorksPage() {
                 "A verified digital profile with your credentials and city coverage.",
                 "Direct job notifications matching your specific skill set.",
                 "Structured quote generation so you don't need manual invoices.",
-                "Escrow confirmation before you spend money on transport or parts.",
-                "Prompt direct bank transfer payouts upon job sign-off.",
+                "Clear booking confirmations and agreed quotes before you travel to the job site.",
+                "Direct bank account payouts and transparent wallet commission tracking.",
               ]}
             />
           </div>

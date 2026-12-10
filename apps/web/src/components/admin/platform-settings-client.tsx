@@ -886,33 +886,6 @@ export function PlatformSettingsClient({
                       Number of hours before an unaccepted quotation automatically expires.
                     </p>
                   </div>
-
-                  <div>
-                    <label
-                      htmlFor="dispute_auto_escalate_hours"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5"
-                    >
-                      Dispute Escalation Threshold (Hours)
-                    </label>
-                    <input
-                      id="dispute_auto_escalate_hours"
-                      type="number"
-                      min={1}
-                      max={720}
-                      value={marketplace.dispute_auto_escalate_hours}
-                      onChange={(e) => {
-                        setMarketplace((p) => ({
-                          ...p,
-                          dispute_auto_escalate_hours: Number(e.target.value) || 48,
-                        }));
-                        markDirty("marketplace");
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#2E343B] text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 focus:outline-none"
-                    />
-                    <p className="text-2xs text-slate-500 dark:text-slate-400 mt-1">
-                      Hours before an unreviewed customer dispute triggers a supervisor alert.
-                    </p>
-                  </div>
                 </div>
 
                 {/* Maintenance Mode Panel */}
@@ -1199,7 +1172,7 @@ export function PlatformSettingsClient({
                     </p>
                   </div>
                   <Link
-                    href="/admin/commissions"
+                    href="/admin/finance?tab=commissions"
                     className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1F2328] hover:bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition shrink-0"
                   >
                     Open Commission Rules
@@ -1319,7 +1292,7 @@ export function PlatformSettingsClient({
                     <SettingSwitchRow
                       id="admin_alert_notifications_enabled"
                       label="Administrative Alert Notifications"
-                      description="Send operational alerts to administrators for new disputes, safety reports, and verification queues."
+                      description="Send operational alerts to administrators for new customer support enquiries, safety reports, and verification queues."
                       checked={notifications.admin_alert_notifications_enabled}
                       onChange={(v) => {
                         setNotifications((p) => ({

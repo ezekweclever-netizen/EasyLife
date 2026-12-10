@@ -36,18 +36,6 @@ export async function submitAccountDeletionAction(
   try {
     const uid = encodeURIComponent(auth.user.id);
 
-    // Check if THIS user has an active dispute under review before queueing erasure
-    const disputeRes = await supabaseAdminFetch<Array<{ id: string }>>(
-      `/rest/v1/disputes?or=(opened_by_user_id.eq.${uid},against_user_id.eq.${uid})&status=in.(open,under_review,awaiting_information)&limit=1&select=id`
-    );
-    if (disputeRes.ok && Array.isArray(disputeRes.data) && disputeRes.data.length > 0) {
-      return {
-        status: "error",
-        message:
-          "You currently have an active dispute under review. Please allow dispute arbitration to conclude before requesting account erasure.",
-      };
-    }
-
     const profileRes = await supabaseAdminFetch<Array<{ primary_role?: string }>>(
       `/rest/v1/profiles?id=eq.${uid}&limit=1&select=primary_role`
     );

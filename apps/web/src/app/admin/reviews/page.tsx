@@ -54,10 +54,10 @@ export default async function AdminReviewsPage() {
 
           <div className="flex items-center gap-3">
             <Link
-              href="/admin/disputes"
+              href="/admin/support"
               className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#1F2328] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328] transition shadow-xs"
             >
-              ⚖ Dispute Arbitration
+              💬 Customer Support
             </Link>
             <Link
               href="/admin/categories"

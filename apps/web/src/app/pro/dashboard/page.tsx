@@ -12,6 +12,7 @@ import { getUserVerificationSummary } from "@/lib/verification/verification-serv
 import { VerifiedBadge } from "@/components/verification/verified-badge";
 import { ProAvailabilityToggle } from "@/components/pro/pro-availability-toggle";
 import { BookingAttachmentsGallery } from "@/components/booking/booking-attachments-gallery";
+import { DirectSupportPanel } from "@/components/support/support-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -385,6 +386,13 @@ export default async function ProDashboardPage({ searchParams }: ProDashboardPag
           </p>
         </div>
       )}
+
+      <DirectSupportPanel
+        title="Need Professional Support?"
+        description="Have an issue with a booking, customer, wallet, or bank withdrawal? Reach EasyLife Customer Support directly."
+        accountType="professional"
+        category="professional_service_issue"
+      />
     </div>
   );
 }

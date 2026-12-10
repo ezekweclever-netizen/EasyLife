@@ -276,7 +276,7 @@ export default function DesignSystemShowcasePage() {
                 <BookingStatusBadge status="scheduled" />
                 <BookingStatusBadge status="in_progress" />
                 <BookingStatusBadge status="completed" />
-                <BookingStatusBadge status="disputed" />
+                <BookingStatusBadge status="cancelled" />
               </div>
               <div className="flex flex-wrap gap-2">
                 <VerificationStatusBadge status="approved" />
@@ -358,9 +358,9 @@ export default function DesignSystemShowcasePage() {
               accent="warning"
             />
             <StatCard
-              label="Open Disputes"
-              value="0 Active"
-              subtext="All jobs within SLA"
+              label="Support Enquiries"
+              value="0 Open"
+              subtext="All enquiries within SLA"
               accent="teal"
             />
           </div>

@@ -6,7 +6,7 @@ import type { AdminDashboardMetrics } from "@easylife/shared-types";
 
 export const metadata: Metadata = {
   title: "Platform Administration Dashboard — EasyLife Operations",
-  description: "Live marketplace overview, verified professionals, disputes, and operational governance.",
+  description: "Live marketplace overview, verified professionals, customer support, and operational governance.",
 };
 
 const EMPTY_METRICS: AdminDashboardMetrics = {

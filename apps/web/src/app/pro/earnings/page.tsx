@@ -7,6 +7,7 @@ import {
   getProEarningsSummary,
 } from "@/lib/supabase/pro";
 import {
+  getProfessionalHybridCommissionData,
   getWithdrawalPolicy,
   listProfessionalBankAccounts,
 } from "@/lib/finance";
@@ -35,10 +36,11 @@ export default async function ProEarningsPage({ searchParams }: ProEarningsPageP
     redirect("/pro/register");
   }
 
-  const [earnings, bankAccounts, withdrawalPolicy] = await Promise.all([
+  const [earnings, bankAccounts, withdrawalPolicy, hybridData] = await Promise.all([
     getProEarningsSummary(profile.id, auth.accessToken),
     listProfessionalBankAccounts(profile.id),
     getWithdrawalPolicy(),
+    getProfessionalHybridCommissionData(profile.id),
   ]);
 
   const initialTab =
@@ -46,9 +48,11 @@ export default async function ProEarningsPage({ searchParams }: ProEarningsPageP
       ? "withdrawals"
       : tab === "banks"
         ? "banks"
-        : tab === "transactions"
-          ? "transactions"
-          : "ledger";
+        : tab === "commissions"
+          ? "commissions"
+          : tab === "transactions"
+            ? "transactions"
+            : "ledger";
 
   return (
     <ProEarningsClient
@@ -57,6 +61,7 @@ export default async function ProEarningsPage({ searchParams }: ProEarningsPageP
       earnings={earnings}
       initialBankAccounts={bankAccounts}
       withdrawalPolicy={withdrawalPolicy}
+      hybridData={hybridData}
       initialTab={initialTab}
     />
   );

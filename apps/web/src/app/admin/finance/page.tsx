@@ -6,7 +6,11 @@ import { FinanceHubClient } from "@/components/admin/finance-hub-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminFinanceHubPage() {
+export default async function AdminFinanceHubPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string }>;
+}) {
   const txPerm = await requireAdminPermission("finance_transactions", "read");
   const rptPerm = txPerm.ok ? txPerm : await requireAdminPermission("financial_reports", "read");
 
@@ -30,12 +34,14 @@ export default async function AdminFinanceHubPage() {
     );
   }
 
+  const resolvedSearch = searchParams ? await searchParams : undefined;
   const snapshot = await getFinanceHubSnapshot();
   const perms = rptPerm.admin.permissions;
 
   return (
     <FinanceHubClient
       initialSnapshot={snapshot}
+      initialTab={resolvedSearch?.tab}
       capabilities={{
         canEditFinance: Boolean(perms.finance_transactions?.edit),
         canExportReports: Boolean(perms.financial_reports?.export),

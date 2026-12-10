@@ -511,13 +511,13 @@ export default async function ProfessionalProfilePage({
               )}
             </div>
 
-            {/* EasyLife Escrow Guarantee Pill */}
+            {/* EasyLife Payment & Support Assurance Pill */}
             <div className="bg-[#FCEBDD] dark:bg-[#1F2328] rounded-2xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 space-y-2 text-xs text-[#E8590C]">
               <div className="flex items-center gap-2 font-bold text-sm text-[#E8590C]">
-                <span>🛡️ Escrow Protection</span>
+                <span>🛡️ Flexible Payments &amp; Direct Support</span>
               </div>
               <p className="text-[#4A525C] dark:text-teal-200 leading-relaxed">
-                Never pay upfront into a technician&apos;s personal bank account. EasyLife holds funds in secure platform escrow until you inspect and approve the completed job.
+                Pay online through EasyLife via Paystack or pay your verified professional directly (cash, bank transfer, or POS). Need help anytime? Reach our support desk on WhatsApp or via the contact form.
               </p>
               <div className="pt-2">
                 <Link

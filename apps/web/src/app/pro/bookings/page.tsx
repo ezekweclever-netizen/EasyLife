@@ -60,7 +60,7 @@ export default async function ProBookingsPage({ searchParams }: ProBookingsPageP
   ];
 
   const ongoingBookings = activeJobs.filter((j) =>
-    ["in_progress", "pro_marked_complete", "disputed"].includes(j.status)
+    ["in_progress", "pro_marked_complete"].includes(j.status)
   );
 
   return (

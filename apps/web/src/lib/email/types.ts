@@ -8,8 +8,7 @@ export type TransactionalEmailType =
   | "booking_confirmation"
   | "new_quotation"
   | "appointment_confirmation"
-  | "verification_update"
-  | "dispute_update";
+  | "verification_update";
 
 export interface EmailRecipient {
   email: string;

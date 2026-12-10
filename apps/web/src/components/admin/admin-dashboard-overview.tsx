@@ -52,16 +52,11 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
             )}
           </Link>
           <Link
-            href="/admin/disputes"
-            className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
+            href="/admin/support"
+            className="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
           >
-            <span>⚖️</span>
-            <span>Review Disputes</span>
-            {metrics.open_disputes > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 dark:text-white text-2xs font-black">
-                {metrics.open_disputes}
-              </span>
-            )}
+            <span>💬</span>
+            <span>Customer Support</span>
           </Link>
         </div>
       </div>
@@ -239,28 +234,22 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
             </div>
           </Link>
 
-          {/* 9. Open Disputes */}
+          {/* 9. Customer Support */}
           <Link
-            href="/admin/disputes"
-            className={`group bg-white dark:bg-[#1F2328] rounded-2xl p-4 border shadow-xs transition relative overflow-hidden ${
-              metrics.open_disputes > 0
-                ? "border-rose-300 dark:border-rose-700 bg-rose-50/20 hover:border-rose-500"
-                : "border-slate-200 dark:border-[#2E343B]/80 hover:border-teal-500"
-            }`}
+            href="/admin/support"
+            className="group bg-white dark:bg-[#1F2328] rounded-2xl p-4 border border-slate-200 dark:border-[#2E343B]/80 shadow-xs hover:border-[#E8590C] hover:shadow-md transition relative overflow-hidden"
           >
             <div className="flex items-center justify-between gap-1 text-slate-400 mb-2">
-              <span className="text-2xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 truncate min-w-0">
-                Open Disputes
+              <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate min-w-0">
+                Customer Support
               </span>
-              <span className="text-lg shrink-0">⚖️</span>
+              <span className="text-lg shrink-0">💬</span>
             </div>
-            <div className={`text-2xl sm:text-3xl font-black ${
-              metrics.open_disputes > 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-900 dark:text-white"
-            }`}>
-              {metrics.open_disputes}
+            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+              Support Desk
             </div>
-            <div className="text-2xs text-rose-600 dark:text-rose-400 mt-1 font-medium">
-              {metrics.open_disputes > 0 ? "Blocked from completion" : "Zero open disputes"}
+            <div className="text-2xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
+              View contact enquiries
             </div>
           </Link>
 
@@ -349,18 +338,18 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
           </Link>
 
           <Link
-            href="/admin/disputes"
+            href="/admin/support"
             className="p-4 rounded-2xl border border-slate-200 dark:border-[#2E343B] hover:border-teal-500 hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328]/80 transition flex items-start gap-3 group"
           >
             <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-lg group-hover:bg-teal-50 dark:bg-teal-950/60 group-hover:text-teal-600 shrink-0">
-              ⚖️
+              💬
             </div>
             <div>
               <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-teal-700 dark:text-teal-400">
-                Dispute Arbitration
+                Customer Support Enquiries
               </div>
               <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                Evaluate photographic evidence, assign arbitrating admins, and enforce binding resolution.
+                Review contact-form enquiries, check booking or payment references, record internal notes, and assist users directly.
               </div>
             </div>
           </Link>
@@ -383,7 +372,7 @@ export function AdminDashboardOverview({ metrics }: AdminDashboardOverviewProps)
           </Link>
 
           <Link
-            href="/admin/commissions"
+            href="/admin/finance?tab=commissions"
             className="p-4 rounded-2xl border border-slate-200 dark:border-[#2E343B] hover:border-teal-500 hover:bg-slate-50 dark:hover:bg-slate-800/60 dark:bg-[#1F2328]/80 transition flex items-start gap-3 group"
           >
             <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-lg group-hover:bg-teal-50 dark:bg-teal-950/60 group-hover:text-teal-600 shrink-0">
