@@ -265,6 +265,7 @@ export async function getPlatformFinancialSummary(params?: {
     "/rest/v1/rpc/get_platform_financial_summary",
     {
       method: "POST",
+      retryOnNetworkError: true,
       body: {
         p_start_at: params?.startAt || null,
         p_end_at: params?.endAt || null,
@@ -273,6 +274,10 @@ export async function getPlatformFinancialSummary(params?: {
   );
 
   if (!res.ok || !res.data) {
+    console.error("[Finance] get_platform_financial_summary failed:", {
+      status: res.status,
+      message: !res.ok ? res.message : "empty_payload",
+    });
     throw new Error((!res.ok ? res.message : null) || "Failed to compute platform financial summary.");
   }
 
