@@ -2281,39 +2281,24 @@ export async function requestProWithdrawalAction(input: {
   }
 
   const amountKobo = Math.round(amountNaira * 100);
-
-  // Re-verify real available balance server-side
-  const { getProEarningsSummary } = await import("@/lib/supabase/pro");
-  const earnings = await getProEarningsSummary(owner.id, guard.accessToken);
-  if (amountKobo > earnings.wallet_balance_kobo) {
-    return {
-      ok: false,
-      message: `Requested amount exceeds your available balance (₦${Math.floor(earnings.wallet_balance_kobo / 100).toLocaleString("en-NG")}).`,
-    };
-  }
-
   const maskedAccount = `${"*".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
-  const refCode = `EL-WDR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
-  const insRes = await supabaseFetch(config, "/rest/v1/professional_withdrawals", {
-    method: "POST",
-    accessToken: guard.accessToken,
-    headers: { Prefer: "return=representation" },
-    body: {
-      reference_code: refCode,
-      professional_id: owner.id,
-      user_id: guard.user.id,
-      amount_kobo: amountKobo,
-      currency_code: "NGN",
-      bank_name: bankName,
-      account_name: accountName,
-      account_number_masked: maskedAccount,
-      status: "pending",
-    },
+  // Atomically reserve funds from the ledger-backed professional wallet (prevents race conditions & overdrafts)
+  const { reserveWalletWithdrawal } = await import("@/lib/finance");
+  const reserveRes = await reserveWalletWithdrawal({
+    professionalId: owner.id,
+    amountKobo,
+    feeKobo: 0,
+    bankName,
+    accountName,
+    accountNumberMasked: maskedAccount,
   });
 
-  if (!insRes.ok) {
-    return { ok: false, message: insRes.message || "Could not submit withdrawal request." };
+  if (!reserveRes.ok) {
+    return {
+      ok: false,
+      message: reserveRes.error || "Insufficient available wallet balance or unable to submit withdrawal request.",
+    };
   }
 
   revalidatePath("/pro/earnings");
@@ -2321,6 +2306,6 @@ export async function requestProWithdrawalAction(input: {
 
   return {
     ok: true,
-    message: `Withdrawal request ${refCode} for ₦${amountNaira.toLocaleString("en-NG")} submitted.`,
+    message: `Withdrawal request ${reserveRes.referenceCode || ""} for ₦${amountNaira.toLocaleString("en-NG")} submitted.`,
   };
 }

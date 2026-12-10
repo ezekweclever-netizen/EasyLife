@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { AdminVerificationDecision } from "@easylife/shared-types";
-import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requireAdminPermission } from "@/lib/auth/admin-guard";
 import { adminDecideVerification } from "@/lib/verification/verification-service";
 
 const ALLOWED_DECISIONS: readonly AdminVerificationDecision[] = [
@@ -16,13 +16,11 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const adminCheck = await verifyAdminSession();
-  if (!adminCheck.ok) {
-    return NextResponse.json(
-      { ok: false, error: adminCheck.reason === "unauthenticated" ? "Authentication required." : "Administrator access required." },
-      { status: adminCheck.reason === "unauthenticated" ? 401 : 403 }
-    );
+  const perm = await requireAdminPermission("verifications", "approve");
+  if (!perm.ok) {
+    return NextResponse.json({ ok: false, error: perm.message }, { status: perm.status });
   }
+  const adminCheck = perm.admin;
 
   const { id } = await context.params;
   const applicationId = id?.trim();

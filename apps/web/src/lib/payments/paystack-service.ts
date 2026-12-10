@@ -19,6 +19,15 @@ import {
 } from "./types";
 import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import { notifyBookingPaymentConfirmed } from "@/lib/notifications/dispatch";
+import {
+  assertRevenueStreamEnabled,
+  evaluateInFlightPaymentValidity,
+  recordBookingPaymentToLedger,
+  recordRefundAndLedgerAdjustment,
+  settleMonetisationPaymentOnSuccess,
+  type ControlledRevenueStreamKey,
+  type NonBookingRevenueStream,
+} from "@/lib/finance";
 
 export class PaystackPaymentService {
   private secretKey: string | null;
@@ -68,8 +77,23 @@ export class PaystackPaymentService {
       };
     }
 
+    // 1b. Enforce Super Admin Revenue Stream Control BEFORE generating any payment reference
+    const revenueStream: ControlledRevenueStreamKey =
+      input.revenueStream || "booking_commission";
+    const streamCheck = await assertRevenueStreamEnabled(revenueStream);
+    if (!streamCheck.allowed) {
+      return {
+        success: false,
+        code: streamCheck.code,
+        is_disabled: true,
+        message: streamCheck.message,
+      };
+    }
+
     const reference = this.generateReference();
     const amountKobo = Math.round(input.amountNaira * 100);
+    const validityMs = Math.max(1, streamCheck.control.in_flight_validity_hours || 24) * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + validityMs).toISOString();
 
     // 2. Persist initial pending transaction record in database
     try {
@@ -83,6 +107,8 @@ export class PaystackPaymentService {
           currency: "NGN",
           channel: "paystack",
           status: "pending",
+          revenue_stream: revenueStream,
+          expires_at: expiresAt,
           idempotency_key: `init_${reference}`,
           metadata: input.metadata || {},
           created_at: new Date().toISOString(),
@@ -174,6 +200,32 @@ export class PaystackPaymentService {
     }
 
     try {
+      // Check existing transaction & enforce in-flight validity rule if stream was disabled
+      const existingRes = await supabaseAdminFetch<PaymentTransactionRecord[]>(
+        `/rest/v1/payment_transactions?select=*&reference=eq.${encodeURIComponent(reference)}&limit=1`
+      );
+      const existingTx = existingRes.ok ? existingRes.data?.[0] : undefined;
+      if (existingTx && existingTx.status !== "successful") {
+        const streamKey: ControlledRevenueStreamKey =
+          existingTx.revenue_stream || "booking_commission";
+        const validity = await evaluateInFlightPaymentValidity({
+          streamKey,
+          createdAt: existingTx.created_at,
+          initiatedBeforeStreamDisable: existingTx.initiated_before_stream_disable,
+          expiresAt: existingTx.expires_at,
+        });
+        if (!validity.allowed) {
+          return {
+            success: false,
+            status: "failed",
+            reference,
+            amountKobo: 0,
+            channel: "paystack",
+            error: `Payment verification blocked (${validity.reason}).`,
+          };
+        }
+      }
+
       const res = await fetch(
         `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
         {
@@ -195,6 +247,7 @@ export class PaystackPaymentService {
       const data = json.data;
       const isSuccess = data.status === "success";
       const status = isSuccess ? "successful" : data.status === "failed" ? "failed" : "pending";
+      const gatewayFeeKobo = Number.isFinite(Number(data.fees)) ? Math.max(0, Math.round(Number(data.fees))) : 0;
 
       // Idempotently update database record
       await this.updateTransactionStatus(
@@ -202,8 +255,14 @@ export class PaystackPaymentService {
         status,
         data.gateway_response,
         data.paid_at,
-        data.id?.toString()
+        data.id?.toString(),
+        gatewayFeeKobo
       );
+
+      // Post verified booking payment to the unified financial ledger (idempotent)
+      if (isSuccess) {
+        await this.syncBookingPaymentToLedger(reference, gatewayFeeKobo);
+      }
 
       return {
         success: isSuccess,
@@ -277,13 +336,51 @@ export class PaystackPaymentService {
     }
 
     if (event.event === "charge.success" && status === "success") {
+      // Enforce in-flight validity rule for previously initiated transactions
+      const streamKey: ControlledRevenueStreamKey =
+        existing.revenue_stream || "booking_commission";
+      const validity = await evaluateInFlightPaymentValidity({
+        streamKey,
+        createdAt: existing.created_at,
+        initiatedBeforeStreamDisable: existing.initiated_before_stream_disable,
+        expiresAt: existing.expires_at,
+      });
+      if (!validity.allowed) {
+        return {
+          processed: false,
+          status: "rejected_stream_disabled",
+          reason: validity.reason,
+        };
+      }
+
+      const gatewayFeeKobo = Number.isFinite(Number((event.data as { fees?: number }).fees))
+        ? Math.max(0, Math.round(Number((event.data as { fees?: number }).fees)))
+        : 0;
       await this.updateTransactionStatus(
         reference,
         "successful",
         gateway_response || "Approved",
         paid_at || new Date().toISOString(),
-        id?.toString()
+        id?.toString(),
+        gatewayFeeKobo
       );
+      if (existing.booking_id) {
+        await recordBookingPaymentToLedger({
+          paymentTransactionId: existing.id,
+          gatewayFeeKobo,
+          actorUserId: existing.user_id,
+        });
+      } else if (existing.revenue_stream && existing.revenue_stream !== "booking_commission") {
+        await settleMonetisationPaymentOnSuccess({
+          paymentTransactionId: existing.id,
+          reference,
+          revenueStream: existing.revenue_stream as NonBookingRevenueStream,
+          userId: existing.user_id,
+          amountKobo: existing.amount_kobo,
+          gatewayFeeKobo,
+          metadata: existing.metadata || {},
+        });
+      }
       await notifyBookingPaymentConfirmed({
         reference,
         bookingId: existing.booking_id,
@@ -293,29 +390,67 @@ export class PaystackPaymentService {
       return { processed: true, status: "marked_successful" };
     }
 
+    if (event.event === "charge.failed") {
+      await this.updateTransactionStatus(
+        reference,
+        "failed",
+        gateway_response || "Payment failed",
+        undefined,
+        id?.toString()
+      );
+      return { processed: true, status: "marked_failed" };
+    }
+
     return { processed: true, status: "unhandled_event" };
   }
 
   /**
-   * Records a payment refund
+   * Records a payment refund through the unified financial ledger (reverses commission & pro liability)
    */
   async recordRefund(input: RecordRefundInput): Promise<boolean> {
     const refundKobo = Math.round(input.refundAmountNaira * 100);
-    const res = await supabaseAdminFetch(
-      `/rest/v1/payment_transactions?reference=eq.${encodeURIComponent(input.reference)}`,
-      {
-        method: "PATCH",
-        body: {
-          status: "refunded",
-          refund_amount_kobo: refundKobo,
-          refund_reason: input.reason,
-          refunded_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      }
+    const txRes = await supabaseAdminFetch<PaymentTransactionRecord[]>(
+      `/rest/v1/payment_transactions?select=*&reference=eq.${encodeURIComponent(input.reference)}&limit=1`
     );
+    const tx = txRes.ok && txRes.data?.[0];
+    if (!tx) return false;
 
-    return res.ok;
+    const adj = await recordRefundAndLedgerAdjustment({
+      paymentTransactionId: tx.id,
+      userId: tx.user_id,
+      bookingId: tx.booking_id || null,
+      amountKobo: refundKobo,
+      reason: input.reason,
+      idempotencyKey: `paystack_refund:${tx.id}:${refundKobo}`,
+    });
+
+    return adj.ok;
+  }
+
+  private async syncBookingPaymentToLedger(reference: string, gatewayFeeKobo: number) {
+    const txRes = await supabaseAdminFetch<PaymentTransactionRecord[]>(
+      `/rest/v1/payment_transactions?select=id,reference,booking_id,user_id,amount_kobo,revenue_stream,metadata,status&reference=eq.${encodeURIComponent(reference)}&limit=1`
+    );
+    const tx = txRes.ok && txRes.data?.[0];
+    if (!tx || tx.status !== "successful") return;
+
+    if (tx.booking_id) {
+      await recordBookingPaymentToLedger({
+        paymentTransactionId: tx.id,
+        gatewayFeeKobo,
+        actorUserId: tx.user_id,
+      });
+    } else if (tx.revenue_stream && tx.revenue_stream !== "booking_commission") {
+      await settleMonetisationPaymentOnSuccess({
+        paymentTransactionId: tx.id,
+        reference: tx.reference,
+        revenueStream: tx.revenue_stream as NonBookingRevenueStream,
+        userId: tx.user_id,
+        amountKobo: tx.amount_kobo,
+        gatewayFeeKobo,
+        metadata: tx.metadata || {},
+      });
+    }
   }
 
   /**
@@ -326,19 +461,25 @@ export class PaystackPaymentService {
     status: string,
     gatewayResponse?: string,
     paidAt?: string,
-    paystackRef?: string
+    paystackRef?: string,
+    gatewayFeeKobo?: number
   ) {
+    const body: Record<string, unknown> = {
+      status,
+      gateway_response: gatewayResponse || null,
+      paid_at: paidAt || null,
+      paystack_reference: paystackRef || null,
+      updated_at: new Date().toISOString(),
+    };
+    if (typeof gatewayFeeKobo === "number" && gatewayFeeKobo >= 0) {
+      body.gateway_fee_kobo = gatewayFeeKobo;
+    }
+
     await supabaseAdminFetch(
       `/rest/v1/payment_transactions?reference=eq.${encodeURIComponent(reference)}`,
       {
         method: "PATCH",
-        body: {
-          status,
-          gateway_response: gatewayResponse || null,
-          paid_at: paidAt || null,
-          paystack_reference: paystackRef || null,
-          updated_at: new Date().toISOString(),
-        },
+        body,
       }
     );
   }

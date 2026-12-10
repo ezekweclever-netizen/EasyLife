@@ -6,13 +6,17 @@ import {
   getProfessionalProfile,
   getProEarningsSummary,
 } from "@/lib/supabase/pro";
+import {
+  getWithdrawalPolicy,
+  listProfessionalBankAccounts,
+} from "@/lib/finance";
 import { ProEarningsClient } from "@/components/pro/pro-earnings-client";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Earnings — EasyLife Professional",
-  description: "View your total earnings, available balance, pending payments, and withdrawals.",
+  title: "Wallet & Earnings — EasyLife Professional",
+  description: "View your wallet balance, pending earnings, verified Nigerian bank accounts, and bank withdrawals.",
 };
 
 interface ProEarningsPageProps {
@@ -31,14 +35,28 @@ export default async function ProEarningsPage({ searchParams }: ProEarningsPageP
     redirect("/pro/register");
   }
 
-  const earnings = await getProEarningsSummary(profile.id, auth.accessToken);
-  const initialTab = tab === "withdrawals" ? "withdrawals" : "transactions";
+  const [earnings, bankAccounts, withdrawalPolicy] = await Promise.all([
+    getProEarningsSummary(profile.id, auth.accessToken),
+    listProfessionalBankAccounts(profile.id),
+    getWithdrawalPolicy(),
+  ]);
+
+  const initialTab =
+    tab === "withdrawals"
+      ? "withdrawals"
+      : tab === "banks"
+        ? "banks"
+        : tab === "transactions"
+          ? "transactions"
+          : "ledger";
 
   return (
     <ProEarningsClient
       professionalId={profile.id}
       businessName={profile.business_name}
       earnings={earnings}
+      initialBankAccounts={bankAccounts}
+      withdrawalPolicy={withdrawalPolicy}
       initialTab={initialTab}
     />
   );

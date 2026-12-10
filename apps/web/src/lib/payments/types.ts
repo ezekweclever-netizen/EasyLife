@@ -2,11 +2,14 @@
  * EasyLife Paystack Payment Integration Types
  */
 
+import type { ControlledRevenueStreamKey } from "@/lib/finance/revenue-stream-controls";
+
 export interface InitializePaymentInput {
-  bookingId: string;
+  bookingId?: string;
   userId: string;
   userEmail: string;
   amountNaira: number;
+  revenueStream?: ControlledRevenueStreamKey;
   metadata?: Record<string, any>;
   callbackUrl?: string;
 }
@@ -49,7 +52,10 @@ export interface PaymentTransactionRecord {
   amount_kobo: number;
   currency: string;
   channel: string;
-  status: "pending" | "processing" | "successful" | "failed" | "refunded" | "abandoned";
+  status: "pending" | "processing" | "successful" | "failed" | "refunded" | "partially_refunded" | "abandoned";
+  revenue_stream?: ControlledRevenueStreamKey;
+  initiated_before_stream_disable?: boolean;
+  expires_at?: string | null;
   paystack_reference: string | null;
   gateway_response: string | null;
   paid_at: string | null;

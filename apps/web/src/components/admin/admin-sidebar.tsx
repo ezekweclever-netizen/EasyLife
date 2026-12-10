@@ -1,57 +1,82 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { EasyLifeLogo } from "@/components/ui/logo";
 import { logoutAction } from "@/app/actions/profile";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { RoleSwitcher } from "@/components/auth/role-switcher";
+import {
+  ADMIN_ROLE_MAP,
+  type AdminPermissionSection,
+  type AdminRole,
+  type ResolvedPermissionMatrix,
+} from "@/lib/auth/admin-permissions";
 
 interface AdminSidebarProps {
   adminEmail?: string | null;
   adminName?: string | null;
+  adminRole?: AdminRole;
+  permissions?: ResolvedPermissionMatrix;
 }
 
-const NAV_GROUPS = [
+interface AdminNavItem {
+  href: string;
+  label: string;
+  icon: string;
+  section: AdminPermissionSection;
+}
+
+const NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
   {
     title: "Overview",
     items: [
-      { href: "/admin", label: "Dashboard", icon: "📊" },
-      { href: "/admin/analytics", label: "Analytics", icon: "📈" },
+      { href: "/admin", label: "Dashboard", icon: "📊", section: "overview" },
+      { href: "/admin/analytics", label: "Analytics", icon: "📈", section: "overview" },
+    ],
+  },
+  {
+    title: "Governance & Access",
+    items: [
+      { href: "/admin/administrators", label: "Administrator Management", icon: "🔐", section: "administrators" },
+      { href: "/admin/audit-logs", label: "Activity Logs", icon: "📜", section: "audit_logs" },
+      { href: "/admin/settings", label: "Platform Settings", icon: "⚙️", section: "settings" },
+    ],
+  },
+  {
+    title: "Finance & Monetisation",
+    items: [
+      { href: "/admin/finance", label: "Revenue & Monetisation", icon: "🏦", section: "finance_transactions" },
+      { href: "/admin/payouts", label: "Payouts & Wallets", icon: "💸", section: "wallets_payouts" },
+      { href: "/admin/revenue-controls", label: "Revenue Stream Controls", icon: "⚡", section: "revenue_controls" },
+      { href: "/admin/commissions", label: "Commission Rates", icon: "💰", section: "finance_transactions" },
+      { href: "/admin/subscriptions", label: "Subscriptions", icon: "💳", section: "subscriptions" },
     ],
   },
   {
     title: "Users & Directory",
     items: [
-      { href: "/admin/users", label: "User Accounts", icon: "👥" },
-      { href: "/admin/professionals", label: "Professionals", icon: "👷" },
-      { href: "/admin/paid-verifications", label: "Paid Verification", icon: "✓" },
-      { href: "/admin/verifications", label: "ID Verifications", icon: "🛡️" },
-      { href: "/admin/jobs", label: "Jobs & Vacancies", icon: "💼" },
-      { href: "/admin/businesses", label: "Businesses", icon: "🏢" },
-      { href: "/admin/categories", label: "Service Categories", icon: "📁" },
-      { href: "/admin/services", label: "Services", icon: "🛠️" },
+      { href: "/admin/users", label: "User Accounts", icon: "👥", section: "users" },
+      { href: "/admin/professionals", label: "Professionals", icon: "👷", section: "professionals" },
+      { href: "/admin/paid-verifications", label: "Paid Verification", icon: "✓", section: "verifications" },
+      { href: "/admin/verifications", label: "ID Verifications", icon: "🛡️", section: "verifications" },
+      { href: "/admin/jobs", label: "Jobs & Vacancies", icon: "💼", section: "jobs" },
+      { href: "/admin/businesses", label: "Businesses", icon: "🏢", section: "businesses" },
+      { href: "/admin/directories", label: "Directories & Content", icon: "🗂️", section: "content_marketing" },
+      { href: "/admin/categories", label: "Service Categories", icon: "📁", section: "services_catalogue" },
+      { href: "/admin/services", label: "Services", icon: "🛠️", section: "services_catalogue" },
     ],
   },
   {
-    title: "Bookings & Quotes",
+    title: "Bookings & Support",
     items: [
-      { href: "/admin/bookings", label: "Bookings", icon: "📋" },
-      { href: "/admin/quotations", label: "Quotes", icon: "📑" },
-      { href: "/admin/disputes", label: "Disputes", icon: "⚖️" },
-      { href: "/admin/reviews", label: "Reviews", icon: "⭐" },
-    ],
-  },
-  {
-    title: "Settings & Safety",
-    items: [
-      { href: "/admin/risk-flags", label: "Safety Flags", icon: "🚩" },
-      { href: "/admin/notifications", label: "Notifications", icon: "🔔" },
-      { href: "/admin/commissions", label: "Commission Rates", icon: "💰" },
-      { href: "/admin/subscriptions", label: "Subscriptions", icon: "💳" },
-      { href: "/admin/settings", label: "Platform Settings", icon: "⚙️" },
-      { href: "/admin/audit-logs", label: "Activity Logs", icon: "📜" },
+      { href: "/admin/bookings", label: "Bookings", icon: "📋", section: "bookings" },
+      { href: "/admin/quotations", label: "Quotes", icon: "📑", section: "bookings" },
+      { href: "/admin/disputes", label: "Disputes", icon: "⚖️", section: "disputes_support" },
+      { href: "/admin/reviews", label: "Reviews", icon: "⭐", section: "disputes_support" },
+      { href: "/admin/risk-flags", label: "Safety Flags", icon: "🚩", section: "disputes_support" },
+      { href: "/admin/notifications", label: "Notifications", icon: "🔔", section: "notifications" },
     ],
   },
 ];
@@ -59,9 +84,21 @@ const NAV_GROUPS = [
 export function AdminSidebar({
   adminEmail = "admin@easylife.ng",
   adminName = "Administrator",
+  adminRole = "super_admin",
+  permissions,
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  const visibleGroups = useMemo(() => {
+    if (!permissions) return NAV_GROUPS;
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => Boolean(permissions[item.section]?.read)),
+    })).filter((group) => group.items.length > 0);
+  }, [permissions]);
+
+  const roleMeta = ADMIN_ROLE_MAP[adminRole];
 
   return (
     <>
@@ -70,7 +107,7 @@ export function AdminSidebar({
         <div className="flex items-center gap-2.5">
           <EasyLifeLogo theme="dark" size="sm" />
           <span className="px-2 py-0.5 rounded bg-[#E8590C]/20 text-[#E8590C] font-bold text-xs uppercase tracking-wider">
-            Admin
+            {roleMeta.shortLabel}
           </span>
         </div>
         <button
@@ -102,13 +139,13 @@ export function AdminSidebar({
             <EasyLifeLogo theme="dark" size="sm" />
           </Link>
           <span className="px-2 py-0.5 rounded bg-[#E8590C]/20 text-[#E8590C] font-bold text-xs uppercase tracking-wider">
-            Ops
+            {roleMeta.shortLabel}
           </span>
         </div>
 
-        {/* Scrollable Navigation Groups */}
+        {/* Scrollable Permission-Filtered Navigation Groups */}
         <nav className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
-          {NAV_GROUPS.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.title}>
               <div className="px-3 mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-400">
                 {group.title}
@@ -148,7 +185,7 @@ export function AdminSidebar({
         {/* Admin User Footer Profile & Security Badge */}
         <div className="p-4 border-t border-slate-800 bg-slate-950/40 shrink-0 space-y-2.5">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-slate-800 text-teal-400 font-black flex items-center justify-center text-sm border border-slate-700">
+            <div className="w-9 h-9 rounded-full bg-slate-800 text-[#E8590C] font-black flex items-center justify-center text-sm border border-slate-700">
               {adminName ? adminName.charAt(0).toUpperCase() : "A"}
             </div>
             <div className="overflow-hidden flex-1">
@@ -158,21 +195,15 @@ export function AdminSidebar({
           </div>
 
           <div className="pt-2 flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Admin
-            </span>
-            <div className="flex items-center gap-2">
-              <ThemeToggle compact />
-              <form action={logoutAction}>
-                <button
-                  type="submit"
-                  className="text-red-400 hover:text-red-300 font-semibold transition cursor-pointer"
-                >
-                  Sign Out
-                </button>
-              </form>
-            </div>
+            <ThemeToggle />
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600/80 text-slate-200 hover:text-white font-bold transition"
+              >
+                Sign out
+              </button>
+            </form>
           </div>
         </div>
       </aside>

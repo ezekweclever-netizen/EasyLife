@@ -29,6 +29,10 @@ import { supabaseAdminFetch } from "@/lib/supabase/admin";
 import { getAuthoritativeProfile } from "@/lib/auth/role-guard";
 import { emailService } from "@/lib/email/email-service";
 import { revalidatePublicBadgeSurfaces } from "@/lib/verification/public-badges";
+import {
+  assertRevenueStreamEnabled,
+  recordPlatformRevenueToLedger,
+} from "@/lib/finance";
 
 const VERIFICATION_CATEGORIES: readonly VerificationCategory[] = [
   "professional",
@@ -247,8 +251,9 @@ export async function getUserVerificationSummary(userId: string): Promise<{
     };
   }
 
-  const [pricing, appsRes, paymentsRes, historyRes] = await Promise.all([
+  const [pricingRaw, streamCheck, appsRes, paymentsRes, historyRes] = await Promise.all([
     getVerificationPricingForCategory(category),
+    assertRevenueStreamEnabled("verification_payment"),
     supabaseAdminFetch<VerificationApplicationRecord[]>(
       `/rest/v1/verification_applications?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=25&select=*`
     ),
@@ -259,6 +264,17 @@ export async function getUserVerificationSummary(userId: string): Promise<{
       `/rest/v1/verification_status_history?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=50&select=*`
     ),
   ]);
+
+  const pricing = pricingRaw
+    ? {
+        ...pricingRaw,
+        is_enabled: Boolean(pricingRaw.is_enabled && streamCheck.allowed),
+        description:
+          !streamCheck.allowed && streamCheck.message
+            ? streamCheck.message
+            : pricingRaw.description,
+      }
+    : null;
 
   const applications = appsRes.ok && Array.isArray(appsRes.data) ? appsRes.data : [];
   const payments = paymentsRes.ok && Array.isArray(paymentsRes.data) ? paymentsRes.data : [];
@@ -339,6 +355,16 @@ export async function initializeVerificationPayment(input: {
       ok: false,
       code: "ROLE_NOT_ELIGIBLE",
       message: `Paid verification is available only for Professional, Business, and Employer accounts. Your primary role is "${profile.primary_role}".`,
+    };
+  }
+
+  // Stage 4 Super Admin Revenue Stream Control enforcement (server-side)
+  const streamCheck = await assertRevenueStreamEnabled("verification_payment");
+  if (!streamCheck.allowed) {
+    return {
+      ok: false,
+      code: streamCheck.code,
+      message: streamCheck.message,
     };
   }
 
@@ -867,6 +893,28 @@ async function reconcilePaystackDataIntoDb(params: {
       code: "DB_RECONCILE_FAILED",
       message: (!rpcRes.ok ? rpcRes.message : null) || "Failed to record verification payment outcome.",
     };
+  }
+
+  // Post verified badge revenue into the unified central financial ledger (idempotent)
+  if (rpcRes.data.payment_status === "success") {
+    const vpLookup = await supabaseAdminFetch<Array<{ payment_transaction_id: string | null }>>(
+      `/rest/v1/verification_payments?reference=eq.${encodeURIComponent(payment.reference)}&select=payment_transaction_id&limit=1`
+    );
+    const paymentTxId = vpLookup.ok && vpLookup.data?.[0]?.payment_transaction_id;
+    if (paymentTxId) {
+      const gatewayFeeKobo = Number.isFinite(Number((data as { fees?: number }).fees))
+        ? Math.max(0, Math.round(Number((data as { fees?: number }).fees)))
+        : 0;
+      await recordPlatformRevenueToLedger({
+        paymentTransactionId: paymentTxId,
+        revenueStream: "verification_payment",
+        sourceEntityType: "verification_application",
+        sourceEntityId: rpcRes.data.application_id || payment.application_id || null,
+        description: `Verified badge application payment (${payment.category}): ${payment.reference}`,
+        gatewayFeeKobo,
+        actorUserId: payment.user_id,
+      });
+    }
   }
 
   // Emit deduplicated multi-channel notifications on verified payment (Payment Confirmed + Under Review) or failure

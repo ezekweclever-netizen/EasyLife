@@ -620,7 +620,8 @@ export function GetVerifiedPanel({
         {/* Disabled Notice */}
         {!pricing.is_enabled && effectiveStatus !== "approved" && (
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            New {pricing.display_name} verification applications are temporarily paused by platform administrators. Please check back soon.
+            {pricing.description ||
+              `New ${pricing.display_name} verification applications are temporarily paused by platform administrators. Please check back soon.`}
           </div>
         )}
 

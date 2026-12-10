@@ -4,6 +4,7 @@ import {
   isVerificationReference,
   processVerificationWebhookEvent,
 } from "@/lib/verification/verification-service";
+import { processPaystackTransferOrRefundWebhook } from "@/lib/finance";
 
 /**
  * Paystack Webhook Handler
@@ -47,8 +48,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const eventName: string = String(payload?.event || "");
     const reference: string | undefined = payload?.data?.reference;
     const purpose: string | undefined = payload?.data?.metadata?.payment_purpose;
+
+    // Route Paystack Transfer (transfer.success / transfer.failed / transfer.reversed) & Refund webhooks idempotently
+    if (eventName.startsWith("transfer.") || eventName.startsWith("refund.")) {
+      const result = await processPaystackTransferOrRefundWebhook(payload);
+      return NextResponse.json(
+        {
+          received: true,
+          domain: eventName.startsWith("transfer.") ? "professional_payout" : "refund",
+          event: eventName,
+          reference,
+          status: result.status,
+          idempotent: Boolean(result.idempotent),
+        },
+        { status: 200 }
+      );
+    }
 
     if (isVerificationReference(reference) || purpose === "paid_verification") {
       const result = await processVerificationWebhookEvent(payload);

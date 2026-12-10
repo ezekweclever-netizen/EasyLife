@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyAdminSession } from "@/lib/auth/admin-guard";
+import { requireAdminPermission } from "@/lib/auth/admin-guard";
 import {
   adminUpdateVerificationPricing,
   getVerificationPricingConfigs,
@@ -7,12 +7,9 @@ import {
 } from "@/lib/verification/verification-service";
 
 export async function GET() {
-  const adminCheck = await verifyAdminSession();
-  if (!adminCheck.ok) {
-    return NextResponse.json(
-      { ok: false, error: adminCheck.reason === "unauthenticated" ? "Authentication required." : "Administrator access required." },
-      { status: adminCheck.reason === "unauthenticated" ? 401 : 403 }
-    );
+  const perm = await requireAdminPermission("verifications", "read");
+  if (!perm.ok) {
+    return NextResponse.json({ ok: false, error: perm.message }, { status: perm.status });
   }
 
   const configs = await getVerificationPricingConfigs();
@@ -23,13 +20,11 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
-  const adminCheck = await verifyAdminSession();
-  if (!adminCheck.ok) {
-    return NextResponse.json(
-      { ok: false, error: adminCheck.reason === "unauthenticated" ? "Authentication required." : "Administrator access required." },
-      { status: adminCheck.reason === "unauthenticated" ? 401 : 403 }
-    );
+  const perm = await requireAdminPermission("verifications", "edit");
+  if (!perm.ok) {
+    return NextResponse.json({ ok: false, error: perm.message }, { status: perm.status });
   }
+  const adminCheck = perm.admin;
 
   let body: {
     category?: string;
