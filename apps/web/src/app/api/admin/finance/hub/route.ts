@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/auth/admin-guard";
+import { requireAdminPermission, verifyAdminSession } from "@/lib/auth/admin-guard";
 import {
   approveOperatingExpense,
   createAdvertisingPackage,
+  createLeadPackage,
   createOperatingExpense,
   createPremiumToolProduct,
   createSubscriptionPlan,
@@ -13,25 +14,63 @@ import {
   toggleJobFeaturedPromotion,
   updateAdvertisingPackage,
   updateJobPostingPackage,
+  updateLeadPackage,
   updatePremiumToolProduct,
   updateSubscriptionPlan,
 } from "@/lib/finance";
 
 export async function GET(req: NextRequest) {
-  const perm = await requireAdminPermission("finance_transactions", "read");
-  if (!perm.ok) {
-    const reportPerm = await requireAdminPermission("financial_reports", "read");
-    if (!reportPerm.ok) {
-      return NextResponse.json({ error: perm.message }, { status: perm.status });
-    }
+  const adminCheck = await verifyAdminSession();
+  if (!adminCheck.ok) {
+    return NextResponse.json(
+      { error: adminCheck.message || "Administrator authentication required." },
+      { status: adminCheck.reason === "unauthenticated" ? 401 : 403 }
+    );
+  }
+
+  const perms = adminCheck.permissions;
+  const canReadFinance = Boolean(perms.finance_transactions?.read);
+  const canReadReports = Boolean(perms.financial_reports?.read);
+  const canReadSubscriptions = Boolean(perms.subscriptions?.read);
+  const canReadAds = Boolean(perms.content_marketing?.read);
+  const canReadControls = Boolean(perms.revenue_controls?.read);
+  const canReadBusinesses = Boolean(perms.businesses?.read);
+
+  if (!canReadFinance && !canReadReports && !canReadSubscriptions && !canReadAds && !canReadControls) {
+    return NextResponse.json(
+      { error: "Access denied: your administrator role lacks permission to read Revenue & Monetisation data." },
+      { status: 403 }
+    );
   }
 
   const { searchParams } = new URL(req.url);
   const startAt = searchParams.get("startAt") || null;
   const endAt = searchParams.get("endAt") || null;
 
-  const snapshot = await getFinanceHubSnapshot({ startAt, endAt });
-  return NextResponse.json({ ok: true, ...snapshot }, { headers: { "Cache-Control": "no-store" } });
+  const fullSnapshot = await getFinanceHubSnapshot({ startAt, endAt });
+
+  // Server-side least-privilege scoping: strip sensitive datasets the caller is not permitted to view
+  const scopedSnapshot = {
+    ...fullSnapshot,
+    revenueControls: canReadControls ? fullSnapshot.revenueControls : [],
+    revenueControlHistory: canReadControls ? fullSnapshot.revenueControlHistory : [],
+    ledgerEntries: canReadFinance ? fullSnapshot.ledgerEntries : [],
+    transactions: canReadFinance ? fullSnapshot.transactions : [],
+    commissionRules: canReadFinance ? fullSnapshot.commissionRules : [],
+    paidBookings: canReadFinance ? fullSnapshot.paidBookings : [],
+    refunds: perms.refunds?.read || canReadFinance ? fullSnapshot.refunds : [],
+    expenses: perms.expenses?.read || canReadFinance ? fullSnapshot.expenses : [],
+    hybridCommissions: canReadFinance ? fullSnapshot.hybridCommissions : undefined,
+    subscriptionPlans: canReadSubscriptions || canReadFinance ? fullSnapshot.subscriptionPlans : [],
+    userSubscriptions: canReadSubscriptions || canReadFinance ? fullSnapshot.userSubscriptions : [],
+    advertisingPackages: canReadAds || canReadFinance ? fullSnapshot.advertisingPackages : [],
+    advertisingCampaigns: canReadAds || canReadFinance ? fullSnapshot.advertisingCampaigns : [],
+    leadPackages: canReadFinance || canReadBusinesses ? fullSnapshot.leadPackages : [],
+    businessLeads: canReadFinance || canReadBusinesses ? fullSnapshot.businessLeads : [],
+    leadPurchases: canReadFinance || canReadBusinesses ? fullSnapshot.leadPurchases : [],
+  };
+
+  return NextResponse.json({ ok: true, ...scopedSnapshot }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
@@ -206,6 +245,33 @@ export async function POST(req: NextRequest) {
       paymentTransactionId: String(body.paymentTransactionId || ""),
       amountNaira: Number(body.amountNaira || 0),
       reason: String(body.reason || ""),
+    });
+    return NextResponse.json(res, { status: res.ok ? 200 : res.status || 400 });
+  }
+
+  if (action === "create_lead_package") {
+    const perm = await requireAdminPermission("finance_transactions", "edit");
+    if (!perm.ok) return NextResponse.json({ error: perm.message }, { status: perm.status });
+    const res = await createLeadPackage(perm.admin.user.id, {
+      code: String(body.code || ""),
+      name: String(body.name || ""),
+      description: String(body.description || ""),
+      packageType: String(body.packageType || "credit_pack") as "pay_per_lead" | "monthly_bundle" | "credit_pack",
+      leadsIncluded: Number(body.leadsIncluded || 1),
+      priceNaira: Number(body.priceNaira || 0),
+      validityDays: Number(body.validityDays || 30),
+    });
+    return NextResponse.json(res, { status: res.ok ? 201 : res.status || 400 });
+  }
+
+  if (action === "update_lead_package") {
+    const perm = await requireAdminPermission("finance_transactions", "edit");
+    if (!perm.ok) return NextResponse.json({ error: perm.message }, { status: perm.status });
+    const res = await updateLeadPackage(perm.admin.user.id, String(body.packageId || ""), {
+      name: typeof body.name === "string" ? body.name : undefined,
+      priceNaira: body.priceNaira !== undefined ? Number(body.priceNaira) : undefined,
+      leadsIncluded: body.leadsIncluded !== undefined ? Number(body.leadsIncluded) : undefined,
+      isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
     });
     return NextResponse.json(res, { status: res.ok ? 200 : res.status || 400 });
   }

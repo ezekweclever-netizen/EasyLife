@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth/session";
 import { getActiveBusiness, fetchBusinessPromotions } from "@/app/actions/business";
 import { getEmployerVacanciesAndApplications } from "@/app/actions/jobs";
 import { getUserVerificationSummary } from "@/lib/verification/verification-service";
+import { getBusinessMonetizationBundle } from "@/lib/finance/business-monetization-service";
 import { getCustomerBookings, getCustomerProfile } from "@/lib/supabase/customer";
 import { getUnreadMessageCount } from "@/lib/supabase/messages";
 import { getUnreadNotificationCount } from "@/lib/supabase/notifications";
@@ -51,8 +52,12 @@ export default async function BusinessDashboardPage({
   }
 
   const params = await searchParams;
-  const verRef = params?.verification_ref || params?.reference || params?.trxref;
-  const rawTab = (params?.tab || (verRef ? "verification" : "home")).toLowerCase() as BusinessTabKey;
+  const verRef = params?.verification_ref;
+  const payRef = params?.reference || params?.trxref;
+  const rawTab = (
+    params?.tab ||
+    (verRef ? "verification" : payRef ? "payments" : "home")
+  ).toLowerCase() as BusinessTabKey;
   const initialTab: BusinessTabKey = VALID_TABS.has(rawTab) ? rawTab : "home";
 
   const [
@@ -98,7 +103,10 @@ export default async function BusinessDashboardPage({
     );
   }
 
-  const promotions = await fetchBusinessPromotions(String(business.id));
+  const [promotions, monetizationBundle] = await Promise.all([
+    fetchBusinessPromotions(String(business.id)),
+    getBusinessMonetizationBundle(String(business.id), auth.user.id),
+  ]);
 
   const servicesOffered = Array.isArray(business.services_offered)
     ? business.services_offered.map((s: unknown) => String(s)).filter(Boolean)
@@ -149,6 +157,7 @@ export default async function BusinessDashboardPage({
           initialJobsData={jobsData}
           bookings={bookings}
           verificationSummary={verificationSummary}
+          monetizationBundle={monetizationBundle}
         />
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">

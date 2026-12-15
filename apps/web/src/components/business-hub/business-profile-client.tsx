@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/site/icons";
 import { ReportModal } from "@/components/directories/report-modal";
@@ -14,6 +14,92 @@ interface BusinessProfileClientProps {
 export function BusinessProfileClient({ business }: BusinessProfileClientProps) {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // Real enquiry / lead submission state
+  const [enqName, setEnqName] = useState("");
+  const [enqEmail, setEnqEmail] = useState("");
+  const [enqPhone, setEnqPhone] = useState("");
+  const [enqService, setEnqService] = useState(business.services_offered?.[0] || "");
+  const [enqBudgetNaira, setEnqBudgetNaira] = useState("");
+  const [enqMessage, setEnqMessage] = useState("");
+  const [enqSubmitting, setEnqSubmitting] = useState(false);
+  const [enqResult, setEnqResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Record a genuine profile_view analytics event once per mount
+  const viewLoggedRef = useRef(false);
+  useEffect(() => {
+    if (viewLoggedRef.current) return;
+    viewLoggedRef.current = true;
+    fetch("/api/business/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        businessId: business.id,
+        eventType: "profile_view",
+        city: business.city,
+        sourcePath: `/business-hub/${business.slug || business.id}`,
+      }),
+    }).catch(() => undefined);
+  }, [business.id, business.city, business.slug]);
+
+  const trackAction = (eventType: "phone_click" | "website_click" | "contact_click") => {
+    fetch("/api/business/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        businessId: business.id,
+        eventType,
+        city: business.city,
+        sourcePath: `/business-hub/${business.slug || business.id}`,
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
+  };
+
+  const handleSubmitEnquiry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEnqSubmitting(true);
+    setEnqResult(null);
+    try {
+      const res = await fetch("/api/business/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessId: business.id,
+          customerName: enqName.trim(),
+          customerEmail: enqEmail.trim() || undefined,
+          customerPhone: enqPhone.trim() || undefined,
+          city: business.city,
+          serviceNeeded: enqService.trim() || business.business_category || "General Business Enquiry",
+          message: enqMessage.trim(),
+          budgetNaira: enqBudgetNaira ? Number(enqBudgetNaira) : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setEnqResult({
+          ok: false,
+          message: data.error || data.message || "Could not send enquiry. Please check your details.",
+        });
+        return;
+      }
+      setEnqResult({
+        ok: true,
+        message:
+          data.message ||
+          `Your enquiry (${data.referenceCode || "submitted"}) has been sent to ${business.name}.`,
+      });
+      setEnqName("");
+      setEnqEmail("");
+      setEnqPhone("");
+      setEnqBudgetNaira("");
+      setEnqMessage("");
+    } catch {
+      setEnqResult({ ok: false, message: "Network error sending enquiry. Please try again." });
+    } finally {
+      setEnqSubmitting(false);
+    }
+  };
 
   const isFoodCategory =
     business.business_category?.toLowerCase().includes("restaurant") ||
@@ -102,24 +188,27 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
             {business.contact_phone && (
               <a
                 href={`tel:${business.contact_phone}`}
+                onClick={() => trackAction("phone_click")}
                 className="px-6 py-2.5 rounded-xl font-bold text-xs bg-[#E8590C] text-white hover:bg-[#C84A06] transition-all shadow-md text-center flex items-center justify-center gap-2"
               >
                 <span>📞 Call Business</span>
               </a>
             )}
 
-            <Link
-              href={`/contact?inquiry=business&target=${encodeURIComponent(business.name)}`}
+            <a
+              href="#business-enquiry"
+              onClick={() => trackAction("contact_click")}
               className="px-6 py-2.5 rounded-xl font-bold text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-all text-center flex items-center justify-center gap-2"
             >
-              <span>Send Direct Inquiry</span>
-            </Link>
+              <span>Send Business Enquiry</span>
+            </a>
 
             {business.website && (
               <a
                 href={business.website.startsWith("http") ? business.website : `https://${business.website}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackAction("website_click")}
                 className="text-[11px] font-semibold text-[#E8590C] hover:underline text-center"
               >
                 Visit Official Website &rarr;
@@ -261,6 +350,109 @@ export function BusinessProfileClient({ business }: BusinessProfileClientProps) 
 
           {/* Sidebar Column (1 span) */}
           <div className="space-y-6">
+            {/* Direct Qualified Business Enquiry Card */}
+            <form
+              id="business-enquiry"
+              onSubmit={handleSubmitEnquiry}
+              className="p-5 rounded-2xl bg-[#FAF7F3] dark:bg-[#16191D] border border-[#E6E0D8] dark:border-[#2E343B] space-y-3"
+            >
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#E8590C]">
+                  Direct Enquiry
+                </span>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Send Business Enquiry
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Request a quote or availability directly from {business.name}.
+                </p>
+              </div>
+
+              {enqResult && (
+                <div
+                  role={enqResult.ok ? "status" : "alert"}
+                  className={`p-3 rounded-xl text-xs font-semibold border ${
+                    enqResult.ok
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 text-emerald-800 dark:text-emerald-200"
+                      : "bg-red-50 dark:bg-red-950/50 border-red-200 text-red-800 dark:text-red-200"
+                  }`}
+                >
+                  {enqResult.message}
+                </div>
+              )}
+
+              <input
+                type="text"
+                required
+                value={enqName}
+                onChange={(e) => setEnqName(e.target.value)}
+                placeholder="Your Full Name *"
+                className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                <input
+                  type="tel"
+                  value={enqPhone}
+                  onChange={(e) => setEnqPhone(e.target.value)}
+                  placeholder="Phone Number (e.g. 0803...)"
+                  className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+                />
+                <input
+                  type="email"
+                  value={enqEmail}
+                  onChange={(e) => setEnqEmail(e.target.value)}
+                  placeholder="Email Address"
+                  className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+                />
+              </div>
+
+              <input
+                type="text"
+                required
+                value={enqService}
+                onChange={(e) => setEnqService(e.target.value)}
+                placeholder="Service or Product Needed *"
+                className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+              />
+
+              <input
+                type="number"
+                min={0}
+                value={enqBudgetNaira}
+                onChange={(e) => setEnqBudgetNaira(e.target.value)}
+                placeholder="Estimated Budget in ₦ (Optional)"
+                className="w-full h-10 px-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+              />
+
+              <textarea
+                required
+                rows={3}
+                value={enqMessage}
+                onChange={(e) => setEnqMessage(e.target.value)}
+                placeholder="Briefly describe what you need, timeline, and location *"
+                className="w-full p-3 rounded-xl border border-[#E6E0D8] dark:border-[#2E343B] bg-white dark:bg-[#1F2328] text-xs"
+              />
+
+              <button
+                type="submit"
+                disabled={enqSubmitting}
+                className="w-full min-h-[42px] rounded-xl bg-[#E8590C] hover:bg-[#C84A06] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+              >
+                {enqSubmitting ? "Sending Enquiry..." : "Send Enquiry to Business"}
+              </button>
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                Need EasyLife Customer Support instead?{" "}
+                <Link
+                  href={`/contact?inquiry=business&target=${encodeURIComponent(business.name)}`}
+                  className="text-[#E8590C] font-semibold hover:underline"
+                >
+                  Contact Support
+                </Link>
+              </p>
+            </form>
+
             {/* Operating Hours Card */}
             <div className="p-5 rounded-2xl bg-[#FAF7F3] dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B] space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">

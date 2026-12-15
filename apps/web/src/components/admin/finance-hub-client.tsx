@@ -3,11 +3,13 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import type { PlatformFinancialSummary } from "@/lib/finance/types";
+import { RevenueStreamControlsClient } from "./revenue-stream-controls-client";
 
 interface FinanceHubClientProps {
   initialSnapshot: {
     summary: PlatformFinancialSummary;
     revenueControls: any[];
+    revenueControlHistory?: any[];
     ledgerEntries: any[];
     transactions: any[];
     commissionRules: any[];
@@ -26,6 +28,9 @@ interface FinanceHubClientProps {
     toolPurchases: any[];
     refunds: any[];
     expenses: any[];
+    leadPackages?: any[];
+    businessLeads?: any[];
+    leadPurchases?: any[];
     hybridCommissions?: {
       obligations: any[];
       deductions: any[];
@@ -42,6 +47,16 @@ interface FinanceHubClientProps {
   };
   initialTab?: string;
   capabilities: {
+    canReadReports?: boolean;
+    canReadFinance?: boolean;
+    canReadSubscriptions?: boolean;
+    canReadVerification?: boolean;
+    canReadAds?: boolean;
+    canReadLeads?: boolean;
+    canReadJobs?: boolean;
+    canReadRefunds?: boolean;
+    canReadExpenses?: boolean;
+    canReadControls?: boolean;
     canEditFinance: boolean;
     canExportReports: boolean;
     canApproveRefunds: boolean;
@@ -56,12 +71,14 @@ interface FinanceHubClientProps {
 
 type HubTab =
   | "overview"
+  | "controls"
   | "hybrid"
   | "transactions"
   | "commissions"
   | "subscriptions"
   | "verification"
   | "advertising"
+  | "leads"
   | "jobs"
   | "tools"
   | "refunds"
@@ -69,12 +86,14 @@ type HubTab =
 
 const TABS: Array<{ id: HubTab; label: string }> = [
   { id: "overview", label: "Overview & Reports" },
+  { id: "controls", label: "⚡ Revenue Stream Controls" },
   { id: "hybrid", label: "Hybrid Payments & Obligations" },
   { id: "transactions", label: "Transactions & Ledger" },
   { id: "commissions", label: "Booking Commissions" },
   { id: "subscriptions", label: "Subscriptions" },
   { id: "verification", label: "Verification Revenue" },
-  { id: "advertising", label: "Advertising" },
+  { id: "advertising", label: "Featured & Advertising" },
+  { id: "leads", label: "Qualified Leads" },
   { id: "jobs", label: "Job Revenue" },
   { id: "tools", label: "Premium Tools" },
   { id: "refunds", label: "Refunds & Reversals" },
@@ -100,9 +119,39 @@ export function FinanceHubClient({
   initialTab,
   capabilities,
 }: FinanceHubClientProps) {
-  const resolvedInitialTab: HubTab = TABS.some((t) => t.id === initialTab)
+  const visibleTabs = useMemo(() => {
+    const readReports = capabilities.canReadReports !== false;
+    const readFinance = capabilities.canReadFinance !== false;
+    const readSubs = capabilities.canReadSubscriptions !== false;
+    const readVer = capabilities.canReadVerification !== false;
+    const readAds = capabilities.canReadAds !== false;
+    const readLeads = capabilities.canReadLeads !== false;
+    const readJobs = capabilities.canReadJobs !== false;
+    const readRefunds = capabilities.canReadRefunds !== false;
+    const readExpenses = capabilities.canReadExpenses !== false;
+    const readControls = Boolean(capabilities.canReadControls || capabilities.canManageRevenueControls);
+
+    return TABS.filter((t) => {
+      if (t.id === "overview") return readReports;
+      if (t.id === "controls") return readControls;
+      if (t.id === "hybrid" || t.id === "transactions" || t.id === "commissions" || t.id === "tools") {
+        return readFinance;
+      }
+      if (t.id === "subscriptions") return readSubs;
+      if (t.id === "verification") return readVer;
+      if (t.id === "advertising") return readAds;
+      if (t.id === "leads") return readLeads;
+      if (t.id === "jobs") return readJobs;
+      if (t.id === "refunds") return readRefunds;
+      if (t.id === "expenses") return readExpenses;
+      return true;
+    });
+  }, [capabilities]);
+
+  const fallbackTab: HubTab = visibleTabs[0]?.id || "overview";
+  const resolvedInitialTab: HubTab = visibleTabs.some((t) => t.id === initialTab)
     ? (initialTab as HubTab)
-    : "overview";
+    : fallbackTab;
   const [data, setData] = useState(initialSnapshot);
   const [activeTab, setActiveTab] = useState<HubTab>(resolvedInitialTab);
   const [busy, setBusy] = useState(false);
@@ -167,6 +216,16 @@ export function FinanceHubClient({
     description: "",
     priceNaira: "",
     durationDays: "7",
+  });
+
+  const [newLeadPkgForm, setNewLeadPkgForm] = useState({
+    code: "",
+    name: "",
+    description: "",
+    packageType: "credit_pack",
+    leadsIncluded: "10",
+    priceNaira: "",
+    validityDays: "30",
   });
 
   const s = data.summary;
@@ -268,13 +327,14 @@ export function FinanceHubClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {capabilities.canManageRevenueControls && (
-            <Link
-              href="/admin/revenue-controls"
-              className="px-3.5 py-2 rounded-xl border border-[#E8590C]/40 bg-[#E8590C]/10 text-[#E8590C] text-xs font-bold hover:bg-[#E8590C]/20 transition"
+          {(capabilities.canReadControls || capabilities.canManageRevenueControls) && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("controls")}
+              className="px-3.5 py-2 rounded-xl border border-[#E8590C]/40 bg-[#E8590C]/10 text-[#E8590C] text-xs font-bold hover:bg-[#E8590C]/20 transition cursor-pointer"
             >
-              ⚡ Stream Switches
-            </Link>
+              ⚡ Revenue Stream Controls ({data.revenueControls?.length || 12})
+            </button>
           )}
           {capabilities.canExportReports && (
             <>
@@ -313,7 +373,7 @@ export function FinanceHubClient({
 
       {/* Horizontal Scrollable Section Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200 dark:border-[#343B44]">
-        {TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -328,6 +388,17 @@ export function FinanceHubClient({
           </button>
         ))}
       </div>
+
+      {/* ================================================================= */}
+      {/* TAB: CENTRALIZED REVENUE STREAM CONTROLS (REUSES EXISTING CLIENT) */}
+      {/* ================================================================= */}
+      {activeTab === "controls" && (capabilities.canReadControls || capabilities.canManageRevenueControls) && (
+        <RevenueStreamControlsClient
+          initialControls={data.revenueControls || []}
+          initialHistory={data.revenueControlHistory || []}
+          canEdit={capabilities.canManageRevenueControls}
+        />
+      )}
 
       {/* ================================================================= */}
       {/* TAB 1: OVERVIEW & REPORTS                                         */}
@@ -381,10 +452,14 @@ export function FinanceHubClient({
               </h2>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {[
-                  ["Booking Commissions", s.booking_commission_revenue_kobo],
-                  ["Subscriptions (Pro / Business / Employer)", s.subscription_revenue_kobo],
+                  ["Booking & Direct-Payment Commissions", s.booking_commission_revenue_kobo],
+                  ["Business Subscriptions", s.business_subscription_revenue_kobo ?? 0],
+                  ["Professional Subscriptions", s.professional_subscription_revenue_kobo ?? 0],
+                  ["Employer Subscriptions", s.employer_subscription_revenue_kobo ?? 0],
+                  ["Featured & Sponsored Listings", s.featured_listing_revenue_kobo ?? 0],
+                  ["Advertising & Display Banners", s.advertising_revenue_kobo],
+                  ["Qualified Business Leads", s.lead_generation_revenue_kobo ?? 0],
                   ["Verification Badge Payments", s.verification_revenue_kobo],
-                  ["Advertising & Sponsored Placements", s.advertising_revenue_kobo],
                   ["Job Posting & Recruitment", s.job_posting_revenue_kobo],
                   ["Premium Tools & Digital Products", s.premium_tools_revenue_kobo],
                 ].map(([label, val]) => (
@@ -446,7 +521,9 @@ export function FinanceHubClient({
               <option value="professional_subscription">Pro Subscriptions</option>
               <option value="business_subscription">Business Subscriptions</option>
               <option value="employer_subscription">Employer Subscriptions</option>
+              <option value="featured_listing">Featured Listings</option>
               <option value="advertising">Advertising</option>
+              <option value="lead_generation">Lead Generation</option>
               <option value="job_posting">Job Postings</option>
               <option value="premium_tools">Premium Tools</option>
               <option value="payout">Payouts</option>
@@ -1133,6 +1210,246 @@ export function FinanceHubClient({
               </button>
             </form>
           )}
+
+          {/* Sponsored & Featured Campaigns Moderation Queue */}
+          <div className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-[#343B44] flex items-center justify-between">
+              <h2 className="text-sm font-extrabold">
+                Sponsored &amp; Featured Campaigns ({data.advertisingCampaigns.length})
+              </h2>
+              <span className="text-xs text-slate-400">Real Impressions &amp; Clicks • Admin Moderation</span>
+            </div>
+            {data.advertisingCampaigns.length === 0 ? (
+              <p className="text-xs text-slate-500 p-6 text-center">
+                No sponsored or featured campaigns submitted yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[760px]">
+                  <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-2.5 px-4">Campaign / Ref</th>
+                      <th className="py-2.5 px-4">Placement / City</th>
+                      <th className="py-2.5 px-4">Amount</th>
+                      <th className="py-2.5 px-4">Impressions / Clicks</th>
+                      <th className="py-2.5 px-4">Status</th>
+                      <th className="py-2.5 px-4">Moderation</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {data.advertisingCampaigns.map((c) => (
+                      <tr key={c.id}>
+                        <td className="py-2.5 px-4">
+                          <div className="font-bold">{c.title}</div>
+                          <div className="text-[11px] font-mono text-slate-400">{c.reference_code}</div>
+                        </td>
+                        <td className="py-2.5 px-4 capitalize">
+                          <div>{String(c.placement_type || "").replace(/_/g, " ")}</div>
+                          <div className="text-[11px] text-slate-400">{c.city || "All Cities"}</div>
+                        </td>
+                        <td className="py-2.5 px-4 font-bold text-[#E8590C]">{fmtNaira(c.amount_kobo)}</td>
+                        <td className="py-2.5 px-4">
+                          <strong>{Number(c.impressions_count || 0)}</strong> impr •{" "}
+                          <strong>{Number(c.clicks_count || 0)}</strong> clicks
+                        </td>
+                        <td className="py-2.5 px-4 uppercase font-bold">{String(c.status || "").replace(/_/g, " ")}</td>
+                        <td className="py-2.5 px-4">
+                          {capabilities.canEditAds && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {c.status !== "active" && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    runAction(
+                                      { action: "moderate_ad_campaign", campaignId: c.id, status: "active" },
+                                      `Campaign ${c.reference_code} approved and activated.`
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {c.status === "active" && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    runAction(
+                                      { action: "moderate_ad_campaign", campaignId: c.id, status: "paused" },
+                                      `Campaign ${c.reference_code} paused.`
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold"
+                                >
+                                  Pause
+                                </button>
+                              )}
+                              {c.status !== "rejected" && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    const reason = window.prompt("Optional reason for rejecting campaign:") || "";
+                                    runAction(
+                                      {
+                                        action: "moderate_ad_campaign",
+                                        campaignId: c.id,
+                                        status: "rejected",
+                                        reason: reason.trim() || undefined,
+                                      },
+                                      `Campaign ${c.reference_code} rejected.`
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg border border-red-300 text-red-600 text-[11px] font-bold"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* TAB: QUALIFIED BUSINESS LEADS & PACKAGES                          */}
+      {/* ================================================================= */}
+      {activeTab === "leads" && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {(data.leadPackages || []).map((pkg) => (
+              <div
+                key={pkg.id}
+                className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl p-4 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="font-extrabold text-sm">{pkg.name}</div>
+                  <div className="text-xs text-slate-500">{pkg.description}</div>
+                  <div className="text-xs font-bold text-[#E8590C] mt-1">
+                    {fmtNaira(pkg.price_kobo)} • {pkg.leads_included} lead(s) • {pkg.validity_days}d
+                  </div>
+                </div>
+                {capabilities.canEditFinance && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        { action: "update_lead_package", packageId: pkg.id, isActive: !pkg.is_active },
+                        `Lead package ${pkg.name} updated.`
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold shrink-0"
+                  >
+                    {pkg.is_active ? "Disable" : "Enable"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {capabilities.canEditFinance && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const ok = await runAction(
+                  { action: "create_lead_package", ...newLeadPkgForm },
+                  `Lead package ${newLeadPkgForm.name} created.`
+                );
+                if (ok) {
+                  setNewLeadPkgForm({
+                    code: "",
+                    name: "",
+                    description: "",
+                    packageType: "credit_pack",
+                    leadsIncluded: "10",
+                    priceNaira: "",
+                    validityDays: "30",
+                  });
+                }
+              }}
+              className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl p-5 space-y-3"
+            >
+              <h3 className="text-xs font-extrabold uppercase tracking-wider">Create Lead Package</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input required placeholder="Code (e.g. LEAD-PACK-25)" value={newLeadPkgForm.code} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, code: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs" />
+                <input required placeholder="Package Name" value={newLeadPkgForm.name} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, name: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs" />
+                <select value={newLeadPkgForm.packageType} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, packageType: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs">
+                  <option value="credit_pack">Credit Pack</option>
+                  <option value="monthly_bundle">Monthly Bundle</option>
+                  <option value="pay_per_lead">Pay Per Lead</option>
+                </select>
+                <input required placeholder="Description" value={newLeadPkgForm.description} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, description: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs" />
+                <input required type="number" min={1} placeholder="Leads Included" value={newLeadPkgForm.leadsIncluded} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, leadsIncluded: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs" />
+                <input required type="number" min={100} placeholder="Price ₦" value={newLeadPkgForm.priceNaira} onChange={(e) => setNewLeadPkgForm({ ...newLeadPkgForm, priceNaira: e.target.value })} className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-xs" />
+              </div>
+              <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-[#E8590C] text-white text-xs font-bold">
+                Add Lead Package
+              </button>
+            </form>
+          )}
+
+          <div className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-[#343B44] flex items-center justify-between">
+              <h2 className="text-sm font-extrabold">
+                Qualified Business Leads ({(data.businessLeads || []).length})
+              </h2>
+              <span className="text-xs text-slate-400">
+                Purchases: {(data.leadPurchases || []).length}
+              </span>
+            </div>
+            {!(data.businessLeads || []).length ? (
+              <p className="text-xs text-slate-500 p-6 text-center">
+                No qualified business leads submitted yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left min-w-[700px]">
+                  <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="py-2.5 px-4">Reference</th>
+                      <th className="py-2.5 px-4">Customer / Service</th>
+                      <th className="py-2.5 px-4">City / Budget</th>
+                      <th className="py-2.5 px-4">Score</th>
+                      <th className="py-2.5 px-4">Access / Status</th>
+                      <th className="py-2.5 px-4">Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {(data.businessLeads || []).map((l) => (
+                      <tr key={l.id}>
+                        <td className="py-2.5 px-4 font-mono font-bold">{l.reference_code}</td>
+                        <td className="py-2.5 px-4">
+                          <div className="font-bold">{l.service_needed}</div>
+                          <div className="text-[11px] text-slate-400">{l.customer_name}</div>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div>{l.city}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {l.budget_kobo ? fmtNaira(l.budget_kobo) : "Not specified"}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 font-bold">{l.qualification_score}/100</td>
+                        <td className="py-2.5 px-4 uppercase font-semibold">
+                          {l.is_unlocked ? "Unlocked" : "Locked"} • {l.delivery_status}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-500">{fmtDate(l.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

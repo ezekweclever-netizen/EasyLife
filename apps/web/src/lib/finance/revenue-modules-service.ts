@@ -54,6 +54,9 @@ export async function getFinanceHubSnapshot(params?: {
     refundsRes,
     expensesRes,
     hybridCommissions,
+    leadPackagesRes,
+    businessLeadsRes,
+    leadPurchasesRes,
   ] = await Promise.all([
     getPlatformFinancialSummary({ startAt: params?.startAt, endAt: params?.endAt }),
     getRevenueStreamControlsWithHistory(),
@@ -110,11 +113,21 @@ export async function getFinanceHubSnapshot(params?: {
       "/rest/v1/financial_expenses?select=*&order=expense_date.desc,created_at.desc&limit=100"
     ),
     getAdminHybridCommissionSnapshot(),
+    supabaseAdminFetch<any[]>(
+      "/rest/v1/lead_packages?select=*&order=display_order.asc,price_kobo.asc"
+    ),
+    supabaseAdminFetch<any[]>(
+      "/rest/v1/business_leads?select=id,reference_code,business_id,customer_name,service_needed,city,budget_kobo,qualification_score,is_unlocked,delivery_status,created_at&order=created_at.desc&limit=100"
+    ),
+    supabaseAdminFetch<any[]>(
+      "/rest/v1/business_lead_purchases?select=*&order=created_at.desc&limit=100"
+    ),
   ]);
 
   return {
     summary,
     revenueControls: streamData.controls,
+    revenueControlHistory: streamData.history,
     ledgerEntries,
     transactions: payTxRes.ok && Array.isArray(payTxRes.data) ? payTxRes.data : [],
     commissionRules: commRulesRes.ok && Array.isArray(commRulesRes.data) ? commRulesRes.data : [],
@@ -134,6 +147,9 @@ export async function getFinanceHubSnapshot(params?: {
     refunds: refundsRes.ok && Array.isArray(refundsRes.data) ? refundsRes.data : [],
     expenses: expensesRes.ok && Array.isArray(expensesRes.data) ? expensesRes.data : [],
     hybridCommissions,
+    leadPackages: leadPackagesRes.ok && Array.isArray(leadPackagesRes.data) ? leadPackagesRes.data : [],
+    businessLeads: businessLeadsRes.ok && Array.isArray(businessLeadsRes.data) ? businessLeadsRes.data : [],
+    leadPurchases: leadPurchasesRes.ok && Array.isArray(leadPurchasesRes.data) ? leadPurchasesRes.data : [],
   };
 }
 
@@ -407,6 +423,10 @@ export async function moderateAdvertisingCampaign(
     updated_at: nowIso,
   };
   if (input.status === "active") body.starts_at = nowIso;
+  if (input.status === "paused") {
+    body.paused_at = nowIso;
+    body.paused_by = actorUserId;
+  }
   if (input.reason) body.rejection_reason = input.reason.trim();
 
   const res = await supabaseAdminFetch<any[]>(
@@ -415,6 +435,50 @@ export async function moderateAdvertisingCampaign(
   );
   const campaign = res.ok ? res.data?.[0] : null;
   if (!campaign) return { ok: false, status: 404, message: "Advertising campaign not found." };
+
+  const targetUserId = campaign.user_id || campaign.advertiser_user_id;
+  if (targetUserId) {
+    const labelMap: Record<string, { title: string; body: string }> = {
+      active: {
+        title: "Sponsored Campaign Approved & Live",
+        body: `Your campaign "${campaign.title}" (${campaign.reference_code}) is now live with a Sponsored placement.`,
+      },
+      paused: {
+        title: "Sponsored Campaign Paused",
+        body: `Your campaign "${campaign.title}" (${campaign.reference_code}) has been paused by EasyLife moderation.${input.reason ? ` Note: ${input.reason}` : ""}`,
+      },
+      rejected: {
+        title: "Sponsored Campaign Requires Changes",
+        body: `Your campaign "${campaign.title}" (${campaign.reference_code}) was not approved.${input.reason ? ` Reason: ${input.reason}` : " Please contact EasyLife Support for assistance."}`,
+      },
+      terminated: {
+        title: "Sponsored Campaign Ended",
+        body: `Your campaign "${campaign.title}" (${campaign.reference_code}) has been ended.${input.reason ? ` Note: ${input.reason}` : ""}`,
+      },
+      scheduled: {
+        title: "Sponsored Campaign Scheduled",
+        body: `Your campaign "${campaign.title}" (${campaign.reference_code}) has been scheduled.`,
+      },
+    };
+    const msg = labelMap[input.status];
+    if (msg) {
+      await supabaseAdminFetch("/rest/v1/notifications", {
+        method: "POST",
+        body: {
+          user_id: targetUserId,
+          notification_type: "system",
+          title: msg.title,
+          body: msg.body,
+          action_url: "/business?tab=payments",
+          entity_type: "advertising_campaign",
+          entity_id: campaign.id,
+          channels: ["in_app"],
+          is_read: false,
+          metadata: { campaign_id: campaign.id, reference_code: campaign.reference_code, status: input.status },
+        },
+      }).catch(() => undefined);
+    }
+  }
 
   await recordFinancialAuditLog({
     actorUserId,
@@ -711,8 +775,13 @@ export async function settleMonetisationPaymentOnSuccess(params: {
       params.revenueStream === "business_subscription" ||
       params.revenueStream === "employer_subscription"
     ) {
-      const cycle = params.metadata?.billing_cycle === "annual" ? 365 : 30;
-      const endsAt = new Date(Date.now() + cycle * 86400_000).toISOString();
+      const cycleDays =
+        params.metadata?.billing_cycle === "annual"
+          ? 365
+          : params.metadata?.billing_cycle === "quarterly"
+            ? 90
+            : 30;
+      const endsAt = new Date(Date.now() + cycleDays * 86400_000).toISOString();
       await supabaseAdminFetch(`/rest/v1/user_subscriptions?id=eq.${encodeURIComponent(entityId)}`, {
         method: "PATCH",
         body: {
@@ -723,8 +792,26 @@ export async function settleMonetisationPaymentOnSuccess(params: {
           updated_at: nowIso,
         },
       });
-    } else if (params.revenueStream === "advertising") {
-      // Paid ad campaigns move to pending_approval (admin still approves sponsored content!)
+      await supabaseAdminFetch("/rest/v1/notifications", {
+        method: "POST",
+        body: {
+          user_id: params.userId,
+          notification_type: "payment_received",
+          title: "Subscription Activated",
+          body: `Your EasyLife subscription (${params.reference}) is now active through ${endsAt.slice(0, 10)}.`,
+          action_url: "/business?tab=payments",
+          entity_type: "user_subscription",
+          entity_id: entityId,
+          channels: ["in_app"],
+          is_read: false,
+          metadata: { subscription_id: entityId, reference: params.reference, revenue_stream: params.revenueStream },
+        },
+      }).catch(() => undefined);
+    } else if (
+      params.revenueStream === "advertising" ||
+      params.revenueStream === "featured_listing"
+    ) {
+      // Paid ad & featured campaigns move to pending_approval (admin still approves sponsored content!)
       await supabaseAdminFetch(`/rest/v1/advertising_campaigns?id=eq.${encodeURIComponent(entityId)}`, {
         method: "PATCH",
         body: {
@@ -733,6 +820,74 @@ export async function settleMonetisationPaymentOnSuccess(params: {
           updated_at: nowIso,
         },
       });
+      await supabaseAdminFetch("/rest/v1/notifications", {
+        method: "POST",
+        body: {
+          user_id: params.userId,
+          notification_type: "payment_received",
+          title: "Promotion Payment Confirmed — Pending Review",
+          body: `Payment (${params.reference}) was confirmed. Your sponsored campaign is queued for EasyLife moderation approval.`,
+          action_url: "/business?tab=payments",
+          entity_type: "advertising_campaign",
+          entity_id: entityId,
+          channels: ["in_app"],
+          is_read: false,
+          metadata: { campaign_id: entityId, reference: params.reference, revenue_stream: params.revenueStream },
+        },
+      }).catch(() => undefined);
+    } else if (params.revenueStream === "lead_generation") {
+      const validityDays = Math.max(1, Number(params.metadata?.validity_days || 30));
+      const endsAt = new Date(Date.now() + validityDays * 86400_000).toISOString();
+      const targetLeadId =
+        typeof params.metadata?.lead_id === "string" && params.metadata.lead_id
+          ? params.metadata.lead_id
+          : null;
+
+      await supabaseAdminFetch(
+        `/rest/v1/business_lead_purchases?id=eq.${encodeURIComponent(entityId)}`,
+        {
+          method: "PATCH",
+          body: {
+            status: targetLeadId ? "exhausted" : "active",
+            leads_remaining: targetLeadId ? 0 : undefined,
+            payment_transaction_id: params.paymentTransactionId,
+            starts_at: nowIso,
+            ends_at: endsAt,
+            updated_at: nowIso,
+          },
+        }
+      );
+
+      if (targetLeadId) {
+        await supabaseAdminFetch(`/rest/v1/business_leads?id=eq.${encodeURIComponent(targetLeadId)}`, {
+          method: "PATCH",
+          body: {
+            is_unlocked: true,
+            unlocked_at: nowIso,
+            unlocked_by_purchase_id: entityId,
+            delivery_status: "delivered",
+            delivered_at: nowIso,
+            updated_at: nowIso,
+          },
+        });
+      }
+      await supabaseAdminFetch("/rest/v1/notifications", {
+        method: "POST",
+        body: {
+          user_id: params.userId,
+          notification_type: "payment_received",
+          title: targetLeadId ? "Customer Lead Unlocked" : "Lead Credits Activated",
+          body: targetLeadId
+            ? `Your payment (${params.reference}) succeeded and full customer enquiry contact details are now unlocked.`
+            : `Your payment (${params.reference}) succeeded and your EasyLife lead credits are ready to use.`,
+          action_url: "/business?tab=payments",
+          entity_type: "business_lead_purchase",
+          entity_id: entityId,
+          channels: ["in_app"],
+          is_read: false,
+          metadata: { purchase_id: entityId, lead_id: targetLeadId, reference: params.reference },
+        },
+      }).catch(() => undefined);
     } else if (params.revenueStream === "job_posting") {
       const durationDays = Number(params.metadata?.duration_days || 30);
       const isFeatured = Boolean(params.metadata?.featured_boost);
@@ -793,9 +948,12 @@ export function buildFinancialReportCsv(
     ["SUMMARY", "Cash Collected", "platform_cash_clearing", "net", (summary.cash_collected_kobo / 100).toFixed(2), "posted", "", "Customer payments collected less cash refunds"].map(esc).join(","),
     ["SUMMARY", "Booking GMV (Memo)", "platform_booking_gmv", "memo", (summary.booking_gmv_kobo / 100).toFixed(2), "posted", "", "Total eligible booking volume (NOT platform revenue)"].map(esc).join(","),
     ["SUMMARY", "Booking Commission Revenue", "booking_commission", "credit", (summary.booking_commission_revenue_kobo / 100).toFixed(2), "posted", "", "Recognised EasyLife commission"].map(esc).join(","),
-    ["SUMMARY", "Subscription Revenue", "subscriptions", "credit", (summary.subscription_revenue_kobo / 100).toFixed(2), "posted", "", "Pro/Business/Employer subscriptions"].map(esc).join(","),
+    ["SUMMARY", "Subscription Revenue (All)", "subscriptions", "credit", (summary.subscription_revenue_kobo / 100).toFixed(2), "posted", "", "Pro/Business/Employer subscriptions"].map(esc).join(","),
+    ["SUMMARY", "Business Subscription Revenue", "business_subscription", "credit", ((summary.business_subscription_revenue_kobo || 0) / 100).toFixed(2), "posted", "", "Business Plus, Premium & Featured subscriptions"].map(esc).join(","),
     ["SUMMARY", "Verification Revenue", "verification_payment", "credit", (summary.verification_revenue_kobo / 100).toFixed(2), "posted", "", "Paid verification badge revenue"].map(esc).join(","),
-    ["SUMMARY", "Advertising Revenue", "advertising", "credit", (summary.advertising_revenue_kobo / 100).toFixed(2), "posted", "", "Sponsored placements & ads"].map(esc).join(","),
+    ["SUMMARY", "Featured Listing Revenue", "featured_listing", "credit", ((summary.featured_listing_revenue_kobo || 0) / 100).toFixed(2), "posted", "", "Featured & sponsored listing placements"].map(esc).join(","),
+    ["SUMMARY", "Advertising Revenue", "advertising", "credit", (summary.advertising_revenue_kobo / 100).toFixed(2), "posted", "", "Banner & display advertising campaigns"].map(esc).join(","),
+    ["SUMMARY", "Lead Generation Revenue", "lead_generation", "credit", ((summary.lead_generation_revenue_kobo || 0) / 100).toFixed(2), "posted", "", "Qualified business leads & lead packs"].map(esc).join(","),
     ["SUMMARY", "Job Posting Revenue", "job_posting", "credit", (summary.job_posting_revenue_kobo / 100).toFixed(2), "posted", "", "Paid job listings & recruitment packages"].map(esc).join(","),
     ["SUMMARY", "Premium Tools Revenue", "premium_tools", "credit", (summary.premium_tools_revenue_kobo / 100).toFixed(2), "posted", "", "Paid templates, bundles & credits"].map(esc).join(","),
     ["SUMMARY", "Gross Platform Revenue", "platform_total", "credit", (summary.gross_platform_revenue_kobo / 100).toFixed(2), "posted", "", "Total recognised platform revenue before refunds"].map(esc).join(","),

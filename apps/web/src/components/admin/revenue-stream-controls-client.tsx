@@ -15,13 +15,17 @@ interface RevenueStreamControlsClientProps {
 
 const STREAM_ICONS: Record<ControlledRevenueStreamKey, string> = {
   booking_commission: "🤝",
+  direct_payment_commission: "💵",
   professional_subscription: "👷",
   business_subscription: "🏢",
   employer_subscription: "💼",
   verification_payment: "✓",
+  featured_listing: "⭐",
   advertising: "📢",
+  lead_generation: "🎯",
   job_posting: "📋",
   premium_tools: "🧰",
+  marketplace_rental_commission: "🏗️",
 };
 
 function formatDateTime(iso: string | null | undefined): string {

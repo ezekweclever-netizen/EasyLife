@@ -26,6 +26,7 @@ interface AdminNavItem {
   label: string;
   icon: string;
   section: AdminPermissionSection;
+  anyOfSections?: AdminPermissionSection[];
 }
 
 const NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
@@ -47,7 +48,19 @@ const NAV_GROUPS: Array<{ title: string; items: AdminNavItem[] }> = [
   {
     title: "Finance & Monetisation",
     items: [
-      { href: "/admin/finance", label: "Revenue & Monetisation", icon: "🏦", section: "finance_transactions" },
+      {
+        href: "/admin/finance",
+        label: "Revenue & Monetisation",
+        icon: "🏦",
+        section: "finance_transactions",
+        anyOfSections: [
+          "finance_transactions",
+          "financial_reports",
+          "subscriptions",
+          "content_marketing",
+          "revenue_controls",
+        ],
+      },
       { href: "/admin/payouts", label: "Payouts & Wallets", icon: "💸", section: "wallets_payouts" },
       { href: "/admin/revenue-controls", label: "Revenue Stream Controls", icon: "⚡", section: "revenue_controls" },
     ],
@@ -92,7 +105,11 @@ export function AdminSidebar({
     if (!permissions) return NAV_GROUPS;
     return NAV_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => Boolean(permissions[item.section]?.read)),
+      items: group.items.filter((item) =>
+        item.anyOfSections
+          ? item.anyOfSections.some((sec) => Boolean(permissions[sec]?.read))
+          : Boolean(permissions[item.section]?.read)
+      ),
     })).filter((group) => group.items.length > 0);
   }, [permissions]);
 

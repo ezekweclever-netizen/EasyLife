@@ -195,6 +195,14 @@ export async function rejectWithdrawalRequest(
   );
   const wdr = res.ok ? res.data?.[0] : null;
   if (!wdr) return { ok: false, status: 404, message: "Withdrawal request not found." };
+  // A transfer already sent to Paystack must never be 'rejected' (funds could be paid AND restored).
+  if (!["pending", "approved"].includes(wdr.status)) {
+    return {
+      ok: false,
+      status: 400,
+      message: `Cannot reject a withdrawal in status '${wdr.status}'. Use transfer reconciliation / finalize for processing payouts.`,
+    };
+  }
 
   const fin = await finalizeWalletWithdrawal({
     withdrawalId: wdr.id,
@@ -276,6 +284,25 @@ export async function executeWithdrawalPayout(
     };
   }
 
+  // Atomically claim the withdrawal (approved|pending -> processing) so two admins / double clicks
+  // can never initiate two transfers for the same withdrawal.
+  const claimNowIso = new Date().toISOString();
+  const claim = await supabaseAdminFetch<any[]>(
+    `/rest/v1/professional_withdrawals?id=eq.${encodeURIComponent(wdr.id)}&status=eq.${encodeURIComponent(wdr.status)}&select=id`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: { status: "processing", executed_by: actor.user.id, executed_at: claimNowIso, updated_at: claimNowIso },
+    }
+  );
+  if (!claim.ok || !Array.isArray(claim.data) || claim.data.length === 0) {
+    return {
+      ok: false,
+      status: 409,
+      message: "This withdrawal is already being processed or its status has changed. Refresh and retry.",
+    };
+  }
+
   const netPayoutKobo = Number(wdr.net_payout_kobo || wdr.amount_kobo);
   const transferRes = await paystackTransfersService.initiateTransfer({
     amountKobo: netPayoutKobo,
@@ -286,6 +313,14 @@ export async function executeWithdrawalPayout(
   });
 
   if (!transferRes.ok) {
+    // Release the claim so the payout can be retried after the cause is fixed.
+    await supabaseAdminFetch(
+      `/rest/v1/professional_withdrawals?id=eq.${encodeURIComponent(wdr.id)}&status=eq.processing`,
+      {
+        method: "PATCH",
+        body: { status: wdr.status, executed_by: null, executed_at: null, updated_at: new Date().toISOString() },
+      }
+    );
     await recordFinancialAuditLog({
       actorUserId: actor.user.id,
       action: transferRes.blockedBySafetyGuard
@@ -389,6 +424,20 @@ export async function manualFinalizeWithdrawal(
   );
   const wdr = res.ok ? res.data?.[0] : null;
   if (!wdr) return { ok: false, status: 404, message: "Withdrawal not found." };
+
+  // Never mark a live in-flight / paid transfer as failed or reversed without checking Paystack:
+  // doing so would restore funds that were actually paid out (double payment).
+  if ((outcome === "failed" || outcome === "reversed") && wdr.status === "processing" && wdr.reference_code) {
+    const verify = await paystackTransfersService.verifyTransfer(wdr.reference_code);
+    const paystackStatus = verify.ok ? String(verify.status || "").toLowerCase() : "";
+    if (verify.ok && ["success", "pending", "otp", "received", "processing"].includes(paystackStatus)) {
+      return {
+        ok: false,
+        status: 409,
+        message: `Paystack reports this transfer as '${paystackStatus}'. It cannot be marked ${outcome} while it may still be paid. Wait for the Paystack webhook or reconcile the transfer first.`,
+      };
+    }
+  }
 
   const fin = await finalizeWalletWithdrawal({
     withdrawalId: wdr.id,

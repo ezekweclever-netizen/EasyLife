@@ -10,6 +10,10 @@ import type {
   VerificationPricingConfig,
   VerificationStatusHistoryRecord,
 } from "@easylife/shared-types";
+import {
+  RevenueStreamPausedBanner,
+  useRevenueStreamStatuses,
+} from "@/components/finance/revenue-stream-status-banner";
 
 export interface VerificationSummaryPayload {
   eligible: boolean;
@@ -162,6 +166,8 @@ export function GetVerifiedPanel({
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const { isStreamEnabled } = useRevenueStreamStatuses();
+  const isVerificationStreamEnabled = isStreamEnabled("verification_payment");
 
   const [summary, setSummary] = useState<VerificationSummaryPayload | null>(initialSummary);
   const [loading, setLoading] = useState(!initialSummary);
@@ -617,6 +623,9 @@ export function GetVerifiedPanel({
           </form>
         )}
 
+        {/* Centralized Revenue Stream Control Paused Banner */}
+        <RevenueStreamPausedBanner streamKey="verification_payment" />
+
         {/* Disabled Notice */}
         {!pricing.is_enabled && effectiveStatus !== "approved" && (
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -667,7 +676,7 @@ export function GetVerifiedPanel({
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                disabled={submitting || verifyingRef}
+                disabled={submitting || verifyingRef || !isVerificationStreamEnabled}
                 onClick={() => handleStartPayment(canRenew)}
                 className="px-5 py-2.5 rounded-xl bg-[#E8590C] hover:bg-[#C84A06] text-white text-xs sm:text-sm font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
               >

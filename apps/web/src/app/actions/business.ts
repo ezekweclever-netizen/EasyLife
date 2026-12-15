@@ -5,6 +5,7 @@ import { getAuthenticatedUser } from "@/lib/auth/session";
 import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { requirePrimaryRole } from "@/lib/auth/role-guard";
 import { getSupabasePublicConfig, supabaseFetch } from "@/lib/supabase/rest";
+import { resolveBusinessEntitlements } from "@/lib/finance/business-monetization-service";
 import type { BusinessPromotionRow } from "@easylife/shared-types";
 
 export interface BusinessActionResult {
@@ -325,6 +326,21 @@ export async function createBusinessPromotionAction(
   );
   if (!bizCheck.ok || !Array.isArray(bizCheck.data) || bizCheck.data.length === 0) {
     return { ok: false, message: "You can only publish promotions for a business you own." };
+  }
+
+  // Enforce backend Business Subscription entitlement for max active promotions
+  const entitlements = await resolveBusinessEntitlements(businessId, auth.user.id);
+  const activePromosRes = await supabaseFetch<Array<{ id: string }>>(
+    config,
+    `/rest/v1/business_promotions?business_id=eq.${encodeURIComponent(businessId)}&is_active=eq.true&select=id`,
+    { accessToken: auth.accessToken }
+  );
+  const activePromoCount = activePromosRes.ok && Array.isArray(activePromosRes.data) ? activePromosRes.data.length : 0;
+  if (activePromoCount >= entitlements.maxActivePromos) {
+    return {
+      ok: false,
+      message: `Your current plan (${entitlements.planName}) allows up to ${entitlements.maxActivePromos} active promotion${entitlements.maxActivePromos === 1 ? "" : "s"}. Deactivate an older promotion or upgrade your Business Subscription to publish more.`,
+    };
   }
 
   const parsedPct = discountPercentageRaw ? Number.parseInt(discountPercentageRaw, 10) : null;

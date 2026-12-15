@@ -3,6 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CustomerBookingItem } from "@/lib/supabase/customer";
+import {
+  RevenueStreamPausedBanner,
+  useRevenueStreamStatuses,
+} from "@/components/finance/revenue-stream-status-banner";
 
 interface BookingPaymentOptionsCardProps {
   booking: CustomerBookingItem;
@@ -34,6 +38,9 @@ export function BookingPaymentOptionsCard({
 }: BookingPaymentOptionsCardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isStreamEnabled } = useRevenueStreamStatuses();
+  const onlineBookingCheckoutEnabled = isStreamEnabled("booking_commission");
+  const directCommissionEnabled = isStreamEnabled("direct_payment_commission");
 
   const [selectedMode, setSelectedMode] = useState<"online_paystack" | "direct_payment">(
     booking.payment_mode === "direct_payment" ? "direct_payment" : "online_paystack"
@@ -287,6 +294,13 @@ export function BookingPaymentOptionsCard({
             <p className="text-xs text-[#64748B] dark:text-slate-400">
               Accept a professional quotation first to unlock online payment.
             </p>
+          ) : !onlineBookingCheckoutEnabled ? (
+            <div className="space-y-2.5">
+              <RevenueStreamPausedBanner streamKey="booking_commission" compact />
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                You can still book and complete this job using <strong>Pay Professional Directly</strong> (Cash, Bank Transfer, or POS).
+              </p>
+            </div>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs text-[#4A525C] dark:text-slate-300">
@@ -313,6 +327,9 @@ export function BookingPaymentOptionsCard({
       {/* Mode 2: Direct Payment Dual-Confirmation Panel */}
       {selectedMode === "direct_payment" && (
         <div className="p-4 rounded-2xl bg-[#FAF7F3] dark:bg-[#15181C] border border-[#E6E0D8] dark:border-[#2E343B] space-y-4">
+          {!directCommissionEnabled && (
+            <RevenueStreamPausedBanner streamKey="direct_payment_commission" compact />
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <div className="p-3 rounded-xl bg-white dark:bg-[#1F2328] border border-[#E6E0D8] dark:border-[#2E343B]">
               <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">

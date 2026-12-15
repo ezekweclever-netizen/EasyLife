@@ -60,10 +60,20 @@ export const REVENUE_STREAM_LEDGER_CLASSIFICATION: Record<
     entryType: "verification_revenue",
     label: "Verification Badge Payment",
   },
+  featured_listing: {
+    accountBucket: "platform_featured_listing_revenue",
+    entryType: "featured_listing_revenue",
+    label: "Featured Listing & Sponsored Placement",
+  },
   advertising: {
     accountBucket: "platform_advertising_revenue",
     entryType: "advertising_revenue",
-    label: "Advertising & Promotional Placement",
+    label: "Advertising & Promotional Banner",
+  },
+  lead_generation: {
+    accountBucket: "platform_lead_revenue",
+    entryType: "lead_generation_revenue",
+    label: "Qualified Business Lead Generation",
   },
   job_posting: {
     accountBucket: "platform_job_revenue",
@@ -74,6 +84,11 @@ export const REVENUE_STREAM_LEDGER_CLASSIFICATION: Record<
     accountBucket: "platform_tools_revenue",
     entryType: "premium_tool_revenue",
     label: "Premium Tool & Digital Product",
+  },
+  marketplace_rental_commission: {
+    accountBucket: "platform_rental_commission_revenue",
+    entryType: "rental_commission_revenue",
+    label: "Property & Equipment Rental / Marketplace Commission",
   },
 };
 
@@ -96,9 +111,12 @@ export function computeSummaryChecks(summary: PlatformFinancialSummary) {
     summary.booking_commission_revenue_kobo +
     summary.subscription_revenue_kobo +
     summary.verification_revenue_kobo +
+    (summary.featured_listing_revenue_kobo || 0) +
     summary.advertising_revenue_kobo +
+    (summary.lead_generation_revenue_kobo || 0) +
     summary.job_posting_revenue_kobo +
-    summary.premium_tools_revenue_kobo;
+    summary.premium_tools_revenue_kobo +
+    (summary.marketplace_rental_commission_revenue_kobo || 0);
 
   const expectedNet = expectedGross - summary.refunds_and_reversals_kobo;
   const expectedOperatingProfit =

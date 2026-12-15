@@ -37,7 +37,13 @@ export async function POST(req: NextRequest) {
 
   if (kind === "subscription") {
     const planId = String(body.planId || "");
-    const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
+    const billingCycle =
+      body.billingCycle === "annual"
+        ? "annual"
+        : body.billingCycle === "quarterly"
+          ? "quarterly"
+          : "monthly";
+    const businessId = typeof body.businessId === "string" && body.businessId.trim() ? body.businessId.trim() : null;
 
     const planRes = await supabaseAdminFetch<any[]>(
       `/rest/v1/subscription_plans?id=eq.${encodeURIComponent(planId)}&is_active=eq.true&select=*&limit=1`
@@ -55,7 +61,11 @@ export async function POST(req: NextRequest) {
     }
 
     const amountKobo = Number(
-      billingCycle === "annual" ? plan.annual_price_kobo : plan.monthly_price_kobo
+      billingCycle === "annual"
+        ? plan.annual_price_kobo
+        : billingCycle === "quarterly"
+          ? plan.quarterly_price_kobo
+          : plan.monthly_price_kobo
     );
     if (amountKobo <= 0) {
       return NextResponse.json({ error: "Free plans do not require Paystack checkout." }, { status: 400 });
@@ -68,6 +78,7 @@ export async function POST(req: NextRequest) {
       body: {
         reference_code: refCode,
         user_id: auth.user.id,
+        business_id: businessId,
         audience: plan.audience,
         plan_id: plan.id,
         billing_cycle: billingCycle,
@@ -97,12 +108,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(init, { status: init.success ? 200 : 400 });
   }
 
-  if (kind === "advertising") {
-    const streamCheck = await assertStreamForMonetisationCheckout("advertising");
-    if (!streamCheck.allowed) {
-      return NextResponse.json({ error: streamCheck.message, code: streamCheck.code }, { status: 403 });
-    }
-
+  if (kind === "advertising" || kind === "featured_listing") {
     const packageId = String(body.packageId || "");
     const title = String(body.title || "").trim();
     if (!title) return NextResponse.json({ error: "Campaign title is required." }, { status: 400 });
@@ -111,9 +117,18 @@ export async function POST(req: NextRequest) {
       `/rest/v1/advertising_packages?id=eq.${encodeURIComponent(packageId)}&is_active=eq.true&select=*&limit=1`
     );
     const pkg = pkgRes.ok ? pkgRes.data?.[0] : null;
-    if (!pkg) return NextResponse.json({ error: "Active advertising package not found." }, { status: 404 });
+    if (!pkg) return NextResponse.json({ error: "Active advertising or featured package not found." }, { status: 404 });
 
-    const refCode = `EL-ADV-${datePart}-${rand}`;
+    const effectiveStream: ControlledRevenueStreamKey =
+      pkg.revenue_stream === "featured_listing" || kind === "featured_listing"
+        ? "featured_listing"
+        : "advertising";
+    const streamCheck = await assertStreamForMonetisationCheckout(effectiveStream);
+    if (!streamCheck.allowed) {
+      return NextResponse.json({ error: streamCheck.message, code: streamCheck.code }, { status: 403 });
+    }
+
+    const refCode = `${effectiveStream === "featured_listing" ? "EL-FLT" : "EL-ADV"}-${datePart}-${rand}`;
     const campRes = await supabaseAdminFetch<any[]>("/rest/v1/advertising_campaigns?select=id", {
       method: "POST",
       headers: { Prefer: "return=representation" },
@@ -121,9 +136,13 @@ export async function POST(req: NextRequest) {
         reference_code: refCode,
         package_id: pkg.id,
         user_id: auth.user.id,
+        business_id: typeof body.businessId === "string" && body.businessId.trim() ? body.businessId.trim() : null,
+        revenue_stream: effectiveStream,
         placement_type: pkg.placement_type,
         entity_type: typeof body.entityType === "string" ? body.entityType : null,
         entity_id: typeof body.entityId === "string" ? body.entityId : null,
+        city: typeof body.city === "string" ? body.city.trim() || null : null,
+        category_slug: typeof body.categorySlug === "string" ? body.categorySlug.trim() || null : null,
         title,
         creative_summary: typeof body.creativeSummary === "string" ? body.creativeSummary.trim() : null,
         status: "pending_payment",
@@ -132,16 +151,16 @@ export async function POST(req: NextRequest) {
       },
     });
     const campId = campRes.ok ? campRes.data?.[0]?.id : null;
-    if (!campId) return NextResponse.json({ error: "Failed to initialize advertising campaign." }, { status: 500 });
+    if (!campId) return NextResponse.json({ error: "Failed to initialize campaign record." }, { status: 500 });
 
     const init = await paystackService.initializePayment({
       userId: auth.user.id,
       userEmail: auth.user.email || "user@easylife.ng",
       amountNaira: Number(pkg.price_kobo) / 100,
-      revenueStream: "advertising",
+      revenueStream: effectiveStream,
       callbackUrl: typeof body.callbackUrl === "string" ? body.callbackUrl : undefined,
       metadata: {
-        revenue_stream: "advertising",
+        revenue_stream: effectiveStream,
         source_entity_type: "advertising_campaign",
         source_entity_id: campId,
         package_id: pkg.id,
@@ -149,6 +168,82 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(init, { status: init.success ? 200 : 400 });
+  }
+
+  if (kind === "lead_package" || kind === "pay_per_lead") {
+    const streamCheck = await assertStreamForMonetisationCheckout("lead_generation");
+    if (!streamCheck.allowed) {
+      return NextResponse.json({ error: streamCheck.message, code: streamCheck.code }, { status: 403 });
+    }
+
+    const packageId = String(body.packageId || "");
+    const businessId = String(body.businessId || "").trim();
+    const leadId = typeof body.leadId === "string" && body.leadId.trim() ? body.leadId.trim() : null;
+    if (!businessId) return NextResponse.json({ error: "Business ID is required for lead purchases." }, { status: 400 });
+
+    const [pkgRes, bizRes] = await Promise.all([
+      supabaseAdminFetch<any[]>(
+        `/rest/v1/lead_packages?id=eq.${encodeURIComponent(packageId)}&is_active=eq.true&select=*&limit=1`
+      ),
+      supabaseAdminFetch<any[]>(
+        `/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}&owner_id=eq.${encodeURIComponent(auth.user.id)}&select=id&limit=1`
+      ),
+    ]);
+    const pkg = pkgRes.ok ? pkgRes.data?.[0] : null;
+    const biz = bizRes.ok ? bizRes.data?.[0] : null;
+    if (!pkg) return NextResponse.json({ error: "Active lead package not found." }, { status: 404 });
+    if (!biz) return NextResponse.json({ error: "Business not found or not owned by your account." }, { status: 403 });
+
+    const refCode = `EL-LDP-${datePart}-${rand}`;
+    const purchRes = await supabaseAdminFetch<any[]>("/rest/v1/business_lead_purchases?select=id", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: {
+        reference_code: refCode,
+        business_id: biz.id,
+        user_id: auth.user.id,
+        package_id: pkg.id,
+        purchase_type: kind === "pay_per_lead" ? "pay_per_lead" : "lead_package",
+        leads_total: Number(pkg.leads_included || 1),
+        leads_remaining: Number(pkg.leads_included || 1),
+        amount_kobo: Number(pkg.price_kobo),
+        currency_code: "NGN",
+        status: "pending_payment",
+        idempotency_key: `lead_purch_${biz.id}_${Date.now()}_${rand}`,
+        metadata: { lead_id: leadId, package_code: pkg.code },
+      },
+    });
+    const purchId = purchRes.ok ? purchRes.data?.[0]?.id : null;
+    if (!purchId) return NextResponse.json({ error: "Failed to initialize lead purchase record." }, { status: 500 });
+
+    const init = await paystackService.initializePayment({
+      userId: auth.user.id,
+      userEmail: auth.user.email || "user@easylife.ng",
+      amountNaira: Number(pkg.price_kobo) / 100,
+      revenueStream: "lead_generation",
+      callbackUrl: typeof body.callbackUrl === "string" ? body.callbackUrl : undefined,
+      metadata: {
+        revenue_stream: "lead_generation",
+        source_entity_type: "business_lead_purchase",
+        source_entity_id: purchId,
+        package_id: pkg.id,
+        lead_id: leadId,
+        validity_days: pkg.validity_days || 30,
+      },
+    });
+
+    return NextResponse.json(init, { status: init.success ? 200 : 400 });
+  }
+
+  if (kind === "marketplace_rental") {
+    const streamCheck = await assertStreamForMonetisationCheckout("marketplace_rental_commission");
+    if (!streamCheck.allowed) {
+      return NextResponse.json({ error: streamCheck.message, code: streamCheck.code }, { status: 403 });
+    }
+    return NextResponse.json(
+      { error: "Marketplace rental checkout requires explicit product configuration." },
+      { status: 400 }
+    );
   }
 
   if (kind === "job_posting") {

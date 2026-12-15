@@ -6,8 +6,10 @@ import {
   getDirectoryBusinesses,
   getActiveBusinessPromotions,
 } from "@/lib/supabase/directories";
+import { getActiveSponsoredBusinessCampaigns } from "@/lib/finance/business-monetization-service";
 import { PublicShell } from "@/components/site/public-shell";
 import { BusinessDirectoryClient } from "@/components/directories/business-client";
+import { SponsoredBusinessStrip } from "@/components/business-hub/sponsored-business-strip";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/site/icons";
 
@@ -36,13 +38,14 @@ export default async function BusinessHubPage({
     q = "",
   } = await searchParams;
 
-  const [businesses, dbPromos] = await Promise.all([
+  const [businesses, dbPromos, sponsoredCampaigns] = await Promise.all([
     getDirectoryBusinesses({
       category: category === "All" ? undefined : category,
       city,
       query: q || undefined,
     }),
     getActiveBusinessPromotions(6),
+    getActiveSponsoredBusinessCampaigns(city),
   ]);
 
   const promotions = dbPromos.map((p) => ({
@@ -158,6 +161,9 @@ export default async function BusinessHubPage({
             </p>
           </Link>
         </div>
+
+        {/* Active Approved Sponsored Featured Businesses (transparent Sponsored label) */}
+        <SponsoredBusinessStrip campaigns={sponsoredCampaigns} />
 
         {/* Active Business Promotions & Deals */}
         <div id="promotions" className="space-y-4 pt-4 border-t border-[#E6E0D8] dark:border-[#2E343B]">

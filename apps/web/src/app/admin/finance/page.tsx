@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { requireAdminPermission } from "@/lib/auth/admin-guard";
+import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import { getFinanceHubSnapshot } from "@/lib/finance";
 import { FinanceHubClient } from "@/components/admin/finance-hub-client";
 
@@ -11,10 +11,25 @@ export default async function AdminFinanceHubPage({
 }: {
   searchParams?: Promise<{ tab?: string }>;
 }) {
-  const txPerm = await requireAdminPermission("finance_transactions", "read");
-  const rptPerm = txPerm.ok ? txPerm : await requireAdminPermission("financial_reports", "read");
+  const adminCheck = await verifyAdminSession();
 
-  if (!rptPerm.ok) {
+  const perms = adminCheck.ok ? adminCheck.permissions : null;
+  const canReadFinance = Boolean(perms?.finance_transactions?.read);
+  const canReadReports = Boolean(perms?.financial_reports?.read);
+  const canReadSubscriptions = Boolean(perms?.subscriptions?.read);
+  const canReadAds = Boolean(perms?.content_marketing?.read);
+  const canReadJobs = Boolean(perms?.jobs?.read);
+  const canReadControls = Boolean(perms?.revenue_controls?.read);
+  const canReadRefunds = Boolean(perms?.refunds?.read || canReadFinance);
+  const canReadExpenses = Boolean(perms?.expenses?.read || canReadFinance);
+  const canReadVerification = Boolean(perms?.verifications?.read || canReadFinance);
+  const canReadBusinesses = Boolean(perms?.businesses?.read || canReadFinance);
+
+  const hasAnyHubAccess =
+    adminCheck.ok &&
+    (canReadFinance || canReadReports || canReadSubscriptions || canReadAds || canReadControls);
+
+  if (!hasAnyHubAccess || !perms) {
     return (
       <div className="bg-white dark:bg-[#252A30] border border-slate-200 dark:border-[#343B44] rounded-2xl p-8 text-center space-y-4">
         <div className="text-3xl">🔒</div>
@@ -22,7 +37,7 @@ export default async function AdminFinanceHubPage({
           Revenue &amp; Monetisation Access Restricted
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-          {rptPerm.message} Contact a Super Administrator if your role requires access to financial reports or transactions.
+          Your administrator role does not have permission to view Revenue &amp; Monetisation data. Contact a Super Administrator if your role requires access.
         </p>
         <Link
           href="/admin"
@@ -35,9 +50,9 @@ export default async function AdminFinanceHubPage({
   }
 
   const resolvedSearch = searchParams ? await searchParams : undefined;
-  let snapshot;
+  let fullSnapshot;
   try {
-    snapshot = await getFinanceHubSnapshot();
+    fullSnapshot = await getFinanceHubSnapshot();
   } catch (err) {
     console.error(
       "[AdminFinanceHubPage] Failed to load financial hub snapshot:",
@@ -69,13 +84,43 @@ export default async function AdminFinanceHubPage({
       </div>
     );
   }
-  const perms = rptPerm.admin.permissions;
+
+  // Server-side least-privilege scoping matching GET /api/admin/finance/hub
+  const snapshot = {
+    ...fullSnapshot,
+    revenueControls: canReadControls ? fullSnapshot.revenueControls : [],
+    revenueControlHistory: canReadControls ? fullSnapshot.revenueControlHistory : [],
+    ledgerEntries: canReadFinance ? fullSnapshot.ledgerEntries : [],
+    transactions: canReadFinance ? fullSnapshot.transactions : [],
+    commissionRules: canReadFinance ? fullSnapshot.commissionRules : [],
+    paidBookings: canReadFinance ? fullSnapshot.paidBookings : [],
+    refunds: canReadRefunds ? fullSnapshot.refunds : [],
+    expenses: canReadExpenses ? fullSnapshot.expenses : [],
+    hybridCommissions: canReadFinance ? fullSnapshot.hybridCommissions : undefined,
+    subscriptionPlans: canReadSubscriptions || canReadFinance ? fullSnapshot.subscriptionPlans : [],
+    userSubscriptions: canReadSubscriptions || canReadFinance ? fullSnapshot.userSubscriptions : [],
+    advertisingPackages: canReadAds || canReadFinance ? fullSnapshot.advertisingPackages : [],
+    advertisingCampaigns: canReadAds || canReadFinance ? fullSnapshot.advertisingCampaigns : [],
+    leadPackages: canReadBusinesses ? fullSnapshot.leadPackages : [],
+    businessLeads: canReadBusinesses ? fullSnapshot.businessLeads : [],
+    leadPurchases: canReadBusinesses ? fullSnapshot.leadPurchases : [],
+  };
 
   return (
     <FinanceHubClient
       initialSnapshot={snapshot}
       initialTab={resolvedSearch?.tab}
       capabilities={{
+        canReadReports: canReadReports || canReadFinance,
+        canReadFinance,
+        canReadSubscriptions: canReadSubscriptions || canReadFinance,
+        canReadVerification,
+        canReadAds: canReadAds || canReadFinance,
+        canReadLeads: canReadBusinesses,
+        canReadJobs: canReadJobs || canReadFinance,
+        canReadRefunds,
+        canReadExpenses,
+        canReadControls,
         canEditFinance: Boolean(perms.finance_transactions?.edit),
         canExportReports: Boolean(perms.financial_reports?.export),
         canApproveRefunds: Boolean(perms.refunds?.approve),
@@ -84,7 +129,8 @@ export default async function AdminFinanceHubPage({
         canEditSubscriptions: Boolean(perms.subscriptions?.edit),
         canEditAds: Boolean(perms.content_marketing?.edit || perms.content_marketing?.approve),
         canEditJobs: Boolean(perms.jobs?.edit || perms.jobs?.approve),
-        canManageRevenueControls: Boolean(perms.revenue_controls?.edit),
+        canManageRevenueControls:
+          adminCheck.adminRole === "super_admin" && Boolean(perms.revenue_controls?.edit),
       }}
     />
   );

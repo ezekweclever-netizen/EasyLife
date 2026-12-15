@@ -8,3 +8,4 @@ export * from "./revenue-modules-service";
 export * from "./bank-accounts-service";
 export * from "./payouts-and-reconciliation-service";
 export * from "./hybrid-payments-service";
+export * from "./business-monetization-service";

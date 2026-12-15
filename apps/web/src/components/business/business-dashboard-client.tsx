@@ -20,6 +20,11 @@ import { SelectableWithOther } from "@/components/ui/selectable-with-other";
 import { EmployerJobsClient } from "@/components/business/employer-jobs-client";
 import { GetVerifiedPanel } from "@/components/verification/get-verified-panel";
 import { VerifiedBadge } from "@/components/verification/verified-badge";
+import { RevenueStreamPausedBanner } from "@/components/finance/revenue-stream-status-banner";
+import {
+  BusinessMonetizationPanel,
+  type BusinessMonetizationBundleProps,
+} from "@/components/business/business-monetization-panel";
 import { logoutAction } from "@/app/actions/profile";
 
 export type BusinessTabKey =
@@ -74,6 +79,7 @@ interface BusinessDashboardClientProps {
   initialJobsData: EmployerJobsPortalData;
   bookings: CustomerBookingItem[];
   verificationSummary: any;
+  monetizationBundle: BusinessMonetizationBundleProps;
 }
 
 function formatNaira(kobo: number | null | undefined): string {
@@ -92,6 +98,7 @@ export function BusinessDashboardClient({
   initialJobsData,
   bookings,
   verificationSummary,
+  monetizationBundle,
 }: BusinessDashboardClientProps) {
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<BusinessTabKey>(initialTab);
@@ -472,6 +479,54 @@ export function BusinessDashboardClient({
               </p>
             </button>
           </div>
+
+          {/* Real Performance & Growth Snapshot */}
+          <section className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Growth, Leads &amp; Real Performance
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Current plan: <strong className="text-[#1F2328] dark:text-white">{monetizationBundle.entitlements.planName}</strong> •{" "}
+                  {monetizationBundle.activeLeadCredits} lead credit{monetizationBundle.activeLeadCredits === 1 ? "" : "s"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchTab("payments")}
+                className="text-xs font-bold text-[#E8590C] hover:underline cursor-pointer"
+              >
+                Manage Plans, Ads &amp; Leads →
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-3 rounded-2xl bg-[#FAF7F3] dark:bg-[#16191D]">
+                <p className="text-[11px] text-slate-500">Profile Views (30d)</p>
+                <p className="text-lg font-black text-[#1F2328] dark:text-white">
+                  {monetizationBundle.analytics.profile_views_30d}
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#FAF7F3] dark:bg-[#16191D]">
+                <p className="text-[11px] text-slate-500">Contact Clicks (30d)</p>
+                <p className="text-lg font-black text-[#1F2328] dark:text-white">
+                  {monetizationBundle.analytics.contact_clicks_30d}
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#FAF7F3] dark:bg-[#16191D]">
+                <p className="text-[11px] text-slate-500">Customer Leads</p>
+                <p className="text-lg font-black text-[#E8590C]">
+                  {monetizationBundle.analytics.leads_total}
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#FAF7F3] dark:bg-[#16191D]">
+                <p className="text-[11px] text-slate-500">Ad Impressions</p>
+                <p className="text-lg font-black text-[#1F2328] dark:text-white">
+                  {monetizationBundle.analytics.ad_impressions_total}
+                </p>
+              </div>
+            </div>
+          </section>
 
           {/* Quick Actions Grid */}
           <section className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 space-y-3.5">
@@ -1090,22 +1145,34 @@ export function BusinessDashboardClient({
           TAB 5: JOBS & RECRUITMENT (REUSES EmployerJobsClient)
          ============================================================ */}
       {activeTab === "jobs" && (
-        <EmployerJobsClient initialData={initialJobsData} businessName={name} />
+        <div className="space-y-4">
+          <RevenueStreamPausedBanner streamKey="job_posting" compact />
+          <EmployerJobsClient initialData={initialJobsData} businessName={name} />
+        </div>
       )}
 
       {/* ============================================================
-          TAB 6: SUBSCRIPTIONS & PAYMENTS
+          TAB 6: SUBSCRIPTIONS, PROMOTIONS, LEADS & PAYMENTS
          ============================================================ */}
       {activeTab === "payments" && (
         <div className="space-y-4">
+          <Suspense fallback={null}>
+            <BusinessMonetizationPanel
+              businessId={business.id}
+              businessName={name}
+              businessCity={city}
+              bundle={monetizationBundle}
+            />
+          </Suspense>
+
           <section className="bg-white dark:bg-[#1F2328] rounded-3xl border border-[#E6E0D8] dark:border-[#2E343B] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-lg font-extrabold text-[#1F2328] dark:text-white">
-                  Subscriptions &amp; Payments
+                  Verification &amp; Booking Payment History
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Your annual verification subscription and booking payment records.
+                  Your annual verification badge payments and booking payment records.
                 </p>
               </div>
               <button

@@ -307,12 +307,23 @@ export const ADMIN_ROUTE_SECTIONS: ReadonlyArray<{
   prefix: string;
   exact?: boolean;
   section: AdminPermissionSection;
+  anyOfSections?: readonly AdminPermissionSection[];
 }> = [
   { prefix: "/admin", exact: true, section: "overview" },
   { prefix: "/admin/analytics", section: "overview" },
   { prefix: "/admin/administrators", section: "administrators" },
   { prefix: "/admin/revenue-controls", section: "revenue_controls" },
-  { prefix: "/admin/finance", section: "finance_transactions" },
+  {
+    prefix: "/admin/finance",
+    section: "finance_transactions",
+    anyOfSections: [
+      "finance_transactions",
+      "financial_reports",
+      "subscriptions",
+      "content_marketing",
+      "revenue_controls",
+    ],
+  },
   { prefix: "/admin/payouts", section: "wallets_payouts" },
   { prefix: "/admin/users", section: "users" },
   { prefix: "/admin/professionals", section: "professionals" },
@@ -335,15 +346,31 @@ export const ADMIN_ROUTE_SECTIONS: ReadonlyArray<{
   { prefix: "/admin/audit-logs", section: "audit_logs" },
 ];
 
-export function resolveSectionForAdminRoute(
-  pathname: string
-): AdminPermissionSection | null {
+export function resolveRouteEntryForAdminRoute(pathname: string) {
   for (const entry of ADMIN_ROUTE_SECTIONS) {
     if (entry.exact) {
-      if (pathname === entry.prefix) return entry.section;
+      if (pathname === entry.prefix) return entry;
     } else if (pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`)) {
-      return entry.section;
+      return entry;
     }
   }
   return null;
+}
+
+export function resolveSectionForAdminRoute(
+  pathname: string
+): AdminPermissionSection | null {
+  return resolveRouteEntryForAdminRoute(pathname)?.section ?? null;
+}
+
+export function canAccessAdminRoute(
+  pathname: string,
+  permissions: ResolvedPermissionMatrix
+): boolean {
+  const entry = resolveRouteEntryForAdminRoute(pathname);
+  if (!entry) return true;
+  if (entry.anyOfSections && entry.anyOfSections.length > 0) {
+    return entry.anyOfSections.some((sec) => Boolean(permissions[sec]?.read));
+  }
+  return Boolean(permissions[entry.section]?.read);
 }

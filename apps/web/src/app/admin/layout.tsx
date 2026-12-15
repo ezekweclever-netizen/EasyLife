@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { verifyAdminSession } from "@/lib/auth/admin-guard";
 import {
   ADMIN_ROLE_MAP,
+  canAccessAdminRoute,
   resolveSectionForAdminRoute,
 } from "@/lib/auth/admin-permissions";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
@@ -79,8 +80,7 @@ export default async function AdminLayout({
 
   // Server-side route permission enforcement (cannot bypass hidden sidebar links via direct URL!)
   const requiredSection = resolveSectionForAdminRoute(pathname);
-  const canReadRoute =
-    !requiredSection || Boolean(adminCheck.permissions[requiredSection]?.read);
+  const canReadRoute = canAccessAdminRoute(pathname, adminCheck.permissions);
 
   const adminEmail = adminCheck.user.email || "admin@easylife.ng";
   const adminName = adminCheck.fullName;

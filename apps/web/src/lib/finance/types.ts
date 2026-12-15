@@ -23,13 +23,17 @@ export type CommissionCollectionStatus =
 
 export type FinancialRevenueStream =
   | "booking_commission"
+  | "direct_payment_commission"
   | "professional_subscription"
   | "business_subscription"
   | "employer_subscription"
   | "verification_payment"
+  | "featured_listing"
   | "advertising"
+  | "lead_generation"
   | "job_posting"
   | "premium_tools"
+  | "marketplace_rental_commission"
   | "wallet_top_up"
   | "operating_expense"
   | "payout"
@@ -40,9 +44,12 @@ export type NonBookingRevenueStream =
   | "business_subscription"
   | "employer_subscription"
   | "verification_payment"
+  | "featured_listing"
   | "advertising"
+  | "lead_generation"
   | "job_posting"
-  | "premium_tools";
+  | "premium_tools"
+  | "marketplace_rental_commission";
 
 export type LedgerAccountBucket =
   | "platform_cash_clearing"
@@ -51,9 +58,12 @@ export type LedgerAccountBucket =
   | "platform_commission_revenue"
   | "platform_subscription_revenue"
   | "platform_verification_revenue"
+  | "platform_featured_listing_revenue"
   | "platform_advertising_revenue"
+  | "platform_lead_revenue"
   | "platform_job_revenue"
   | "platform_tools_revenue"
+  | "platform_rental_commission_revenue"
   | "platform_gateway_fee"
   | "platform_refund_contra"
   | "platform_commission_reversal"
@@ -84,9 +94,12 @@ export type LedgerEntryType =
   | "wallet_top_up_credited"
   | "subscription_revenue"
   | "verification_revenue"
+  | "featured_listing_revenue"
   | "advertising_revenue"
+  | "lead_generation_revenue"
   | "job_posting_revenue"
   | "premium_tool_revenue"
+  | "rental_commission_revenue"
   | "gateway_fee"
   | "withdrawal_reserved"
   | "withdrawal_completed"
@@ -186,10 +199,16 @@ export interface PlatformFinancialSummary {
   wallet_top_ups_kobo?: number;
   pro_split_settled_kobo?: number;
   subscription_revenue_kobo: number;
+  business_subscription_revenue_kobo?: number;
+  professional_subscription_revenue_kobo?: number;
+  employer_subscription_revenue_kobo?: number;
   verification_revenue_kobo: number;
+  featured_listing_revenue_kobo?: number;
   advertising_revenue_kobo: number;
+  lead_generation_revenue_kobo?: number;
   job_posting_revenue_kobo: number;
   premium_tools_revenue_kobo: number;
+  marketplace_rental_commission_revenue_kobo?: number;
   gross_platform_revenue_kobo: number;
   refunds_and_reversals_kobo: number;
   net_platform_revenue_kobo: number;

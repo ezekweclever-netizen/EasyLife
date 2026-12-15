@@ -28,13 +28,17 @@ import type { AdminCheckResult } from "@/lib/auth/admin-guard";
 
 export const CONTROLLED_REVENUE_STREAM_KEYS = [
   "booking_commission",
+  "direct_payment_commission",
   "professional_subscription",
   "business_subscription",
   "employer_subscription",
   "verification_payment",
+  "featured_listing",
   "advertising",
+  "lead_generation",
   "job_posting",
   "premium_tools",
+  "marketplace_rental_commission",
 ] as const;
 
 export type ControlledRevenueStreamKey =

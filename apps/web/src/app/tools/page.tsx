@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { PublicShell } from "@/components/site/public-shell";
 import { FreeToolsClient } from "@/components/tools/free-tools-client";
+import { RevenueStreamPausedBanner } from "@/components/finance/revenue-stream-status-banner";
 
 export const metadata: Metadata = {
   title: "Free Everyday Utility Tools, AI Assistants & Calculators — EasyLife Nigeria",
@@ -56,7 +57,8 @@ export default async function FreeToolsPage({
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-5">
+        <RevenueStreamPausedBanner streamKey="premium_tools" compact />
         <FreeToolsClient initialTab={tab} initialQuery={q} />
       </section>
     </PublicShell>
